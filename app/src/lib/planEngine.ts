@@ -740,6 +740,7 @@ export function buildWeekPlanFromProfile(
   profile: Profile,
   week: number,
   feedback?: WeekFeedback | null,
+  startDate = currentMonday(),
 ): WeekPlan {
   const equipment: Equipment = profile.equipment ?? 'none'
   const experience: Experience = profile.experience ?? 'beginner'
@@ -776,7 +777,7 @@ export function buildWeekPlanFromProfile(
         .join('；') + '。'
     : progression.note
 
-  return { week, startDate: currentMonday(), days, adjustmentNote }
+  return { week, startDate, days, adjustmentNote }
 }
 
 /* ------------------------------------------------------------------ */
@@ -787,6 +788,10 @@ export function buildWeekPlanFromProfile(
  * 统一的"生成下周计划"入口，避免多处调用发散。
  * 走规则引擎，吃完整 WeekFeedback（无反馈时按基础进阶生成）。
  * profile 缺失（理论上不会发生，已过 onboarding 才会到达此调用点）时按默认画像兜底。
+ *
+ * startDate 按来源周与目标周跨度推进，并与 currentMonday() 取较晚者：
+ * - 周内/周日提前生成下周：落到下周一（防止次日周一被 Home 跨周再跳一周）
+ * - 跨多周未登录由 Home 补齐：落到 currentMonday()
  */
 export function buildNextWeekPlan(
   profile: Profile | undefined,
@@ -794,7 +799,14 @@ export function buildNextWeekPlan(
   feedback?: WeekFeedback | null,
   targetWeek = fromPlan.week + 1,
 ): WeekPlan {
-  return buildWeekPlanFromProfile(profile ?? { name: '我', heightCm: 170 }, targetWeek, feedback)
+  const nowMonday = currentMonday()
+  const weekDelta = Math.max(1, targetWeek - fromPlan.week)
+  const fromD = new Date(`${fromPlan.startDate}T00:00:00`)
+  const shifted = Number.isNaN(fromD.getTime())
+    ? nowMonday
+    : format(startOfWeek(addDays(fromD, weekDelta * 7), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+  const startDate = shifted > nowMonday ? shifted : nowMonday
+  return buildWeekPlanFromProfile(profile ?? { name: '我', heightCm: 170 }, targetWeek, feedback, startDate)
 }
 
 /* ------------------------------------------------------------------ */

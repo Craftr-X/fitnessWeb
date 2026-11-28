@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { weeksBetween } from '@/lib/store'
 import {
   buildWeekPlanFromProfile,
   buildNextWeekPlan,
@@ -582,6 +583,10 @@ describe('buildWeekPlanFromProfile — 每周反馈驱动调整', () => {
 /* buildNextWeekPlan —— 统一的生成下周入口                               */
 /* ------------------------------------------------------------------ */
 describe('buildNextWeekPlan', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('onboarded 用户走规则引擎，吃完整反馈', () => {
     const from = buildWeekPlanFromProfile(BASE_PROFILE, 1)
     const next = buildNextWeekPlan(BASE_PROFILE, from, makeFb({ completion: 50 }))
@@ -601,6 +606,36 @@ describe('buildNextWeekPlan', () => {
     const from = buildWeekPlanFromProfile(BASE_PROFILE, 1)
     const next = buildNextWeekPlan(BASE_PROFILE, from, undefined, 4)
     expect(next.week).toBe(4)
+  })
+
+  it('周日生成第 2 周计划时 startDate 为下周一，次日周一不会再跳到第 3 周', () => {
+    vi.useFakeTimers()
+    // 2026-11-29 周日，本周一为 2026-11-23
+    vi.setSystemTime(new Date('2026-11-29T18:00:00'))
+    const week1 = buildWeekPlanFromProfile(BASE_PROFILE, 1)
+    expect(week1.startDate).toBe('2026-11-23')
+
+    const week2 = buildNextWeekPlan(BASE_PROFILE, week1, makeFb({ week: 1 }))
+    expect(week2.week).toBe(2)
+    expect(week2.startDate).toBe('2026-11-30')
+
+    // 次日（2026-11-30 周一）打开 App：weeksBetween === 0，不会再次触发跨周跳到第 3 周
+    vi.setSystemTime(new Date('2026-11-30T09:00:00'))
+    expect(weeksBetween(week2.startDate, currentMonday())).toBe(0)
+  })
+
+  it('离开多周后跨周补齐时 startDate 落到 currentMonday()', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-09T09:00:00'))
+    const week1 = buildWeekPlanFromProfile(BASE_PROFILE, 1)
+
+    // 两周后（2026-11-23 周一）打开
+    vi.setSystemTime(new Date('2026-11-23T09:00:00'))
+    const gap = weeksBetween(week1.startDate, currentMonday())
+    expect(gap).toBe(2)
+    const caughtUp = buildNextWeekPlan(BASE_PROFILE, week1, undefined, week1.week + gap)
+    expect(caughtUp.week).toBe(3)
+    expect(caughtUp.startDate).toBe('2026-11-23')
   })
 })
 

@@ -79,8 +79,8 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
     setDraft(null)
     // 保存后立刻算出「不带反馈 vs 带反馈」的差异：用户最想知道的是"我的反馈到底改了什么"
     const nextWeek = weekPlan.week + 1
-    const baseline = buildWeekPlanFromProfile(profile, nextWeek)
     const next = buildNextWeekPlan(profile, weekPlan, fb)
+    const baseline = buildWeekPlanFromProfile(profile, nextWeek, undefined, next.startDate)
     setPreview({ diff: diffWeekPlans(baseline, next), next })
     setShowDetail(false)
     setSaved(true)
