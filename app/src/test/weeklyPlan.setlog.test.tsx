@@ -302,6 +302,52 @@ describe('负重动作（哑铃弯举）', () => {
     expect(await screen.findByText(/新纪录/)).toBeInTheDocument()
   })
 
+  it('跨周保存新记录时不清空上周记录（保留两条不同日期记录）', async () => {
+    const user = userEvent.setup()
+    const lastWeekDate = format(addDays(new Date(TEST_PLAN.startDate + 'T00:00:00'), -7), 'yyyy-MM-dd')
+    let latestLogs: ExerciseLogMap = {
+      [WEIGHTED_EX]: [{ date: lastWeekDate, week: 1, sets: [{ weightKg: 60, reps: 8 }] }],
+    }
+    const Week2Harness = () => {
+      const [weekPlan] = useState<WeekPlan>(() => ({ ...TEST_PLAN, week: 2 }))
+      const [checks, setChecks] = useState<CheckMap>({})
+      const [setLogs, setSetLogs] = useState<ExerciseLogMap>(latestLogs)
+      const [, setActivity] = useState<ActivityMap>({})
+      return (
+        <>
+          <WeeklyPlan
+            weekPlan={weekPlan}
+            setWeekPlan={() => {}}
+            checks={checks}
+            setChecks={setChecks}
+            setLogs={setLogs}
+            setSetLogs={(updater) => {
+              setSetLogs((prev) => {
+                const next = typeof updater === 'function' ? updater(prev) : updater
+                latestLogs = next
+                return next
+              })
+            }}
+            feedbacks={[]}
+            onGoFeedback={() => {}}
+            setActivity={setActivity}
+          />
+          <Toaster />
+        </>
+      )
+    }
+
+    render(<Week2Harness />)
+    const dialog = await openDialogFor(user, WEIGHTED_EX)
+    await fillSet(user, 1, '62.5', '8')
+    await user.click(within(dialog).getByRole('button', { name: '完成' }))
+
+    expect(latestLogs[WEIGHTED_EX]).toHaveLength(2)
+    expect(latestLogs[WEIGHTED_EX].map((r) => r.date)).toEqual([lastWeekDate, todayStr])
+    expect(latestLogs[WEIGHTED_EX][0].sets[0].weightKg).toBe(60)
+    expect(latestLogs[WEIGHTED_EX][1].sets[0].weightKg).toBe(62.5)
+  })
+
   it('今天的记录显示为"本次"而不是"上次"', () => {
     const initialLogs: ExerciseLogMap = {
       [WEIGHTED_EX]: [{ date: todayStr, week: 1, sets: [{ weightKg: 15, reps: 8 }] }],

@@ -984,7 +984,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
               todayStr={todayStr}
               onSave={(sets) => {
                 setSetLogs((prev) =>
-                  upsertExerciseLog(prev, ex.name, { date: todayStr, week: weekPlan.week, sets }, weekPlan.startDate),
+                  upsertExerciseLog(prev, ex.name, { date: todayStr, week: weekPlan.week, sets }),
                 )
                 // 记完这一组就等于做完了这个动作 → 自动打卡，省掉"记完再点一次勾"的重复操作
                 const key = `${weekPlan.week}:${loggerPos.di}:${loggerPos.ei}`

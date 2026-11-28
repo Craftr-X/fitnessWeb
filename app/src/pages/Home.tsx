@@ -382,7 +382,7 @@ export default function Home({ user }: { user: User }) {
               <span aria-hidden>↓</span>
             </Button>
             <p className="pt-1 text-xs text-muted-foreground">
-              文件带 UTF-8 BOM，Excel / Numbers 双击即可打开，中文不乱码。训练记录仅包含当前周。
+              文件带 UTF-8 BOM，Excel / Numbers 双击即可打开，中文不乱码。训练记录最多包含每个动作最近 30 次记录。
             </p>
           </div>
         </DialogContent>
