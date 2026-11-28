@@ -1,6 +1,6 @@
 # 方案：登录文案区分新老用户（勿对全新用户写「欢迎回来」）
 
-> 日期：2026-11-28 · 分支：`feat/login-copy-new-vs-returning` · 来源：TODO「可选下一刀」第 1 项
+> 日期：2026-11-28 · 分支：`feat/login-copy-new-vs-returning` · 来源：TODO「可选下一刀」第 1 项 · **PR #69（已合并，CI check + e2e 全绿）**
 
 ## 1. 目标
 
@@ -42,17 +42,24 @@
 3. **视觉留档**：文案属可见改动，Auth 页固定深色单色系，截图 4 张存 `docs/e2e-screenshots/`：新用户态 390/1440、回头客态 390/1440（e2e 用 `addInitScript` 预置 localStorage 区分两态）。
 4. **README 口径**：单测数变化 → 同步 badge、技术栈表、常用命令、更新日志四处。
 
-## 6. commit 划分（多角色流水线分开提交）
+## 6. commit 划分（多角色流水线分开提交；实际执行 6 个，比初稿多「视觉留档」与「审阅修复」）
 
-- `docs: 登录文案区分新老用户方案定稿`
-- `test: 登录新老文案判定红灯测试`
-- `feat: 登录页按本机证据区分新老用户文案`
-- `docs: README 口径同步`（测试数落定后）
+- `docs: 登录文案区分新老用户方案定稿`（`f7d5126`）
+- `test: 登录新老文案判定红灯测试`（`93be565`，18 例，其中 14 例红灯确认）
+- `feat: 登录页按本机证据区分新老用户文案`（`80cf374`）
+- `test: 登录页两态视觉留档`（`70a47fe`，visual spec + 4 张截图）
+- `docs: README 口径同步 425 例 / 36 文件 / 6 条视觉`（`6dc31aa`）
+- `refactor: 提取登录文案测试的抛异常 localStorage 夹具到共享 helper`（`fff57a2`，审阅 P2 修复）
 
 ## 7. 验收标准
 
-- [ ] 全新浏览器（无任何 FitUp/sb- key）登录页显示「欢迎来到 FitUp」+ 自动建号副标题
-- [ ] 本机有 `sb-` key 或旧版 key 时显示「欢迎回来」
-- [ ] 硬门禁全绿（lint/test/build/e2e @smoke ×3）
-- [ ] 截图 4 张齐全留档；README 四处口径一致
-- [ ] 零新增 localStorage key（代码 grep 断言 + `fitupLocalKeys()` 未动）
+- [x] 全新浏览器（无任何 FitUp/sb- key）登录页显示「欢迎来到 FitUp」+ 自动建号副标题（单测 authCopy 2 例 + e2e visual spec 断言 + 截图目检）
+- [x] 本机有 `sb-` key 或旧版 key 时显示「欢迎回来」（单测 + 截图目检）
+- [x] 硬门禁全绿：单测 **425 例 / 36 文件**（407 → 425）、lint 0 error、build 通过、e2e `@smoke` ×3 连跑 12/12、`test:visual` 6/6、CI `check` + `e2e` 全绿
+- [x] 截图 4 张齐全留档 `docs/e2e-screenshots/2026-11-28-login-copy/`；README 四处口径一致（badge 425 / 技术栈表 425+视觉 6 条 / 常用命令 425 / 更新日志新增条目；另同步目录树 36 文件）
+- [x] 零新增 localStorage key（Standards 轴实证：实现只读 + e2e 夹具复用 `sb-` key 格式；`fitupLocalKeys()` 未动）
+
+## 8. 审阅结论（双轴，无 P0/P1）
+
+- Standards 轴：三条仓库硬约束全守住；**P2** 测试夹具重复（`stubThrowingLocalStorage` 18 行两文件逐字重复）→ 已修复入库（`fff57a2`，提取到 `src/test/helpers.ts`，净 -12 行，425 例不变全绿）；P3 深浅色门禁对固定深色 Auth 页按方案 §5 声明豁免。
+- Spec 轴：§3/§4/§5/§7 逐条落地，零缺失零越界；P3 两处（commit 划分初稿漏列视觉留档 → §6 已修正；截图按仓库惯例存日期子目录）。

@@ -37,3 +37,4 @@
 
 - 2026-11-14 · 路线评审(PM):「1 → 3」方向通过,3 拆为 3a(迷你趋势,排期做)+ 3b(完整历史页,触发做);PWA 维持触发制。理由:数据不足时做完整历史页是空页面;T8 刚把导航 5 收 3,不再新增页面级信息架构。
 - 2026-11-14 · T9 首轮流水线:审阅 P2(keyOf 在 BodyData 与 weightChart 重复)裁定修复入库;commit 前缀白名单扩为 feat/fix/chore/test/docs/refactor;Spec 轴「空态断言代替字面 1 点断言」裁定接受(与方案 §2.3 自洽)。
+- 2026-11-28 · 登录文案区分新老用户(PR #69):审阅 P2(测试夹具 stubThrowingLocalStorage 18 行两文件逐字重复)裁定修复入库(refactor fff57a2 → src/test/helpers.ts);固定深色 Auth 页的深浅色截图门禁按方案声明豁免;新教训——跑 `test:visual` 会重生成全部既有留档 PNG(像素级噪声),提交前须 `git checkout` 无关 PNG,只留本任务新增产物。
