@@ -1,16 +1,25 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/2026-11-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-11-21。`main` = `origin/main` = `cb0eb5a`（PR #67）。
+> 核对日期：2026-11-28。功能基线已对齐到 `37ede52`（单测 **407** 例 / **34** 个文件）。
+
+---
+
+## 线上待办（配置类，不影响当前正常运行）
+
+- [ ] **P0-3 开启 Cloudflare Turnstile 登录防刷**（代码侧已随 `37ede52` 合入 `main`；未配置 `VITE_TURNSTILE_SITE_KEY` 时自动退化为无感直发，不影响当前线上登录、同步与部署）：
+  1. 登录 Cloudflare Dashboard → **Turnstile** → 新增站点，绑定线上域名（如 `craftr-x.github.io`）及可选本地域名（`localhost`、`127.0.0.1`），获取 **Site Key** 与 **Secret Key**。
+  2. 登录 Supabase Dashboard → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**（⚠️ 一旦开启就会强制校验 `captchaToken`，请紧接着完成第 3 步）。
+  3. 登录 GitHub 仓库 → **Settings → Secrets and variables → Actions** → 新增 `VITE_TURNSTILE_SITE_KEY`（填入 **Site Key**）并重新触发 `deploy` 工作流；本地如需连线上调试，同步写入 `app/.env.local`。详情见 [DEPLOY.example.md](DEPLOY.example.md#54-%E7%99%BB%E5%BD%95%E9%98%B2%E5%88%B7cloudflare-turnstile%E6%8E%A8%E8%8D%90%E7%94%9F%E4%BA%A7%E5%BC%80%E5%90%AF)。
 
 ---
 
 ## 当前状态
 
-- **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延，以及首周体验三连都已合入。最近一次 `main` push CI 成功。
+- **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连，以及 2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化）都已合入 `main`。
 - 无 open PR、无 open issue、无 stash。本地与远程都只剩 `main`。
-- 单测 **381** 例 / **31** 个文件。
-- **没有必须现在做的开发任务。** 下面两项是触发制，条件未满足前不开工。
+- 单测 **407** 例 / **34** 个文件。
+- **没有必须立刻开发的编码任务。** 上方「线上待办」仅需后台点选配置；下方两项仍为触发制，条件未满足前不开工。
 
 | 已完成 | PR |
 |---|---|
@@ -26,6 +35,7 @@
 | T10 记组迷你趋势 + PR | [#64](https://github.com/Craftr-X/fitnessWeb/pull/64) |
 | 反馈自动完成度 / 计划预览 / 训练顺延 | [#65](https://github.com/Craftr-X/fitnessWeb/pull/65) |
 | 首周体验三连（休息日导向 / 弱化周切换 / 计划折叠） | [#67](https://github.com/Craftr-X/fitnessWeb/pull/67) |
+| 全量体检修复（跨周记组 / 周日顺延 / 同步基线 / 切号隔离 / Turnstile 代码接入与冷却持久化） | [`1ecc790..37ede52`](https://github.com/Craftr-X/fitnessWeb/commit/37ede52) |
 
 2026-11-20 删除已合入的 `docs/demo-supabase-storage-spec`（本地 + `origin`）。PR #60 当时是关闭未合并，其提交已随 #61 进入 `main`。
 
