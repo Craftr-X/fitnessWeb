@@ -5,7 +5,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { supabase } from '@/lib/supabase'
-import { useAuth } from '@/hooks/useAuth'
 import FeedbackDialog from '@/components/FeedbackDialog'
 
 /** 验证码重发倒计时（秒） */
@@ -66,8 +65,12 @@ function Backdrop() {
  * 两步流程：① 输邮箱发送验证码 ② 填 6 位验证码登录。
  * 首次邮箱自动建号（shouldCreateUser: true），后续直接登录，用户无感知。
  */
-export default function Auth() {
-  const { sendOtp, verifyOtp } = useAuth()
+interface AuthProps {
+  sendOtp: (email: string) => Promise<string | null>
+  verifyOtp: (email: string, token: string) => Promise<string | null>
+}
+
+export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
   const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
   const [token, setToken] = useState('')

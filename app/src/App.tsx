@@ -6,7 +6,7 @@ import Home from './pages/Home'
 import Auth from './pages/Auth'
 
 export default function App() {
-  const { user, loading } = useAuth()
+  const { user, loading, sendOtp, verifyOtp, signOut } = useAuth()
 
   return (
     <>
@@ -19,9 +19,9 @@ export default function App() {
             loading ? (
               <AppSplash tip="正在恢复登录状态…" />
             ) : user ? (
-              <Home key={user.id} user={user} />
+              <Home key={user.id} user={user} signOut={signOut} />
             ) : (
-              <Auth />
+              <Auth sendOtp={sendOtp} verifyOtp={verifyOtp} />
             )
           }
         />

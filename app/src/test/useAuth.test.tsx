@@ -1,5 +1,8 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, render, renderHook, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { ThemeProvider } from 'next-themes'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import App from '@/App'
 import { useAuth } from '@/hooks/useAuth'
 
 /* 会话恢复走 supabase.auth，这里只 mock 用到的两个方法 */
@@ -67,5 +70,19 @@ describe('useAuth 会话恢复兜底（T7a）', () => {
     })
     expect(result.current.user).toEqual(fakeUser)
     expect(result.current.loading).toBe(false)
+  })
+
+  it('挂载完整 App（含 Auth 登录页）时只调用 1 次 getSession 与 onAuthStateChange', async () => {
+    getSessionMock.mockResolvedValue({ data: { session: null } })
+    render(
+      <ThemeProvider attribute="class" defaultTheme="light">
+        <MemoryRouter>
+          <App />
+        </MemoryRouter>
+      </ThemeProvider>,
+    )
+
+    await waitFor(() => expect(getSessionMock).toHaveBeenCalledTimes(1))
+    expect(onAuthStateChangeMock).toHaveBeenCalledTimes(1)
   })
 })

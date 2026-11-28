@@ -30,7 +30,6 @@ import { calcWeekProgress, currentMonday, findWeekFeedback, hasUsageTrace, merge
 import { buildExportPayload, clearLocalData, clearUserCache, deleteAccount, deleteCloudRow, downloadExport } from '@/lib/account'
 import { checksCsv, csvFileName, downloadCsv, trainingCsv, weightsCsv } from '@/lib/exportCsv'
 import { buildNextWeekPlan } from '@/lib/planEngine'
-import { useAuth } from '@/hooks/useAuth'
 import ThemeToggle from '@/components/ThemeToggle'
 import AppSplash from '@/components/AppSplash'
 import FeedbackDialog from '@/components/FeedbackDialog'
@@ -57,9 +56,8 @@ function tabFromPath(pathname: string): TabKey {
   return (TAB_KEYS as readonly string[]).includes(seg) ? (seg as TabKey) : 'today'
 }
 
-export default function Home({ user }: { user: User }) {
+export default function Home({ user, signOut }: { user: User; signOut: () => Promise<void> }) {
   const cloud = useCloudStorage(user.id)
-  const { signOut } = useAuth()
   const { ready, migrated, syncError, loadError, pendingCount, retry } = cloud
   const [profile, setProfile] = cloud.profile
   const [weekPlan, setWeekPlan] = cloud.weekPlan
