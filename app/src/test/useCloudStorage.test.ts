@@ -164,6 +164,25 @@ describe('useCloudStorage 未同步重推', () => {
     expect(loadUserDataMock).toHaveBeenCalledWith(uid)
   })
 
+  it('无脏标记且无本地改动：拉取远端后不标脏、防抖后不冗余回写云端', async () => {
+    const uid = 'u-clean-no-writeback'
+    seedCache(uid, { checks: { '9:9:9': true } })
+    loadUserDataMock.mockResolvedValue({ checks: { '1:1:1': true } })
+    saveUserDataMock.mockResolvedValue(true)
+
+    const { result } = renderHook(() => useCloudStorage(uid))
+    await flushMicrotasks()
+
+    expect(result.current.ready).toBe(true)
+    expect(isCloudDirty(uid)).toBe(false)
+    expect(result.current.pendingCount).toBe(0)
+
+    act(() => vi.advanceTimersByTime(DEBOUNCE_MS * 2))
+    await flushMicrotasks()
+    expect(saveUserDataMock).not.toHaveBeenCalled()
+    expect(isCloudDirty(uid)).toBe(false)
+  })
+
   it('保存失败（断网/超时）：保留脏标记，下次启动重推', async () => {
     const uid = 'u-offline'
     loadUserDataMock.mockResolvedValue({ checks: {} })
@@ -172,6 +191,10 @@ describe('useCloudStorage 未同步重推', () => {
     const { result } = renderHook(() => useCloudStorage(uid))
     await flushMicrotasks()
     expect(result.current.ready).toBe(true)
+
+    act(() => {
+      result.current.checks[1]({ '4:0:0': true })
+    })
 
     act(() => vi.advanceTimersByTime(DEBOUNCE_MS))
     await flushMicrotasks()
@@ -189,6 +212,10 @@ describe('useCloudStorage 未同步重推', () => {
 
     const { result } = renderHook(() => useCloudStorage(uid))
     await flushMicrotasks()
+
+    act(() => {
+      result.current.checks[1]({ '4:0:0': true })
+    })
 
     // 第一次防抖保存发出（在途）
     act(() => vi.advanceTimersByTime(DEBOUNCE_MS))
@@ -250,7 +277,10 @@ describe('useCloudStorage 未同步重推', () => {
     await flushMicrotasks()
     expect(result.current.ready).toBe(true)
 
-    // 第一次防抖保存失败 → syncError 置位
+    // 触发本地变更后，第一次防抖保存失败 → syncError 置位
+    act(() => {
+      result.current.checks[1]({ '6:0:0': true })
+    })
     act(() => vi.advanceTimersByTime(DEBOUNCE_MS))
     await flushMicrotasks()
     expect(result.current.syncError).toBe(true)

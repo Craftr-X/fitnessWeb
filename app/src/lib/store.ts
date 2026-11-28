@@ -681,14 +681,21 @@ export function useCloudStorage(userId: string): CloudStore {
       setLoadError(null)
       if (remote && Object.values(remote).some((v) => v !== undefined)) {
         // 本机有未同步改动时不整份覆盖：只补本机缺失的域，保住离线期间的写入。
-        // 正常路径（无 dirty）仍是远端优先，行为不变。
-        setState((prev) => mergeRemoteState(prev, remote, isCloudDirty(userId)))
+        // 无本地未同步改动时，把合并后的远端快照同步记录为基线（syncedStateRef），
+        // 避免仅因拉取远端就误判成「有本地新改动」而标脏并冗余回写。
+        const dirty = isCloudDirty(userId)
+        setState((prev) => {
+          const merged = mergeRemoteState(prev, remote, dirty)
+          if (!dirty) syncedStateRef.current = merged
+          return merged
+        })
       } else {
         const legacy = readLegacyData()
         const next = { ...defaultCloudState(), ...readCache(userId), ...legacy }
         setState(next)
         if (legacy) setMigrated(true)
-        await saveUserData(userId, next)
+        const ok = await saveUserData(userId, next)
+        if (ok) syncedStateRef.current = next
       }
       if (!cancelled) setReady(true)
     })()
