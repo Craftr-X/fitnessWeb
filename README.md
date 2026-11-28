@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-381%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-403%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -46,7 +46,7 @@
 - 🔒 **用户数据隔离** — Supabase RLS 行级安全，每个用户只能访问自己的数据
 - 📶 **离线 / 弱网不丢数据** — 云端读取失败期间，打卡 / 记组 / 体重 / 反馈仍写入本机缓存并标记待同步，刷新不丢；联网或点「重试」时整份重推，横幅显示待同步条数；读写加 8 秒超时，不会卡在启动页（页面本身仍需联网加载，应用壳离线未做）
 - 📤 **数据可携带 / 可删除** — 设置弹层里可导出全部个人数据、自助删除账号（合规）；删除需原样输入登录邮箱确认，删除前检查未同步数据，失败即中止
-- 📊 **CSV 导出** — 体重（含体脂 / BMI）、训练记录（按组展开）、本周打卡三张表，UTF-8 BOM + CRLF，Excel 直开不乱码；训练记录仅含当前周，弹层内已标注
+- 📊 **CSV 导出** — 体重（含体脂 / BMI）、训练记录（按组展开，最多保留每个动作最近 30 次）、本周打卡三张表，UTF-8 BOM + CRLF，Excel 直开不乱码
 - 💬 **意见反馈表单** — 反馈内容（≤500 字）+ 可选联系方式，满 5 字才可发送；`mailto` 不经任何服务器，也可一键复制粘到微信 / 邮件，二维码收进折叠区
 - ♻️ **跨周自动续期** — 进入新自然周自动生成新计划，多周未打开可一次性补齐
 - ✨ **界面打磨** — 今日页完成度只保留一处、关键提醒 5 条默认收为 2 条、深浅色小字统一可读性、空值补说明、动作示范视频加首帧 `poster`、移动端删除热区 44px
@@ -96,7 +96,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（381 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 4 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（403 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 4 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test + build）→ Pages 部署；PR 额外跑独立 `e2e` job；Supabase 每日保活 |
 
 ## 🚀 快速开始
@@ -126,7 +126,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（381 个）
+npm run test         # 单元测试（403 个）
 npm run test:e2e     # Playwright 冒烟（4 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（3 条，含故障注入）
 npm run test:visual  # 生成弹层 / 离线横幅 / UI 前后对比的 390/1440 深浅色截图留档
@@ -153,7 +153,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（31 个测试文件 / 381 例）
+│   │   ├── test/             # Vitest 单元测试（33 个测试文件 / 403 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -326,6 +326,14 @@ fitnessWeb/
 - **计划默认折叠**：只展开今天（休息日再展开下次训练），桌面也不再默认全开
 - 合入 [#67](https://github.com/Craftr-X/fitnessWeb/pull/67)；单测 377 → **381**；
   方案见 `docs/superpowers/plans/2026-11-21-ux-first-session.md`
+
+### 2026-11-28 · 核心 bug 与边界校验批量修复（T1–T9）
+
+- **跨周数据与日期修复**：解除 `setLogs` 跨周保存截断（最多保留 30 次跨周记录）；修复周日生成下周计划 `startDate` 落点避免周一连跳两周
+- **同步与账号隔离**：对齐冷启动远端加载后的 `syncedStateRef` 基线（消除无改动冗余回写）；`<Home key={user.id}>` 隔离切号内存状态，正常退出时清理本机缓存
+- **周期与交互修正**：引入 `cycleId` 隔离重新定制后的旧周期反馈；`planDiff` 过滤手动换动作/顺延差异；顺延保护周日复盘日并同步扣减当日活跃度；收拢 `useAuth` 为顶层单实例
+- **边界兜底**：邮箱 `.trim()`、首次记重不误报 PR、体重/体脂输入范围校验与近 7 天按目标着色、饮水提示随运动联动、`deleteCloudRow` 8 秒超时、远端结构兜底
+- 单测 381 → **403**（33 个测试文件）
 
 ## 🤝 参与贡献
 
