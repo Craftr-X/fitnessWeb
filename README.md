@@ -334,6 +334,7 @@ fitnessWeb/
 - **周期与交互修正**：引入 `cycleId` 隔离重新定制后的旧周期反馈；`planDiff` 过滤手动换动作/顺延差异；顺延保护周日复盘日并同步扣减当日活跃度；收拢 `useAuth` 为顶层单实例
 - **边界兜底**：邮箱 `.trim()`、首次记重不误报 PR、体重/体脂输入范围校验与近 7 天按目标着色、饮水提示随运动联动、`deleteCloudRow` 8 秒超时、远端结构兜底
 - **登录防刷（Turnstile）**：可选接入 Cloudflare Turnstile（`VITE_TURNSTILE_SITE_KEY`），发信与重发自动消耗并重置一次性 token，60s 冷却持久化到 `sessionStorage`
+- **教学视频全覆盖与防误降级**：为热身/拉伸 14 项与俄罗斯转体侧面补齐 MuscleWiki 真实 `.mp4`（73 个动作 100% 双视角视频）；`mw()` 支持 Storage 未同步时回退 MuscleWiki 原链，视频超时放宽至 8s（`preload="auto"`），`mirror-demos.mjs` 补充 `-movflags +faststart`
 - 单测 381 → **407**（34 个测试文件）
 
 ## 🤝 参与贡献
