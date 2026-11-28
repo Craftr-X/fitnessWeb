@@ -18,8 +18,11 @@ interface Props {
   demo: DemoInfo
 }
 
-/** 单源加载超时：卡住/慢 404 时尽快切下一候选，避免干等浏览器 onError */
+/** 单源图片加载超时：卡住/慢 404 时尽快切下一候选，避免干等浏览器 onError */
 export const DEMO_SOURCE_TIMEOUT_MS = 2000
+
+/** 视频首帧加载超时：MP4 体积更大（尤其未 faststart 的文件），给足 8 秒避免弱网下误降级为双图轮播 */
+export const DEMO_VIDEO_TIMEOUT_MS = 8000
 
 /** 侧面媒体延迟启动：先抢正面带宽，弱网下首屏更快出画面 */
 export const DEMO_SIDE_DEFER_MS = 600
@@ -87,18 +90,22 @@ function DemoMedia({
   }
 
   const markReady = () => {
+    if (!loading) return
     setLoading(false)
     onReady?.()
   }
 
+  const source = sources[idx]
+  const timeoutMs = source?.type === 'video' ? DEMO_VIDEO_TIMEOUT_MS : DEMO_SOURCE_TIMEOUT_MS
+
   // 超时强制降级：弱网/404 挂起时不必等浏览器 error；加载成功后 loading=false 清掉计时
   useEffect(() => {
     if (!active || failed || !loading) return
-    const timer = setTimeout(() => onError(), DEMO_SOURCE_TIMEOUT_MS)
+    const timer = setTimeout(() => onError(), timeoutMs)
     return () => clearTimeout(timer)
     // 仅在当前源尝试期间计时；成功/失败都会改 loading/failed 从而清掉
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: tick per source attempt
-  }, [active, idx, failed, loading, sources.length])
+  }, [active, idx, failed, loading, timeoutMs, sources.length])
 
   if (!active) {
     return (
@@ -113,7 +120,6 @@ function DemoMedia({
     )
   }
 
-  const source = sources[idx]
   const poster = source.type === 'video' ? pickVideoPoster(sources) : undefined
   // 有 poster 时首帧已可见，不再盖一层转圈抢视觉
   const showSpinner = loading && !failed && !poster
@@ -147,8 +153,9 @@ function DemoMedia({
           muted
           playsInline
           controls
-          preload="metadata"
+          preload="auto"
           onLoadedData={markReady}
+          onCanPlay={markReady}
           onError={onError}
         />
       ) : source.url2 ? (

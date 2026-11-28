@@ -92,6 +92,8 @@ for (const key of [...keys].sort()) {
           'fast',
           '-crf',
           '28',
+          '-movflags',
+          '+faststart',
           '-an',
           outPath,
         ],
