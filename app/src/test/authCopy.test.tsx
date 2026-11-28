@@ -2,31 +2,11 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Auth from '@/pages/Auth'
+import { stubThrowingLocalStorage } from './helpers'
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {},
 }))
-
-/**
- * 隐私模式模拟：对 localStorage 的任何访问都抛异常。
- * Auth 页依赖的组件（FeedbackDialog / TurnstileWidget）不读 localStorage，
- * 抛错夹具只影响被测的登录痕迹判定路径。
- */
-function stubThrowingLocalStorage(): void {
-  const boom = (): never => {
-    throw new Error('SecurityError: 模拟隐私模式下 localStorage 被禁用')
-  }
-  vi.stubGlobal('localStorage', {
-    get length(): number {
-      return boom()
-    },
-    key: (): string | null => boom(),
-    getItem: (): string | null => boom(),
-    setItem: () => boom(),
-    removeItem: () => boom(),
-    clear: () => boom(),
-  })
-}
 
 describe('登录页文案区分新老用户（邮箱步骤标题/副标题）', () => {
   const originalElementFromPoint = document.elementFromPoint
@@ -72,6 +52,8 @@ describe('登录页文案区分新老用户（邮箱步骤标题/副标题）', 
   })
 
   it('localStorage 抛异常（隐私模式）：退化为新用户文案，不崩溃', () => {
+    // Auth 渲染链路不读 localStorage（仅 sessionStorage，依赖组件也不读），
+    // 抛错夹具只命中被测的登录痕迹判定路径，不会引发无关崩溃
     stubThrowingLocalStorage()
     renderAuth()
     expect(screen.getByText('欢迎来到 FitUp')).toBeInTheDocument()

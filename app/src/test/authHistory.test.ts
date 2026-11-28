@@ -1,26 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { hasLocalAuthHistory } from '@/lib/authHistory'
 import { LS_KEYS } from '@/lib/store'
-
-/**
- * 隐私模式模拟：对 localStorage 的任何访问（读 key、枚举、取长度）都抛 SecurityError。
- * 用于验证 hasLocalAuthHistory 的异常兜底：一律返回 false，不向上抛。
- */
-function stubThrowingLocalStorage(): void {
-  const boom = (): never => {
-    throw new Error('SecurityError: 模拟隐私模式下 localStorage 被禁用')
-  }
-  vi.stubGlobal('localStorage', {
-    get length(): number {
-      return boom()
-    },
-    key: (): string | null => boom(),
-    getItem: (): string | null => boom(),
-    setItem: () => boom(),
-    removeItem: () => boom(),
-    clear: () => boom(),
-  })
-}
+import { stubThrowingLocalStorage } from './helpers'
 
 describe('hasLocalAuthHistory（本机登录痕迹判定）', () => {
   beforeEach(() => {
