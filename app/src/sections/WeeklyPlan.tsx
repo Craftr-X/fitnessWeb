@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { ArrowLeftRight, ArrowRightCircle, ArrowRightLeft, BedDouble, CalendarClock, ChevronDown, Copy, Dumbbell, History, Info, Leaf, Plus, Timer, Trash2, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
-import { bumpActivity, calcWeekProgress, clearChecksForDays, currentMonday, defaultExpandedDayIndices, exerciseWeekStats, getLastLogBefore, getLogForDate, inferLoadType, parseSetTarget, removeExerciseLog, rescheduleTrainingDay, shouldOfferWeekAdvance, upsertExerciseLog } from '@/lib/store'
+import { bumpActivity, calcWeekProgress, clearChecksForDays, currentMonday, defaultExpandedDayIndices, exerciseWeekStats, findWeekFeedback, getLastLogBefore, getLogForDate, inferLoadType, parseSetTarget, removeExerciseLog, rescheduleTrainingDay, shouldOfferWeekAdvance, upsertExerciseLog } from '@/lib/store'
 import type { SetTarget } from '@/lib/store'
 import { buildNextWeekPlan, buildWeekPlanFromProfile, copyWeekPlanFromProfile, groupFromFocus, listAlternatives, tuneByGoal } from '@/lib/planEngine'
 import { describeChange, diffWeekPlans, summarizePlanDiff } from '@/lib/planDiff'
@@ -653,7 +653,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
       setConfirming(true)
       return
     }
-    const lastFb = feedbacks.find((f) => f.week === weekPlan.week)
+    const lastFb = findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)
     const next = buildNextWeekPlan(profile, weekPlan, lastFb)
     setWeekPlan(next)
     setConfirming(false)
@@ -1009,7 +1009,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
             equipment: profile?.equipment ?? 'none',
             experience: profile?.experience ?? 'beginner',
             week: weekPlan.week,
-            difficulty: feedbacks.find((f) => f.week === weekPlan.week)?.difficulty,
+            difficulty: findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)?.difficulty,
             tuning: tuneByGoal(profile?.weightGoal ?? 'gain'),
             injuries: profile?.injuries,
             excludeName: ex.name,

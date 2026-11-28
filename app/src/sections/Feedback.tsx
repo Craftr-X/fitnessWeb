@@ -74,8 +74,13 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
       sleep,
       diet,
       note,
+      ...(weekPlan.cycleId ? { cycleId: weekPlan.cycleId } : {}),
     }
-    setFeedbacks((prev) => [fb, ...prev.filter((f) => f.week !== weekPlan.week)])
+    const targetCycle = weekPlan.cycleId ?? ''
+    setFeedbacks((prev) => [
+      fb,
+      ...prev.filter((f) => !(f.week === weekPlan.week && (f.cycleId ?? '') === targetCycle)),
+    ])
     setDraft(null)
     // 保存后立刻算出「不带反馈 vs 带反馈」的差异：用户最想知道的是"我的反馈到底改了什么"
     const nextWeek = weekPlan.week + 1
@@ -284,7 +289,7 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
               <p className="py-6 text-center text-sm text-muted-foreground">还没有反馈记录，每周日训练结束后记得来填写。</p>
             )}
             {feedbacks.map((f) => (
-              <div key={f.week} className="space-y-1 rounded-lg border p-3 text-sm">
+              <div key={`${f.cycleId ?? '0'}-${f.week}-${f.date}`} className="space-y-1 rounded-lg border p-3 text-sm">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">第 {f.week} 周</Badge>
                   <span className="text-xs text-muted-foreground">

@@ -1,4 +1,5 @@
 import { format, subDays } from 'date-fns'
+import { findWeekFeedback } from '@/lib/store'
 import type { ActivityMap, CheckMap, WeekFeedback, WeekPlan, WeightEntry } from '@/types'
 
 /** 某指标的本周值与上周值；null 表示没有可显示的数据 */
@@ -60,7 +61,7 @@ export function compareWeeks(input: {
   }
 
   const completionPrevious =
-    feedbacks.find((f) => f.week === weekPlan.week - 1)?.completion ?? null
+    findWeekFeedback(feedbacks, weekPlan.week - 1, weekPlan.cycleId)?.completion ?? null
 
   // 体重：weights 按日期升序，取区间内最后一条；"今天" 以本地日期字符串比较
   const today = format(new Date(), 'yyyy-MM-dd')

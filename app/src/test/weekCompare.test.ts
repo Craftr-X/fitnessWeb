@@ -120,4 +120,22 @@ describe('compareWeeks', () => {
     // 上周体重取上周日那条，本周取今天这条；本周一（无记录）不会成为分界问题
     expect(r.weight).toEqual({ current: 72.4, previous: 71.0 })
   })
+
+  it('重新定制后携带新 cycleId：旧周期的第 1 周反馈不串入新周期第 2 周对比', () => {
+    const oldCycleFb = makeFeedback(1, 30)
+    const r = run({
+      weekPlan: { ...makePlan(2, monday), cycleId: 'rebuild-2' },
+      feedbacks: [oldCycleFb],
+    })
+    expect(r.completion.previous).toBeNull()
+    expect(r.hasPrevious).toBe(false)
+
+    const newCycleFb = { ...makeFeedback(1, 90), cycleId: 'rebuild-2' }
+    const r2 = run({
+      weekPlan: { ...makePlan(2, monday), cycleId: 'rebuild-2' },
+      feedbacks: [oldCycleFb, newCycleFb],
+    })
+    expect(r2.completion.previous).toBe(90)
+    expect(r2.hasPrevious).toBe(true)
+  })
 })

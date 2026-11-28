@@ -373,6 +373,16 @@ export function countCompletedWeeks(
   return weeks.size
 }
 
+/** 按「周次 + 计划周期」精确匹配反馈，防止重新定制后旧周期的同周反馈串入新周期。 */
+export function findWeekFeedback(
+  feedbacks: WeekFeedback[],
+  week: number,
+  cycleId?: string,
+): WeekFeedback | undefined {
+  const targetCycle = cycleId ?? ''
+  return feedbacks.find((f) => f.week === week && (f.cycleId ?? '') === targetCycle)
+}
+
 const DAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'] as const
 
 /**

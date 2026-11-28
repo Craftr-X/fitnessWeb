@@ -26,7 +26,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Dumbbell, EllipsisVertical, FileSpreadsheet, LogOut, MessageCircle, Settings } from 'lucide-react'
-import { calcWeekProgress, currentMonday, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
+import { calcWeekProgress, currentMonday, findWeekFeedback, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
 import { buildExportPayload, clearLocalData, clearUserCache, deleteAccount, deleteCloudRow, downloadExport } from '@/lib/account'
 import { checksCsv, csvFileName, downloadCsv, trainingCsv, weightsCsv } from '@/lib/exportCsv'
 import { buildNextWeekPlan } from '@/lib/planEngine'
@@ -107,7 +107,7 @@ export default function Home({ user }: { user: User }) {
     rolledOver.current = true
     // 多周未打开 App：跳到当前周；gap=1 为正常跨周
     const targetWeek = weekPlan.week + gap
-    const lastFb = feedbacks.find((f) => f.week === weekPlan.week)
+    const lastFb = findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)
     const next = buildNextWeekPlan(profile, weekPlan, lastFb, targetWeek)
     setWeekPlan(next)
     setFeedbackDraft(null)
@@ -163,7 +163,7 @@ export default function Home({ user }: { user: User }) {
   // onboarding 完成：写入 profile + 生成匹配的第 1 周计划
   const handleOnboard = (newProfile: Profile, newPlan: WeekPlan) => {
     setProfile({ ...newProfile, onboarded: true })
-    setWeekPlan(newPlan)
+    setWeekPlan(isLegacyMigration && feedbacks.length > 0 ? { ...newPlan, cycleId: String(Date.now()) } : newPlan)
     setFeedbackDraft(null)
     // 旧打卡 key（周:日:动作序号）会错配到新计划，直接清空；
     // 历史完成度已快照在 feedbacks.completion，体重历史保留
@@ -177,10 +177,10 @@ export default function Home({ user }: { user: User }) {
     )
   }
 
-  // 重新定制完成（老用户）：重置为第 1 周
+  // 重新定制完成（老用户）：重置为第 1 周，分配新 cycleId 隔离旧周期反馈
   const handleRebuild = (newProfile: Profile, newPlan: WeekPlan) => {
     setProfile({ ...newProfile, onboarded: true })
-    setWeekPlan(newPlan)
+    setWeekPlan({ ...newPlan, cycleId: String(Date.now()) })
     setFeedbackDraft(null)
     setChecks({}) // 同 handleOnboard：防止旧打卡错配到新计划
     syncWeightFromProfile(newProfile.weightKg ?? 0)

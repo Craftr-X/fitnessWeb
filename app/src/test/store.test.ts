@@ -10,6 +10,7 @@ import {
   needsOnboarding,
   calcWeekProgress,
   countCompletedWeeks,
+  findWeekFeedback,
   rescheduleTrainingDay,
   clearChecksForDays,
   nextTrainDayIndex,
@@ -554,6 +555,23 @@ describe('countCompletedWeeks', () => {
     expect(countCompletedWeeks(fbs, 3, 80)).toBe(2) // week1 + 本周3
     expect(countCompletedWeeks(fbs, 1, 100)).toBe(1) // 本周与历史 week1 去重
     expect(countCompletedWeeks(fbs, 3, 79)).toBe(1)
+  })
+
+  it('findWeekFeedback 按周次与 cycleId 精确匹配，隔离重定制后的旧反馈', () => {
+    const oldFb: WeekFeedback = {
+      week: 1,
+      date: '2026-08-09',
+      completion: 40,
+      difficulty: 5,
+      soreness: [],
+      sleep: '7-8',
+      diet: '基本达标',
+      note: '旧周期',
+    }
+    const newFb: WeekFeedback = { ...oldFb, completion: 90, note: '新周期', cycleId: 'c2' }
+    expect(findWeekFeedback([oldFb], 1, 'c2')).toBeUndefined()
+    expect(findWeekFeedback([oldFb, newFb], 1, 'c2')?.note).toBe('新周期')
+    expect(findWeekFeedback([oldFb, newFb], 1)?.note).toBe('旧周期')
   })
 })
 

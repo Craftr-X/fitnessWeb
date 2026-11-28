@@ -806,7 +806,8 @@ export function buildNextWeekPlan(
     ? nowMonday
     : format(startOfWeek(addDays(fromD, weekDelta * 7), { weekStartsOn: 1 }), 'yyyy-MM-dd')
   const startDate = shifted > nowMonday ? shifted : nowMonday
-  return buildWeekPlanFromProfile(profile ?? { name: '我', heightCm: 170 }, targetWeek, feedback, startDate)
+  const next = buildWeekPlanFromProfile(profile ?? { name: '我', heightCm: 170 }, targetWeek, feedback, startDate)
+  return fromPlan.cycleId ? { ...next, cycleId: fromPlan.cycleId } : next
 }
 
 /* ------------------------------------------------------------------ */
@@ -820,6 +821,7 @@ export function copyWeekPlanFromProfile(plan: WeekPlan): WeekPlan {
     startDate: nextMonday,
     days: plan.days.map((d) => ({ ...d, exercises: d.exercises.map((e) => ({ ...e })) })),
     adjustmentNote: '沿用本周计划，未做进阶调整。',
+    ...(plan.cycleId ? { cycleId: plan.cycleId } : {}),
   }
 }
 

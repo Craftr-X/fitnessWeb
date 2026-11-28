@@ -24,6 +24,8 @@ export interface WeekPlan {
   adjustmentNote: string // 本周计划相对上周的调整说明
   /** 用户临时调整的日期，key 为周内索引（0=周一） */
   skippedDays?: Record<string, boolean>
+  /** 计划周期标识：重新定制回第 1 周时生成新值，避免与旧周期的同周次反馈混淆 */
+  cycleId?: string
 }
 
 export interface WeightEntry {
@@ -60,6 +62,8 @@ export interface WeekFeedback {
   sleep: string
   diet: string
   note: string
+  /** 所属计划周期标识（缺省视为初始周期） */
+  cycleId?: string
 }
 
 /** 每周反馈尚未提交时的草稿，跨 Tab 保留但不计入历史记录 */
