@@ -39,12 +39,25 @@ export interface PlanDiff {
  * 对齐方式：按 天下标 + 动作下标 对位。计划由同一套规则引擎生成，顺序稳定；
  * 用户在计划页手动换过动作时（名字不同）按 field='exercise' 记一条。
  */
-export function diffWeekPlans(base: WeekPlan, next: WeekPlan): PlanDiff {
+export interface DiffWeekPlansOptions {
+  /** 仅统计规则引擎反馈产生的组次/次数变化，忽略手动换动作与顺延导致的日类型/动作名差异 */
+  ignoreManualEdits?: boolean
+}
+
+export function diffWeekPlans(
+  base: WeekPlan,
+  next: WeekPlan,
+  options?: DiffWeekPlansOptions,
+): PlanDiff {
   const changes: PlanChange[] = []
+  const ignoreManualEdits = options?.ignoreManualEdits ?? false
 
   next.days.forEach((day, di) => {
     const baseDay = base.days[di]
     if (!baseDay) return
+    if (ignoreManualEdits && (baseDay.type !== day.type || next.skippedDays?.[String(di)])) {
+      return
+    }
     day.exercises.forEach((ex, ei) => {
       const before = baseDay.exercises[ei]
       if (!before) {
@@ -52,6 +65,7 @@ export function diffWeekPlans(base: WeekPlan, next: WeekPlan): PlanDiff {
         return
       }
       if (before.name !== ex.name) {
+        if (ignoreManualEdits) return
         changes.push({
           day: day.day,
           dayIndex: di,

@@ -128,4 +128,34 @@ describe('diffWeekPlans', () => {
     expect(groups.map((g) => g.day)).toEqual(['周一', '周三'])
     expect(groups[0].changes).toHaveLength(2)
   })
+
+  it('ignoreManualEdits=true：忽略手动换动作与顺延造成的日类型错位，只保留真实组次/次数调整', () => {
+    const baseWithRest = plan(2, [
+      BASE.days[0],
+      { day: '周二', focus: '休息 / 主动恢复', type: 'rest', exercises: [{ name: '散步', sets: '20 分钟' }] },
+    ])
+    const swappedAndRescheduled = plan(2, [
+      // 周一与周二顺延交换（且被标为 rest），只看非顺延日时会被跳过
+      { day: '周一', focus: '休息 / 主动恢复', type: 'rest', exercises: [{ name: '散步', sets: '20 分钟' }] },
+      BASE.days[0],
+    ])
+    swappedAndRescheduled.skippedDays = { '0': true }
+    expect(diffWeekPlans(baseWithRest, swappedAndRescheduled, { ignoreManualEdits: true }).changes).toEqual([])
+
+    // 同一天手动替换了一个动作 + 另一个动作受反馈减了 1 组
+    const mixedEdit = plan(2, [
+      day('周一', '推（胸 / 肩 / 三头）', [
+        [
+          { name: '热身：开合跳', sets: '5 分钟' },
+          { name: '绳索飞鸟', sets: '3 组 × 8-12 次' },
+          { name: '哑铃肩上推举', sets: '2 组 × 10-12 次' },
+        ],
+      ]),
+      BASE.days[1],
+    ])
+    const d = diffWeekPlans(BASE, mixedEdit, { ignoreManualEdits: true })
+    expect(d.changes).toHaveLength(1)
+    expect(d.changes[0].name).toBe('哑铃肩上推举')
+    expect(d.changes[0].field).toBe('sets')
+  })
 })

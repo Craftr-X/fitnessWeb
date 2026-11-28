@@ -575,8 +575,11 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
    */
   const planDiff = useMemo(() => {
     if (!profile || weekPlan.week <= 1) return null
-    return diffWeekPlans(buildWeekPlanFromProfile(profile, weekPlan.week), weekPlan)
-  }, [profile, weekPlan])
+    if (!findWeekFeedback(feedbacks, weekPlan.week - 1, weekPlan.cycleId)) return null
+    return diffWeekPlans(buildWeekPlanFromProfile(profile, weekPlan.week), weekPlan, {
+      ignoreManualEdits: true,
+    })
+  }, [profile, weekPlan, feedbacks])
 
   // 首页 CTA 目标日：渲染时并入展开集合（避免 effect 里 setState），再滚进视口
   const focusDi = focusToken ? (focusDayIdx ?? todayIdx) : null
