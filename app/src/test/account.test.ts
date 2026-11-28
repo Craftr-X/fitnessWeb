@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   buildExportPayload,
   clearLocalData,
+  clearUserCache,
   deleteAccount,
   exportFileName,
   fitupLocalKeys,
@@ -77,6 +78,26 @@ describe('clearLocalData', () => {
 
     expect(localStorage.getItem(cloudCacheKey('user-1'))).toBeNull()
     expect(localStorage.getItem(cloudCacheKey('user-2'))).toBe('b')
+  })
+})
+
+describe('clearUserCache', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('只清除当前用户的缓存和 dirty 标记，保留其他用户缓存和旧版迁移 key', () => {
+    localStorage.setItem(cloudCacheKey('user-1'), 'a')
+    localStorage.setItem(cloudDirtyKey('user-1'), '1')
+    localStorage.setItem(cloudCacheKey('user-2'), 'b')
+    localStorage.setItem(LS_KEYS.weights, '[]')
+
+    clearUserCache('user-1')
+
+    expect(localStorage.getItem(cloudCacheKey('user-1'))).toBeNull()
+    expect(localStorage.getItem(cloudDirtyKey('user-1'))).toBeNull()
+    expect(localStorage.getItem(cloudCacheKey('user-2'))).toBe('b')
+    expect(localStorage.getItem(LS_KEYS.weights)).toBe('[]')
   })
 })
 

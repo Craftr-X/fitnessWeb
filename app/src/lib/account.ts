@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { supabase } from '@/lib/supabase'
-import { cloudCacheKey, cloudDirtyKey, LS_KEYS, type CloudState } from '@/lib/store'
+import { clearCloudDirty, cloudCacheKey, cloudDirtyKey, LS_KEYS, type CloudState } from '@/lib/store'
 
 /**
  * 数据导出与账号删除（简版）。
@@ -72,6 +72,16 @@ export function clearLocalData(userId: string): void {
     } catch {
       /* ignore：隐私模式下个别 key 可能不可写，尽力清除 */
     }
+  }
+}
+
+/** 仅清除指定账号的本机登录缓存与未同步标记（正常退出登录时使用，不动其他用户及旧版迁移 key） */
+export function clearUserCache(userId: string): void {
+  clearCloudDirty(userId)
+  try {
+    localStorage.removeItem(cloudCacheKey(userId))
+  } catch {
+    /* ignore：隐私模式下尽力清除 */
   }
 }
 

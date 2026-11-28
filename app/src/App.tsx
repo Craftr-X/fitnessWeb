@@ -19,7 +19,7 @@ export default function App() {
             loading ? (
               <AppSplash tip="正在恢复登录状态…" />
             ) : user ? (
-              <Home user={user} />
+              <Home key={user.id} user={user} />
             ) : (
               <Auth />
             )

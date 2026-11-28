@@ -27,7 +27,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Dumbbell, EllipsisVertical, FileSpreadsheet, LogOut, MessageCircle, Settings } from 'lucide-react'
 import { calcWeekProgress, currentMonday, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
-import { buildExportPayload, clearLocalData, deleteAccount, deleteCloudRow, downloadExport } from '@/lib/account'
+import { buildExportPayload, clearLocalData, clearUserCache, deleteAccount, deleteCloudRow, downloadExport } from '@/lib/account'
 import { checksCsv, csvFileName, downloadCsv, trainingCsv, weightsCsv } from '@/lib/exportCsv'
 import { buildNextWeekPlan } from '@/lib/planEngine'
 import { useAuth } from '@/hooks/useAuth'
@@ -189,7 +189,9 @@ export default function Home({ user }: { user: User }) {
 
   const handleSignOut = async () => {
     const ok = await cloud.flush() // 把防抖窗口内的最新数据先写入云端
-    if (!ok) {
+    if (ok) {
+      clearUserCache(user.id)
+    } else {
       // 数据未同步但不丢：T7a 之后 loadError 期间的改动也已落本机缓存并置 dirty，
       // 下次登录会跳过远端拉取、以缓存为准重推，这句提示才真正成立
       toast.warning('部分数据尚未同步到云端，已保存在本机，下次登录会自动重试')
