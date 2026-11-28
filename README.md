@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-407%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-425%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -96,7 +96,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（407 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 4 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（425 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test + build）→ Pages 部署；PR 额外跑独立 `e2e` job；Supabase 每日保活 |
 
 ## 🚀 快速开始
@@ -126,7 +126,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（407 个）
+npm run test         # 单元测试（425 个）
 npm run test:e2e     # Playwright 冒烟（4 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（3 条，含故障注入）
 npm run test:visual  # 生成弹层 / 离线横幅 / UI 前后对比的 390/1440 深浅色截图留档
@@ -153,7 +153,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（34 个测试文件 / 407 例）
+│   │   ├── test/             # Vitest 单元测试（36 个测试文件 / 425 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -326,6 +326,12 @@ fitnessWeb/
 - **计划默认折叠**：只展开今天（休息日再展开下次训练），桌面也不再默认全开
 - 合入 [#67](https://github.com/Craftr-X/fitnessWeb/pull/67)；单测 377 → **381**；
   方案见 `docs/superpowers/plans/2026-11-21-ux-first-session.md`
+
+### 2026-11-28 · 登录文案区分新老用户
+
+- **登录页迎宾语义**：邮箱步骤标题按本机登录痕迹区分——全新用户显示「欢迎来到 FitUp」+「新邮箱将自动创建账号，无需注册」安抚副标题，回头客维持「欢迎回来」（新增 `authHistory.ts` 只读判定：`sb-` 前缀 session 存储或旧版迁移 key，隐私模式异常退化为新用户文案，不写入任何新 key）
+- **视觉留档**：新增 `visual-auth-copy.spec.ts`，新用户/回头客两态 × 390/1440 截图存 `docs/e2e-screenshots/2026-11-28-login-copy/`
+- 单测 407 → **425**（36 个测试文件），Playwright 视觉用例 4 → 6 条
 
 ### 2026-11-28 · 核心 bug 与边界校验批量修复（T1–T9）
 
