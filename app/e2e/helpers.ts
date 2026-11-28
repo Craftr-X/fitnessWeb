@@ -71,6 +71,7 @@ export async function loginAndOnboard(page: Page): Promise<string> {
   await expect(page.getByRole('button', { name: '下一步' })).toBeVisible()
   await page.getByRole('button', { name: '下一步' }).click()
   await page.getByRole('button', { name: '生成我的计划' }).click()
+  await page.getByRole('button', { name: '开始第 1 周' }).click()
   await expect(page.getByRole('tab', { name: '今日' })).toBeVisible()
   await expect(page.getByText('第 1 周', { exact: true }).first()).toBeVisible()
   return email
