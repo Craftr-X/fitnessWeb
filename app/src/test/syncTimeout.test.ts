@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { deleteCloudRow } from '@/lib/account'
 import { LOAD_TIMEOUT_MS, SAVE_TIMEOUT_MS, saveUserData } from '@/lib/sync'
 
-/* saveUserData 走 Supabase REST，这里用可控的 thenable 替换，专测超时与失败语义 */
-const { upsertMock } = vi.hoisted(() => ({ upsertMock: vi.fn() }))
+/* saveUserData / deleteCloudRow 走 Supabase REST，这里用可控的 thenable 替换，专测超时与失败语义 */
+const { upsertMock, deleteEqMock } = vi.hoisted(() => ({
+  upsertMock: vi.fn(),
+  deleteEqMock: vi.fn(),
+}))
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
-    from: () => ({ upsert: upsertMock }),
+    from: () => ({
+      upsert: upsertMock,
+      delete: () => ({ eq: deleteEqMock }),
+    }),
   },
 }))
 
@@ -23,6 +30,7 @@ function hanging() {
 beforeEach(() => {
   vi.useFakeTimers()
   upsertMock.mockReset()
+  deleteEqMock.mockReset()
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -77,5 +85,14 @@ describe('saveUserData 写超时（T7a）', () => {
     await expect(pending).resolves.toBe(false)
     // 迟到的结果被调用也不应抛未处理异常
     expect(() => lateResolve?.({ error: null })).not.toThrow()
+  })
+})
+
+describe('deleteCloudRow 删除超时保护', () => {
+  it('删除请求挂起时超时返回 false，不会一直卡住设置弹层', async () => {
+    deleteEqMock.mockReturnValue(hanging())
+    const pending = deleteCloudRow('u-del-timeout', 10)
+    await vi.advanceTimersByTimeAsync(20)
+    await expect(pending).resolves.toBe(false)
   })
 })

@@ -24,7 +24,7 @@ export const SAVE_TIMEOUT_MS = 8000
  * 给 thenable 套一层超时；超时后原请求即使迟到达也被忽略。
  * 注意：这里只是忽略结果，**不取消底层请求**（T7a 不引入 AbortController）。
  */
-function withTimeout<T>(thenable: PromiseLike<T>, ms: number, label = '加载'): Promise<T> {
+export function withTimeout<T>(thenable: PromiseLike<T>, ms: number, label = '加载'): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`${label}超时（${ms}ms）`)), ms)
     Promise.resolve(thenable).then(
@@ -38,6 +38,38 @@ function withTimeout<T>(thenable: PromiseLike<T>, ms: number, label = '加载'):
       },
     )
   })
+}
+
+/**
+ * 远端 JSONB 文档运行时兜底清洗：防缺损字段（例如 weekPlan.days 缺失/不足 7 天）导致首页渲染崩溃。
+ */
+export function sanitizeRemoteUserData(raw: unknown): UserData | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const src = raw as Record<string, unknown>
+  const out: UserData = {}
+  if (src.profile && typeof src.profile === 'object' && !Array.isArray(src.profile)) {
+    out.profile = src.profile as Profile
+  }
+  const wp = src.weekPlan as Partial<WeekPlan> | undefined
+  if (wp && typeof wp === 'object' && Array.isArray(wp.days) && wp.days.length >= 7) {
+    out.weekPlan = wp as WeekPlan
+  }
+  if (src.checks && typeof src.checks === 'object' && !Array.isArray(src.checks)) {
+    out.checks = src.checks as CheckMap
+  }
+  if (Array.isArray(src.weights)) {
+    out.weights = src.weights as WeightEntry[]
+  }
+  if (Array.isArray(src.feedbacks)) {
+    out.feedbacks = src.feedbacks as WeekFeedback[]
+  }
+  if (src.setLogs && typeof src.setLogs === 'object' && !Array.isArray(src.setLogs)) {
+    out.setLogs = cleanExerciseLogMap(src.setLogs as ExerciseLogMap)
+  }
+  if (src.activity && typeof src.activity === 'object' && !Array.isArray(src.activity)) {
+    out.activity = src.activity as ActivityMap
+  }
+  return out
 }
 
 /**
@@ -62,9 +94,7 @@ export async function loadUserData(userId: string, timeoutMs: number = LOAD_TIME
   const { data, error } = await withTimeout(query, timeoutMs)
   if (error) throw new Error(error.message)
   const row = Array.isArray(data) ? data[0] : null
-  const remote = (row?.data as UserData) ?? null
-  if (remote?.setLogs) remote.setLogs = cleanExerciseLogMap(remote.setLogs)
-  return remote
+  return sanitizeRemoteUserData(row?.data ?? null)
 }
 
 /**

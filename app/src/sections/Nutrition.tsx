@@ -10,12 +10,21 @@ import {
 } from '@/components/ui/table'
 import { Beef, Droplets, Moon, UtensilsCrossed } from 'lucide-react'
 import { proteinRange } from '@/lib/store'
-import type { WeightEntry, WeightGoal } from '@/types'
+import type { Sport, WeightEntry, WeightGoal } from '@/types'
 
 interface Props {
   weights: WeightEntry[]
   /** 体重目标，决定热量盈余/缺口；老用户无此字段时默认增肌（沿用旧逻辑） */
   weightGoal?: WeightGoal
+  /** 专项运动，用于展示对应饮水提示 */
+  sport?: Sport
+}
+
+const SPORT_WATER_HINT: Record<Sport, string> = {
+  badminton: '每日饮水（羽毛球日额外补 500ml+）',
+  running: '每日饮水（跑步日额外补 500ml+）',
+  cycling: '每日饮水（骑行日额外补 500ml+）',
+  none: '每日饮水（训练日额外补 500ml+）',
 }
 
 const PROTEIN_FOODS = [
@@ -61,10 +70,11 @@ function calorieTarget(weight: number, goal: WeightGoal | undefined): { target: 
   }
 }
 
-export default function Nutrition({ weights, weightGoal }: Props) {
+export default function Nutrition({ weights, weightGoal, sport }: Props) {
   const weight = weights[weights.length - 1]?.weight ?? 0
   const [pMin, pMax] = useMemo(() => proteinRange(weight), [weight])
   const { target, label, tip } = useMemo(() => calorieTarget(weight, weightGoal), [weight, weightGoal])
+  const waterHint = SPORT_WATER_HINT[sport ?? 'none'] ?? SPORT_WATER_HINT.none
   // 示例餐单总蛋白（早 22 + 午 25 + 加餐 8 + 晚 30 + 睡前 8），用于标题展示与上方目标对照
   const sampleProtein = 93
 
@@ -89,7 +99,7 @@ export default function Nutrition({ weights, weightGoal }: Props) {
           <CardContent className="pt-4 text-center">
             <Droplets className="mx-auto mb-1 h-6 w-6 text-sky-500" />
             <div className="text-2xl font-bold">2–2.5 L</div>
-            <div className="text-xs text-muted-foreground">每日饮水（羽毛球日额外补 500ml+）</div>
+            <div className="text-xs text-muted-foreground">{waterHint}</div>
           </CardContent>
         </Card>
       </div>

@@ -110,20 +110,22 @@ export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
     )
   }
 
-  const validEmail = (e: string) => EMAIL_REGEX.test(e)
+  const validEmail = (e: string) => EMAIL_REGEX.test(e.trim())
   // 邮箱是否通过校验，用于实时红框与提示
   const emailValid = validEmail(email)
-  // 仅当用户已开始输入才提示，避免首屏就报红
-  const showEmailError = email.length > 0 && !emailValid
+  // 仅当用户已开始输入（忽略纯空格）才提示，避免首屏或末尾空格误报红
+  const showEmailError = email.trim().length > 0 && !emailValid
 
   const handleSendOtp = async () => {
     setMessage(null)
-    if (!validEmail(email)) {
+    const trimmed = email.trim()
+    if (!validEmail(trimmed)) {
       setMessage({ type: 'error', text: '请输入有效的邮箱地址（例如 you@example.com）' })
       return
     }
+    setEmail(trimmed)
     setSubmitting(true)
-    const err = await sendOtp(email)
+    const err = await sendOtp(trimmed)
     setSubmitting(false)
     if (err) {
       setMessage({ type: 'error', text: err })
@@ -131,14 +133,15 @@ export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
     }
     setStep('otp')
     setCooldown(RESEND_COOLDOWN)
-    setMessage({ type: 'info', text: `验证码已发送到 ${email}，请查收（含垃圾邮件箱）` })
+    setMessage({ type: 'info', text: `验证码已发送到 ${trimmed}，请查收（含垃圾邮件箱）` })
   }
 
   const handleResend = async () => {
     if (cooldown > 0) return
     setMessage(null)
+    const trimmed = email.trim()
     setSubmitting(true)
-    const err = await sendOtp(email)
+    const err = await sendOtp(trimmed)
     setSubmitting(false)
     if (err) {
       setMessage({ type: 'error', text: err })
@@ -160,7 +163,7 @@ export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
     }
     verifyingRef.current = true
     setSubmitting(true)
-    const err = await verifyOtp(email, t)
+    const err = await verifyOtp(email.trim(), t)
     setSubmitting(false)
     verifyingRef.current = false
     if (err) {

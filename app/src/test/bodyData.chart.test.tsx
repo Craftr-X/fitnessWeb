@@ -1,8 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { format, subDays } from 'date-fns'
 import BodyData from '@/sections/BodyData'
+import { Toaster } from '@/components/ui/sonner'
 import type { WeightEntry } from '@/types'
 
 /**
@@ -82,5 +84,48 @@ describe('BodyData 趋势图按天聚合（T9）', () => {
     // 历史表格不丢记录：3 行都在
     expect(historyRows(container)).toHaveLength(3)
     expect(screen.getByText('3 条')).toBeInTheDocument()
+  })
+})
+
+describe('BodyData 录入校验与目标着色（T9 P2）', () => {
+  it('拦截超出合理范围的体重与体脂率，不写入状态', async () => {
+    const user = userEvent.setup()
+    const setWeights = vi.fn()
+    render(
+      <>
+        <BodyData weights={[]} setWeights={setWeights} heightCm={178} activity={{}} feedbacks={[]} />
+        <Toaster />
+      </>,
+    )
+
+    await user.type(screen.getByLabelText('体重 (kg)'), '999')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText(/20–300/)).toBeInTheDocument()
+    expect(setWeights).not.toHaveBeenCalled()
+
+    await user.clear(screen.getByLabelText('体重 (kg)'))
+    await user.type(screen.getByLabelText('体重 (kg)'), '70')
+    await user.type(screen.getByLabelText('体脂率 (%) 可选'), '80')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText(/3%–60%/)).toBeInTheDocument()
+    expect(setWeights).not.toHaveBeenCalled()
+  })
+
+  it('减脂目标下近 7 天体重下降显示绿色（good）', () => {
+    render(
+      <BodyData
+        weights={[
+          { date: day(8), weight: 75.0, bodyFat: null },
+          { date: day(0), weight: 74.0, bodyFat: null },
+        ]}
+        setWeights={() => {}}
+        heightCm={178}
+        activity={{}}
+        feedbacks={[]}
+        weightGoal="lose"
+      />,
+    )
+    const deltaEl = screen.getByText('-1.00 kg')
+    expect(deltaEl.className).toContain('text-emerald-600')
   })
 })

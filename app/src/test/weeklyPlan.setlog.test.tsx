@@ -348,6 +348,16 @@ describe('负重动作（哑铃弯举）', () => {
     expect(latestLogs[WEIGHTED_EX][1].sets[0].weightKg).toBe(62.5)
   })
 
+  it('首次记录某负重动作（无历史对比）不误报「新纪录」', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    const dialog = await openDialogFor(user, WEIGHTED_EX)
+    await fillSet(user, 1, '20', '10')
+    await user.click(within(dialog).getByRole('button', { name: '完成' }))
+    expect(rowFor(WEIGHTED_EX).textContent).toContain('本次：20kg×10')
+    expect(screen.queryByText(/新纪录/)).not.toBeInTheDocument()
+  })
+
   it('今天的记录显示为"本次"而不是"上次"', () => {
     const initialLogs: ExerciseLogMap = {
       [WEIGHTED_EX]: [{ date: todayStr, week: 1, sets: [{ weightKg: 15, reps: 8 }] }],

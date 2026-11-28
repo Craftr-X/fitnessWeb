@@ -26,9 +26,10 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { CalendarCheck, LineChart as LineChartIcon, Plus, Trash2 } from 'lucide-react'
-import { bmi } from '@/lib/store'
+import { toast } from 'sonner'
+import { bmi, weightDeltaTone } from '@/lib/store'
 import { compareWeightEntries, dailyChartData, weightEntryKey } from '@/lib/weightChart'
-import type { ActivityMap, WeekFeedback, WeightEntry } from '@/types'
+import type { ActivityMap, WeekFeedback, WeightEntry, WeightGoal } from '@/types'
 
 interface Props {
   weights: WeightEntry[]
@@ -37,6 +38,8 @@ interface Props {
   /** 每日训练活跃度（训练日历数据源） */
   activity: ActivityMap
   feedbacks: WeekFeedback[]
+  /** 体重目标，用于近 7 天变化的方向着色（减脂降为绿、增肌涨为绿） */
+  weightGoal?: WeightGoal
 }
 
 /**
@@ -121,7 +124,7 @@ function TrainingCalendarCard({
   )
 }
 
-export default function BodyData({ weights, setWeights, heightCm, activity, feedbacks }: Props) {
+export default function BodyData({ weights, setWeights, heightCm, activity, feedbacks, weightGoal }: Props) {
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [time, setTime] = useState(format(new Date(), 'HH:mm'))
   const [weight, setWeight] = useState('')
@@ -143,16 +146,29 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
     return past[past.length - 1]
   }, [sorted])
   const weekDelta = latest && weekAgo && latest.date !== weekAgo.date ? latest.weight - weekAgo.weight : null
+  const weekTone = weekDelta == null ? 'neutral' : weightDeltaTone(weightGoal, weekDelta)
 
   const addEntry = () => {
     const w = parseFloat(weight)
-    if (!date || isNaN(w) || w <= 0) return
-    const bf = bodyFat.trim() === '' ? null : parseFloat(bodyFat)
+    if (!date || Number.isNaN(w)) {
+      toast.error('请填写有效的日期和体重')
+      return
+    }
+    if (w < 20 || w > 300) {
+      toast.error('体重需在 20–300 kg 之间')
+      return
+    }
+    const hasFat = bodyFat.trim() !== ''
+    const bf = hasFat ? parseFloat(bodyFat) : null
+    if (hasFat && (bf == null || Number.isNaN(bf) || bf < 3 || bf > 60)) {
+      toast.error('体脂率需在 3%–60% 之间')
+      return
+    }
     const entry: WeightEntry = {
       date,
       time: time || undefined,
       weight: Math.round(w * 100) / 100,
-      bodyFat: bf === null || isNaN(bf as number) ? null : bf,
+      bodyFat: bf == null ? null : Math.round(bf * 10) / 10,
     }
     setWeights((prev) => {
       // 同一日期+时间覆盖，否则新增（同一天早晚可各记一条）
@@ -262,7 +278,15 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
               <div className="text-xs text-muted-foreground">{latest?.bodyFat ? '最新体脂率' : '记录体脂后显示'}</div>
             </div>
             <div className="rounded-lg bg-muted/60 p-3 text-center">
-              <div className={`text-xl font-bold ${weekDelta == null ? '' : weekDelta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500 dark:text-red-400'}`}>
+              <div
+                className={`text-xl font-bold ${
+                  weekTone === 'good'
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : weekTone === 'bad'
+                      ? 'text-red-500 dark:text-red-400'
+                      : ''
+                }`}
+              >
                 {weekDelta == null ? '—' : `${weekDelta >= 0 ? '+' : ''}${weekDelta.toFixed(2)} kg`}
               </div>
               <div className="text-xs text-muted-foreground">{weekDelta == null ? '满 7 天后显示' : '近 7 天变化'}</div>

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { readLegacyData } from '@/lib/sync'
+import { readLegacyData, sanitizeRemoteUserData } from '@/lib/sync'
 import { LS_KEYS } from '@/lib/store'
 
 /* ------------------------------------------------------------------ */
@@ -53,5 +53,26 @@ describe('readLegacyData', () => {
   it('所有 key 的 JSON 都损坏时返回 null', () => {
     localStorage.setItem(LS_KEYS.checks, '{broken')
     expect(readLegacyData()).toBeNull()
+  })
+})
+
+describe('sanitizeRemoteUserData —— 远端数据结构兜底', () => {
+  it('非对象或数组返回 null', () => {
+    expect(sanitizeRemoteUserData(null)).toBeNull()
+    expect(sanitizeRemoteUserData([])).toBeNull()
+    expect(sanitizeRemoteUserData('bad')).toBeNull()
+  })
+
+  it('剔除 days 不足 7 天的损坏 weekPlan 与非法字段，保留合法域', () => {
+    const out = sanitizeRemoteUserData({
+      profile: { name: '我', heightCm: 175 },
+      weekPlan: { week: 2, startDate: '2026-11-23', days: [{ day: '周一' }], adjustmentNote: '' },
+      weights: 'not-array',
+      checks: { '1:0:0': true },
+    })
+    expect(out?.profile?.heightCm).toBe(175)
+    expect(out?.weekPlan).toBeUndefined()
+    expect(out?.weights).toBeUndefined()
+    expect(out?.checks).toEqual({ '1:0:0': true })
   })
 })

@@ -487,6 +487,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
                 heightCm={profile.heightCm}
                 activity={activity}
                 feedbacks={feedbacks}
+                weightGoal={profile.weightGoal}
               />
             </TabsContent>
           </Suspense>
@@ -539,7 +540,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
               </div>
             }
           >
-            <Nutrition weights={weights} weightGoal={profile.weightGoal} />
+            <Nutrition weights={weights} weightGoal={profile.weightGoal} sport={profile.sport} />
           </Suspense>
         </DialogContent>
       </Dialog>

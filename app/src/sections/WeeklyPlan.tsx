@@ -245,7 +245,7 @@ function ExerciseLogDialog({
     }
     if (weighted) {
       const newSessionMax = sessionMaxWeight(effective)
-      if (newSessionMax != null && isNewPr(allTimeMax, newSessionMax)) {
+      if (allTimeMax > 0 && newSessionMax != null && isNewPr(allTimeMax, newSessionMax)) {
         toast.success('新纪录 🎉 刷新个人最好重量')
       }
     }
