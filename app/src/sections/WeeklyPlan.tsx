@@ -621,16 +621,21 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     toast.success(`已替换为「${replacement.name}」`)
   }
 
-  // 今日训练顺延到下一个休息日：交换两天后清理两天的勾选，
-  // 避免原日期的完成状态跟着动作错位（训练日历活跃度保留为历史记录）。
+  // 今日训练顺延到下一个休息日：交换两天后清理两天的勾选并同步扣减今日活跃度，
+  // 避免原日期的完成状态与训练日历计数错位。
   const rescheduleToday = (todayIdx: number) => {
     const result = rescheduleTrainingDay(weekPlan, todayIdx)
     if (!result) {
-      toast.error('本周没有可顺延的休息日')
+      toast.error('本周已无可用休息日（周日建议保持休息复盘）')
       return
     }
+    const checkedTodayCount =
+      weekPlan.days[todayIdx]?.exercises.filter((_, ei) => checks[`${weekPlan.week}:${todayIdx}:${ei}`]).length ?? 0
     setWeekPlan(result.plan)
     setChecks((prev) => clearChecksForDays(prev, weekPlan.week, [todayIdx, result.targetIdx]))
+    if (checkedTodayCount > 0) {
+      setActivity((prev) => bumpActivity(prev, todayStr, -checkedTodayCount))
+    }
     toast.success(`已将今日训练顺延至${result.plan.days[result.targetIdx].day}`)
   }
 

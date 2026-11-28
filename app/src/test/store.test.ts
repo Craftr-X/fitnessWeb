@@ -605,6 +605,17 @@ describe('rescheduleTrainingDay / clearChecksForDays', () => {
     expect(rescheduleTrainingDay(plan, 1)).toBeNull()
   })
 
+  it('只剩周日复盘日时不允许顺延覆盖周日（返回 null）', () => {
+    const onlySundayRest = samplePlan(
+      plan.days.map((d, i) =>
+        i === 6
+          ? day({ day: '周日', type: 'rest', focus: '完全休息 + 本周复盘', exercises: [] })
+          : day({ day: d.day, type: 'strength', focus: '力量', exercises: [{ name: 'x', sets: '1' }] }),
+      ),
+    )
+    expect(rescheduleTrainingDay(onlySundayRest, 4)).toBeNull()
+  })
+
   it('clearChecksForDays 只清指定天', () => {
     const checks: CheckMap = { '2:0:0': true, '2:1:0': true, '2:2:0': true, '3:0:0': true }
     expect(clearChecksForDays(checks, 2, [0, 1])).toEqual({ '2:2:0': true, '3:0:0': true })

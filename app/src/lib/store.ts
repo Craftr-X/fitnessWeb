@@ -386,7 +386,7 @@ export function findWeekFeedback(
 const DAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'] as const
 
 /**
- * 将某训练日顺延到其后最近的休息日；无可顺延休息日时返回 null。
+ * 将某训练日顺延到其后最近且非周日（保留周日复盘日）的休息日；无可顺延休息日时返回 null。
  * 不修改入参，返回新 plan + 目标日索引。
  */
 export function rescheduleTrainingDay(
@@ -395,7 +395,7 @@ export function rescheduleTrainingDay(
 ): { plan: WeekPlan; targetIdx: number } | null {
   if (fromIdx < 0 || fromIdx >= plan.days.length) return null
   if (plan.days[fromIdx]?.type === 'rest') return null
-  const targetIdx = plan.days.findIndex((day, i) => i > fromIdx && day.type === 'rest')
+  const targetIdx = plan.days.findIndex((day, i) => i > fromIdx && i < 6 && day.type === 'rest')
   if (targetIdx < 0) return null
 
   const days = plan.days.map((day) => ({

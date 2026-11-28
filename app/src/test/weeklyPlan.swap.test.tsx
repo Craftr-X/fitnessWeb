@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
@@ -106,5 +106,51 @@ describe('动作替换', () => {
     expect(isChecked(rowFor('毛巾飞鸟'))).toBe(false)
     // 其他槽位（热身）的打卡不受影响
     expect(isChecked(rowFor(WARMUP_EX))).toBe(true)
+  })
+})
+
+describe('顺延今日训练', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('已勾 2 项后再顺延：清空当天打卡并同步扣减今日活跃度', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-23T10:00:00')) // 周一：todayIdx = 0
+    const user = userEvent.setup()
+
+    let latestActivity: ActivityMap = { '2026-11-23': 2 }
+    const RescheduleHarness = () => {
+      const [weekPlan, setWeekPlan] = useState<WeekPlan>(() => ({
+        ...TEST_PLAN,
+        startDate: '2026-11-23',
+      }))
+      const [checks, setChecks] = useState<CheckMap>({ '1:0:0': true, '1:0:1': true })
+      const [, setActivity] = useState<ActivityMap>(latestActivity)
+      return (
+        <WeeklyPlan
+          weekPlan={weekPlan}
+          setWeekPlan={setWeekPlan}
+          checks={checks}
+          setChecks={setChecks}
+          setLogs={{} as ExerciseLogMap}
+          setSetLogs={() => {}}
+          feedbacks={[]}
+          onGoFeedback={() => {}}
+          setActivity={(updater) => {
+            setActivity((prev) => {
+              const next = typeof updater === 'function' ? updater(prev) : updater
+              latestActivity = next
+              return next
+            })
+          }}
+        />
+      )
+    }
+
+    render(<RescheduleHarness />)
+    await user.click(screen.getByRole('button', { name: '顺延今日训练' }))
+
+    expect(latestActivity['2026-11-23']).toBeUndefined()
   })
 })
