@@ -5,10 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '@/App'
 import { useAuth } from '@/hooks/useAuth'
 
-/* 会话恢复走 supabase.auth，这里只 mock 用到的两个方法 */
-const { getSessionMock, onAuthStateChangeMock, authCallbackRef } = vi.hoisted(() => ({
+/* 会话恢复走 supabase.auth，这里只 mock 用到的几个方法 */
+const { getSessionMock, onAuthStateChangeMock, signInWithOtpMock, authCallbackRef } = vi.hoisted(() => ({
   getSessionMock: vi.fn(),
   onAuthStateChangeMock: vi.fn(),
+  signInWithOtpMock: vi.fn(),
   authCallbackRef: { current: null as null | ((event: string, session: unknown) => void) },
 }))
 
@@ -17,7 +18,7 @@ vi.mock('@/lib/supabase', () => ({
     auth: {
       getSession: getSessionMock,
       onAuthStateChange: onAuthStateChangeMock,
-      signInWithOtp: vi.fn(),
+      signInWithOtp: signInWithOtpMock,
       verifyOtp: vi.fn(),
       signOut: vi.fn(),
     },
@@ -84,5 +85,24 @@ describe('useAuth 会话恢复兜底（T7a）', () => {
 
     await waitFor(() => expect(getSessionMock).toHaveBeenCalledTimes(1))
     expect(onAuthStateChangeMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('sendOtp 仅在传入 captchaToken 时附带给 Supabase signInWithOtp', async () => {
+    getSessionMock.mockResolvedValue({ data: { session: null } })
+    signInWithOtpMock.mockResolvedValue({ error: null })
+    const { result } = renderHook(() => useAuth())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    await result.current.sendOtp('user@example.com')
+    expect(signInWithOtpMock).toHaveBeenLastCalledWith({
+      email: 'user@example.com',
+      options: { shouldCreateUser: true },
+    })
+
+    await result.current.sendOtp('user@example.com', 'cf-token-xyz')
+    expect(signInWithOtpMock).toHaveBeenLastCalledWith({
+      email: 'user@example.com',
+      options: { shouldCreateUser: true, captchaToken: 'cf-token-xyz' },
+    })
   })
 })

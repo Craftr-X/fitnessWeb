@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Dumbbell, Loader2, Mail, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { supabase } from '@/lib/supabase'
 import FeedbackDialog from '@/components/FeedbackDialog'
+import TurnstileWidget from '@/components/TurnstileWidget'
 
 /** 验证码重发倒计时（秒） */
 const RESEND_COOLDOWN = 60
@@ -13,6 +14,33 @@ const RESEND_COOLDOWN = 60
 const OTP_LENGTH = 6
 /** 邮箱格式：local@domain.tld，禁止出现多个 @ 或空格 */
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+/** sessionStorage 记录重发冷却截止时间戳，防止刷新页面绕过 60s 冷却（不碰 localStorage） */
+const COOLDOWN_UNTIL_KEY = 'fitup:otp-cooldown-until'
+const DEFAULT_TURNSTILE_SITE_KEY =
+  (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim() ?? ''
+
+function readStoredCooldown(): number {
+  try {
+    const raw = sessionStorage.getItem(COOLDOWN_UNTIL_KEY)
+    if (!raw) return 0
+    const left = Math.ceil((Number(raw) - Date.now()) / 1000)
+    return Number.isFinite(left) && left > 0 ? left : 0
+  } catch {
+    return 0
+  }
+}
+
+function writeStoredCooldown(seconds: number): void {
+  try {
+    if (seconds > 0) {
+      sessionStorage.setItem(COOLDOWN_UNTIL_KEY, String(Date.now() + seconds * 1000))
+    } else {
+      sessionStorage.removeItem(COOLDOWN_UNTIL_KEY)
+    }
+  } catch {
+    /* ignore */
+  }
+}
 
 type Step = 'email' | 'otp'
 
@@ -66,23 +94,53 @@ function Backdrop() {
  * 首次邮箱自动建号（shouldCreateUser: true），后续直接登录，用户无感知。
  */
 interface AuthProps {
-  sendOtp: (email: string) => Promise<string | null>
+  sendOtp: (email: string, captchaToken?: string) => Promise<string | null>
   verifyOtp: (email: string, token: string) => Promise<string | null>
+  /** 仅用于单测覆盖，生产环境默认读取 VITE_TURNSTILE_SITE_KEY */
+  turnstileSiteKey?: string
 }
 
-export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
+export default function Auth({
+  sendOtp,
+  verifyOtp,
+  turnstileSiteKey = DEFAULT_TURNSTILE_SITE_KEY,
+}: AuthProps) {
+  const siteKey = turnstileSiteKey.trim()
   const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
   const [token, setToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [cooldown, setCooldown] = useState(0)
+  const [cooldown, setCooldown] = useState<number>(() => readStoredCooldown())
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null)
+  const [captchaNonce, setCaptchaNonce] = useState(0)
+  const [captchaLoadError, setCaptchaLoadError] = useState(false)
   const [message, setMessage] = useState<{ type: 'error' | 'info'; text: string } | null>(null)
   const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null)
   const verifyingRef = useRef(false)
 
+  const startCooldown = (seconds: number) => {
+    writeStoredCooldown(seconds)
+    setCooldown(seconds)
+  }
+
+  const consumeCaptcha = () => {
+    setCaptchaToken(null)
+    setCaptchaNonce((n) => n + 1)
+  }
+
+  const handleCaptchaVerify = useCallback((nextToken: string | null) => {
+    setCaptchaToken(nextToken)
+    if (nextToken) setCaptchaLoadError(false)
+  }, [])
+
+  const handleCaptchaLoadError = useCallback(() => {
+    setCaptchaLoadError(true)
+  }, [])
+
   // 60s 重发倒计时
   useEffect(() => {
     if (cooldown <= 0) {
+      writeStoredCooldown(0)
       if (cooldownTimer.current) {
         clearInterval(cooldownTimer.current)
         cooldownTimer.current = null
@@ -123,31 +181,51 @@ export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
       setMessage({ type: 'error', text: '请输入有效的邮箱地址（例如 you@example.com）' })
       return
     }
+    if (cooldown > 0) {
+      setMessage({ type: 'error', text: `请等待 ${cooldown} 秒后再试` })
+      return
+    }
+    if (siteKey && !captchaToken) {
+      setMessage({
+        type: 'error',
+        text: captchaLoadError ? '人机验证加载失败，请检查网络或刷新重试' : '请先完成人机验证',
+      })
+      return
+    }
     setEmail(trimmed)
     setSubmitting(true)
-    const err = await sendOtp(trimmed)
+    const err = await (captchaToken ? sendOtp(trimmed, captchaToken) : sendOtp(trimmed))
     setSubmitting(false)
+    if (siteKey) consumeCaptcha()
     if (err) {
       setMessage({ type: 'error', text: err })
       return
     }
     setStep('otp')
-    setCooldown(RESEND_COOLDOWN)
+    startCooldown(RESEND_COOLDOWN)
     setMessage({ type: 'info', text: `验证码已发送到 ${trimmed}，请查收（含垃圾邮件箱）` })
   }
 
   const handleResend = async () => {
     if (cooldown > 0) return
     setMessage(null)
+    if (siteKey && !captchaToken) {
+      setMessage({
+        type: 'error',
+        text: captchaLoadError ? '人机验证加载失败，请检查网络或刷新重试' : '请先完成下方人机验证后再重发',
+      })
+      return
+    }
     const trimmed = email.trim()
     setSubmitting(true)
-    const err = await sendOtp(trimmed)
+    const err = await (captchaToken ? sendOtp(trimmed, captchaToken) : sendOtp(trimmed))
     setSubmitting(false)
+    if (siteKey) consumeCaptcha()
     if (err) {
       setMessage({ type: 'error', text: err })
       return
     }
-    setCooldown(RESEND_COOLDOWN)
+    startCooldown(RESEND_COOLDOWN)
     setMessage({ type: 'info', text: '已重新发送验证码' })
   }
 
@@ -172,7 +250,9 @@ export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
       setMessage({ type: 'error', text: err })
       return
     }
-    // 登录成功：onAuthStateChange 会自动切换到主界面，无需手动跳转
+    // 登录成功：清除本次 OTP 冷却（避免退出或删号后 60s 内重登被误拦截），onAuthStateChange 会自动切换到主界面
+    writeStoredCooldown(0)
+    setCooldown(0)
     setMessage({ type: 'info', text: '登录成功，正在进入…' })
   }
 
@@ -180,6 +260,7 @@ export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
     setStep('email')
     setToken('')
     setMessage(null)
+    if (siteKey) consumeCaptcha()
   }
 
   return (
@@ -251,6 +332,14 @@ export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
                       </p>
                     )}
                   </div>
+                  {siteKey && (
+                    <TurnstileWidget
+                      siteKey={siteKey}
+                      resetNonce={captchaNonce}
+                      onVerify={handleCaptchaVerify}
+                      onLoadError={handleCaptchaLoadError}
+                    />
+                  )}
                   {message && (
                     <p className={`text-sm ${message.type === 'error' ? 'text-rose-400' : 'text-emerald-300'}`}>
                       {message.text}
@@ -326,6 +415,14 @@ export default function Auth({ sendOtp, verifyOtp }: AuthProps) {
                       {cooldown > 0 ? `${cooldown}s 后可重发` : '重新发送'}
                     </Button>
                   </div>
+                  {siteKey && cooldown === 0 && (
+                    <TurnstileWidget
+                      siteKey={siteKey}
+                      resetNonce={captchaNonce}
+                      onVerify={handleCaptchaVerify}
+                      onLoadError={handleCaptchaLoadError}
+                    />
+                  )}
                 </div>
               )}
             </div>

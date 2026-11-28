@@ -123,6 +123,14 @@ FitUp 登录验证码：{{ .Token }}
 | OTP 有效期 | `3600` 秒（60 分钟） |
 | 自动创建用户 | `shouldCreateUser: true` |
 
+### 5.4 登录防刷（Cloudflare Turnstile，推荐生产开启）
+
+未配置人机验证时，`VITE_TURNSTILE_SITE_KEY` 留空即可正常使用；生产环境建议开启以防止邮箱轰炸与额度耗尽：
+
+1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Turnstile** → 新增站点，绑定线上域名（如 `craftr-x.github.io`）与本地调试域名（`localhost`、`127.0.0.1`），获取 **Site Key** 与 **Secret Key**。
+2. 登录 **Supabase Dashboard** → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**。
+3. 在 GitHub 仓库 **Settings → Secrets → Actions** 新增 `VITE_TURNSTILE_SITE_KEY`（填入 **Site Key**），本地开发写入 `app/.env.local`，推代码重新构建后即生效。
+
 ---
 
 ## 六、一键切换 Public 部署清单

@@ -7,7 +7,7 @@ export interface AuthState {
   /** 首次会话恢复完成前为 true */
   loading: boolean
   /** 发送验证码到邮箱；返回 null 表示成功，返回字符串表示错误文案 */
-  sendOtp: (email: string) => Promise<string | null>
+  sendOtp: (email: string, captchaToken?: string) => Promise<string | null>
   /** 校验 6 位验证码；返回 null 表示成功且已登录，返回字符串表示错误文案 */
   verifyOtp: (email: string, token: string) => Promise<string | null>
   signOut: () => Promise<void>
@@ -43,11 +43,14 @@ export function useAuth(): AuthState {
   }, [])
 
   const sendOtp = useCallback(
-    async (email: string): Promise<string | null> => {
+    async (email: string, captchaToken?: string): Promise<string | null> => {
       if (!supabase) return 'Supabase 未配置'
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { shouldCreateUser: true },
+        options: {
+          shouldCreateUser: true,
+          ...(captchaToken ? { captchaToken } : {}),
+        },
       })
       return error ? error.message : null
     },
