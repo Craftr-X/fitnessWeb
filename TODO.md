@@ -1,12 +1,16 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/2026-11-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-11-28。功能基线已对齐到 `b60cd3e`（单测 **425** 例 / **36** 个文件）。
+> 核对日期：2026-11-28。功能基线已对齐到 `b60cd3e`（单测 **437** 例 / **37** 个文件）。
 
 ---
 
 ## 线上待办（配置类，不影响当前正常运行）
 
+- [ ] **P0 恢复被暂停的 Supabase 项目**（2026-12-05 前后项目被自动暂停，只读保活没防住，自 12-06 起 Keep-alive 连续失败；加固方案见 `docs/2026-12-11-keepalive-heartbeat-plan.md`）：
+  1. 登录 Supabase Dashboard → 选中已暂停项目 → **Resume project**，等域名恢复解析。
+  2. SQL Editor 执行 [`app/supabase/schema.sql`](app/supabase/schema.sql) 末尾的心跳表段（整段可重复执行）。
+  3. GitHub 仓库 → Actions → Keep-alive → **Run workflow** 手动跑一次，确认「心跳已写入 / REST 链路 / /auth/v1/health」三个 ✅ 转绿。
 - [ ] **P0-3 开启 Cloudflare Turnstile 登录防刷**（代码侧已随 `37ede52` 合入 `main`；未配置 `VITE_TURNSTILE_SITE_KEY` 时自动退化为无感直发，不影响当前线上登录、同步与部署）：
   1. 登录 Cloudflare Dashboard → **Turnstile** → 新增站点，绑定线上域名（如 `craftr-x.github.io`）及可选本地域名（`localhost`、`127.0.0.1`），获取 **Site Key** 与 **Secret Key**。
   2. 登录 Supabase Dashboard → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**（⚠️ 一旦开启就会强制校验 `captchaToken`，请紧接着完成第 3 步）。
@@ -18,7 +22,7 @@
 
 - **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化），以及登录文案区分新老用户都已合入 `main`。
 - 无 open PR、无 open issue、无 stash。本地与远程都只剩 `main`。
-- 单测 **425** 例 / **36** 个文件。
+- 单测 **437** 例 / **37** 个文件。
 - **没有必须立刻开发的编码任务。** 上方「线上待办」仅需后台点选配置；下方两项仍为触发制，条件未满足前不开工。
 
 | 已完成 | PR |
