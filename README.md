@@ -97,7 +97,7 @@
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
 | 测试 | Vitest + Testing Library（425 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
-| CI/CD | GitHub Actions：`check`（lint + test + build）→ Pages 部署；PR 额外跑独立 `e2e` job；Supabase 每日保活 |
+| CI/CD | GitHub Actions：`check`（lint + test + build）→ Pages 部署；PR 额外跑独立 `e2e` job；Supabase 每 6 小时保活 |
 
 ## 🚀 快速开始
 
@@ -139,7 +139,7 @@ npm run lint         # ESLint
 
 推送到 `main` 分支后，GitHub Actions 自动构建并部署到 GitHub Pages。完整部署步骤（含 Supabase SMTP / OTP 邮件配置）见 [`DEPLOY.example.md`](DEPLOY.example.md)。
 
-线上后端为 Supabase 免费版，连续 7 天无 API 活动会被自动暂停（线上登录报 `Failed to fetch`）。仓库内置每日保活任务 [`keepalive.yml`](.github/workflows/keepalive.yml)，无需人工干预；若该任务报错，按日志提示到 Dashboard 手动 Resume 即可。
+线上后端为 Supabase 免费版：过去一周「数据库活动」不足会被自动暂停（门槛未公开，官方不保证；暂停后线上登录报 `Failed to fetch`）。仓库内置每 6 小时保活任务 [`keepalive.yml`](.github/workflows/keepalive.yml)，用 anon key 往心跳表 `keepalive_ping` 真实写入一行来制造数据库活动——这只是提高概率，不是保证；**Supabase 暂停前约一周发来的预警邮件才是真正的拦截信号，收到后打开一次 Dashboard 即可**。首次使用需先在 SQL Editor 执行 [`app/supabase/schema.sql`](app/supabase/schema.sql) 末尾的心跳表段；若项目已被暂停，到 Dashboard 点 Resume、执行该 SQL 段后手动跑一次 Keep-alive 验证即可。
 
 ## 📂 项目结构
 

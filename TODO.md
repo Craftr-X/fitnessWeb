@@ -7,6 +7,10 @@
 
 ## 线上待办（配置类，不影响当前正常运行）
 
+- [ ] **P0 恢复被暂停的 Supabase 项目**（2026-12-05 前后项目被自动暂停，只读保活没防住，自 12-06 起 Keep-alive 连续失败；加固方案见 `docs/2026-12-11-keepalive-heartbeat-plan.md`）：
+  1. 登录 Supabase Dashboard → 选中已暂停项目 → **Resume project**，等域名恢复解析。
+  2. SQL Editor 执行 [`app/supabase/schema.sql`](app/supabase/schema.sql) 末尾的心跳表段（整段可重复执行）。
+  3. GitHub 仓库 → Actions → Keep-alive → **Run workflow** 手动跑一次，确认「心跳已写入 / REST 链路 / /auth/v1/health」三个 ✅ 转绿。
 - [ ] **P0-3 开启 Cloudflare Turnstile 登录防刷**（代码侧已随 `37ede52` 合入 `main`；未配置 `VITE_TURNSTILE_SITE_KEY` 时自动退化为无感直发，不影响当前线上登录、同步与部署）：
   1. 登录 Cloudflare Dashboard → **Turnstile** → 新增站点，绑定线上域名（如 `craftr-x.github.io`）及可选本地域名（`localhost`、`127.0.0.1`），获取 **Site Key** 与 **Secret Key**。
   2. 登录 Supabase Dashboard → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**（⚠️ 一旦开启就会强制校验 `captchaToken`，请紧接着完成第 3 步）。
