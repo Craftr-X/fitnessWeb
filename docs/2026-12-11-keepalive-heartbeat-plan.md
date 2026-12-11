@@ -62,7 +62,7 @@ export async function runKeepalive({ url, key, runId, fetchImpl = globalThis.fet
 ```
 
 - `lines` 是要打印的输出行：成功行以 `✅` 开头，错误行以 `::error::` 开头，诊断行以 `::warning::` 开头。
-- `url` / `key` 为空 → `ok: false` 并输出「缺少 VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY secrets」；非空则去掉所有空白字符再用（沿用现有逻辑：手工粘贴的 secret 可能带换行）。
+- `url` / `key` 为空 → `ok: false` 并输出「缺少 VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY secrets」；非空则去掉所有空白字符再用（沿用现有逻辑：手工粘贴的 secret 可能带换行）。实现裁决（2026-12-11 审阅回填）：**先裁空白再判空——纯空白的 secret 按缺失处理（报「缺少」），而不是先判空再裁空白**。
 - 每个请求用 `AbortSignal.timeout(timeoutMs)`；只读响应的 `status` 和 `text()`（正文可能是 HTML，`JSON.parse` 要 try/catch）。
 - 第一行输出 `目标端点: <origin>`（URL 随前端 bundle 本来就公开；key 不打印）。
 - CLI 入口：仅当 `pathToFileURL(process.argv[1]).href` 与 `import.meta.url` 相等时执行（两边都转小写比较，兼容 Windows 盘符大小写）；环境变量读 `SUPABASE_URL` / `VITE_SUPABASE_URL` 与 `SUPABASE_ANON_KEY` / `VITE_SUPABASE_ANON_KEY`（与 `mirror-demos.mjs` 同一套命名）；`runId` 取 `${GITHUB_RUN_ID ?? 'local'}-${Date.now().toString(36)}`；逐行打印后 `process.exitCode = ok ? 0 : 1`。
