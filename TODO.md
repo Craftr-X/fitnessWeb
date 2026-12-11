@@ -1,16 +1,13 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/2026-11-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-11-28。功能基线已对齐到 `b60cd3e`（单测 **437** 例 / **37** 个文件）。
+> 核对日期：2026-12-11。功能基线已对齐到 `da579b0`（单测 **437** 例 / **37** 个文件）。
 
 ---
 
 ## 线上待办（配置类，不影响当前正常运行）
 
-- [ ] **P0 恢复被暂停的 Supabase 项目**（2026-12-05 前后项目被自动暂停，只读保活没防住，自 12-06 起 Keep-alive 连续失败；加固方案见 `docs/2026-12-11-keepalive-heartbeat-plan.md`）：
-  1. 登录 Supabase Dashboard → 选中已暂停项目 → **Resume project**，等域名恢复解析。
-  2. SQL Editor 执行 [`app/supabase/schema.sql`](app/supabase/schema.sql) 末尾的心跳表段（整段可重复执行）。
-  3. GitHub 仓库 → Actions → Keep-alive → **Run workflow** 手动跑一次，确认「心跳已写入 / REST 链路 / /auth/v1/health」三个 ✅ 转绿。
+- [x] **P0 恢复被暂停的 Supabase 项目** ✅ 2026-12-11 完成（Dashboard Resume + 心跳表 SQL 执行成功 + 本地试跑三个 ✅（心跳 201 insert）+ 分支 dispatch ×2 全绿（update 200×2）；加固已随 PR #70 合入 `main`，Keep-alive 改为每 6 小时真实写入心跳表。原步骤：Resume → 执行 `schema.sql` 末尾心跳表段 → 手动跑 Keep-alive 确认三个 ✅）
 - [ ] **P0-3 开启 Cloudflare Turnstile 登录防刷**（代码侧已随 `37ede52` 合入 `main`；未配置 `VITE_TURNSTILE_SITE_KEY` 时自动退化为无感直发，不影响当前线上登录、同步与部署）：
   1. 登录 Cloudflare Dashboard → **Turnstile** → 新增站点，绑定线上域名（如 `craftr-x.github.io`）及可选本地域名（`localhost`、`127.0.0.1`），获取 **Site Key** 与 **Secret Key**。
   2. 登录 Supabase Dashboard → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**（⚠️ 一旦开启就会强制校验 `captchaToken`，请紧接着完成第 3 步）。
@@ -20,10 +17,10 @@
 
 ## 当前状态
 
-- **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化），以及登录文案区分新老用户都已合入 `main`。
+- **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化）、登录文案区分新老用户，以及 Keep-alive 心跳加固（PR #70，防 Supabase 免费版自动暂停）都已合入 `main`。
 - 无 open PR、无 open issue、无 stash。本地与远程都只剩 `main`。
 - 单测 **437** 例 / **37** 个文件。
-- **没有必须立刻开发的编码任务。** 上方「线上待办」仅需后台点选配置；下方两项仍为触发制，条件未满足前不开工。
+- **新增一项高优编码待办**：`src/test/turnstile.test.tsx` 偶发 unhandled exception（input-otp 定时器在 jsdom 环境销毁后引用 `window`）已三次随机卡 CI（2026-11-28、2026-12-11 PR #70 首跑等，437 全过但 vitest 退出码 1）。修复另立任务；此前「没有必须立刻开发的编码任务」的状态随之失效。下方两项功能项仍为触发制，条件未满足前不开工。
 
 | 已完成 | PR |
 |---|---|
@@ -41,6 +38,7 @@
 | 首周体验三连（休息日导向 / 弱化周切换 / 计划折叠） | [#67](https://github.com/Craftr-X/fitnessWeb/pull/67) |
 | 全量体检修复（跨周记组 / 周日顺延 / 同步基线 / 切号隔离 / Turnstile 代码接入与冷却持久化） | [`1ecc790..37ede52`](https://github.com/Craftr-X/fitnessWeb/commit/37ede52) |
 | 登录文案区分新老用户（含两态视觉留档） | [#69](https://github.com/Craftr-X/fitnessWeb/pull/69) |
+| Keep-alive 心跳加固（防免费版自动暂停，每 6 小时真实写入） | [#70](https://github.com/Craftr-X/fitnessWeb/pull/70) |
 
 2026-11-20 删除已合入的 `docs/demo-supabase-storage-spec`（本地 + `origin`）。PR #60 当时是关闭未合并，其提交已随 #61 进入 `main`。
 

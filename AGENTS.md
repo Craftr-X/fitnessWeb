@@ -38,3 +38,4 @@
 - 2026-11-14 · 路线评审(PM):「1 → 3」方向通过,3 拆为 3a(迷你趋势,排期做)+ 3b(完整历史页,触发做);PWA 维持触发制。理由:数据不足时做完整历史页是空页面;T8 刚把导航 5 收 3,不再新增页面级信息架构。
 - 2026-11-14 · T9 首轮流水线:审阅 P2(keyOf 在 BodyData 与 weightChart 重复)裁定修复入库;commit 前缀白名单扩为 feat/fix/chore/test/docs/refactor;Spec 轴「空态断言代替字面 1 点断言」裁定接受(与方案 §2.3 自洽)。
 - 2026-11-28 · 登录文案区分新老用户(PR #69):审阅 P2(测试夹具 stubThrowingLocalStorage 18 行两文件逐字重复)裁定修复入库(refactor fff57a2 → src/test/helpers.ts);固定深色 Auth 页的深浅色截图门禁按方案声明豁免;新教训——跑 `test:visual` 会重生成全部既有留档 PNG(像素级噪声),提交前须 `git checkout` 无关 PNG,只留本任务新增产物。
+- 2026-12-11 · Keep-alive 心跳加固(PR #70):免费版项目 12-05 前后被自动暂停,「每日 1 次匿名只读 GET 防暂停」旧口径被证伪(官方现行规则=过去一周数据库活动足够,门槛不公开且不保证,仅 Pro 有硬保证)。改为每 6 小时向单行心跳表 keepalive_ping 真实 upsert + 读回校验;anon 可写面收窄到固定一行(无 delete 策略)。审阅 P2(探针正文读取超时逃逸)修复入库;P3 run_id 长度上限裁定不加(建表 SQL 可能已被用户执行,改约束需重建表,单行表收益趋零);SQL 幂等以旁证验收(首次执行成功+幂等模式+探针实测三策略走通);新教训——`src/test/turnstile.test.tsx` 偶发 unhandled exception 已三次随机卡 CI(437 全过但 vitest 退出码 1),修复另立高优待办。

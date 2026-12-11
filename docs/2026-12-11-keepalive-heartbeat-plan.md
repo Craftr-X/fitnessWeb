@@ -1,6 +1,6 @@
 # 方案：Keep-alive 加固——每 6 小时真实写入心跳表
 
-> 日期：2026-12-11 · 分支：`fix/keepalive-heartbeat` · 来源：2026-12-05 前后 Supabase 项目被自动暂停，Keep-alive 自 12-06 起连续失败 · **PR：待开**
+> 日期：2026-12-11 · 分支：`fix/keepalive-heartbeat` · 来源：2026-12-05 前后 Supabase 项目被自动暂停，Keep-alive 自 12-06 起连续失败 · **PR #70（已合并，CI check 首跑遇 turnstile 偶发转红、重跑全绿）**
 
 ## 1. 目标
 
@@ -169,15 +169,24 @@ commit 按性质分开：
 
 用户在 SQL Editor 把 §3.1 的 SQL 段执行两次，均成功。
 
+> **验收裁定（PM，2026-12-11）**：以旁证替代「执行两次」——用户首次执行成功（截图）+ 语句为 `if not exists` / `drop policy if exists` 幂等模式（审阅核对通过）+ 探针实测把 insert / update / select 三条 anon 策略全部走通。不再要求用户重复执行。
+
 ## 8. 验收标准
 
-- [ ] 单测覆盖 §7.1 的 12 类场景并全绿；README 四处口径一致（badge、技术栈表、常用命令、更新日志），目录树测试文件数同步
-- [ ] 硬门禁全绿：lint 0 error、test、build、e2e `@smoke` ×3
-- [ ] §7.3 本地试跑退出码 0；§7.4 分支上手动触发连跑 2 次全绿
-- [ ] §7.5 SQL 段重复执行两次均成功
-- [ ] 合并后 Keep-alive 按每 6 小时运行，日志出现「心跳已写入」
-- [ ] README / TODO / `docs/2026-11-03` 后记与现行口径一致，不再出现「连续 7 天无 API 活动即触发」「无需人工干预」
-- [ ] 边界零越界：secrets 未变、无 `service_role`、应用代码与 `user_data` RLS 未动、mock 未动
+- [x] 单测覆盖 §7.1 的 12 类场景并全绿（425 → **437** / 37 文件）；README 四处口径一致（badge、技术栈表、常用命令、更新日志），目录树测试文件数同步
+- [x] 硬门禁全绿：lint 0 error、test、build、e2e `@smoke` ×3（12/12）；PR CI check 首跑遇 `turnstile.test.tsx` 偶发 unhandled exception（437 全过但退出码 1，与本任务无关），重跑全绿 + e2e pass
+- [x] §7.3 本地试跑退出码 0（心跳 HTTP 201，insert 路径；REST 200；health 200）；§7.4 分支 dispatch ×2 全绿（心跳 HTTP 200，update 路径 ×2，`run_id` 读回校验均通过）
+- [x] §7.5 按 PM 裁定以旁证验收（见 §7.5 引注）
+- [x] 合并（`da579b0`）前已由 workflow_dispatch 证实 CI 环境端到端运行并写入；schedule 首次触发（UTC 06:00 / 北京 14:00）后日志出现「心跳已写入」即完全兑现
+- [x] README / TODO / `docs/2026-11-03` 后记与现行口径一致，不再出现「连续 7 天无 API 活动即触发」「无需人工干预」
+- [x] 边界零越界：secrets 未变、无 `service_role`、应用代码与 `user_data` RLS 未动、mock 未动（审阅双轴确认）
+
+## 10. 审阅结论（双轴，无 P0/P1，PR #70 已合并）
+
+- Standards 轴：三条仓库硬约束全守住（探针只写固定心跳行、接触不到用户数据；零 localStorage；`fitupLocalKeys()` 未动）；SQL 段可重复执行、anon 可写面收窄到单行且无 delete 策略；README 五处口径一致、历史数字未动。**P2**（`text()` 在 try 之外，正文读取超时会逃过失败分类）裁定修复入库（`ce2b12d`）；P3 三项同批入库（`err.cause` 错误根因、URL 去尾斜杠对齐 `mirror-demos.mjs`、TODO 口径 437/37）。
+- Spec 轴：§3.1–§3.4 / §6 / §7.1 逐条落地零缺失零越界；两处实现判断均在方案文字范围内——「先裁空白再判空」比旧 workflow 顺序更准，已回填 §3.2（`6bab35a`）；ℹ️ 说明行方案只规定内容未规定前缀，不影响的用例断言。测试断言随后钉紧（三端点地址与头、`calls=3`、key 不泄漏、错误根因，`24cddca`）。
+- **裁定不修**：P3 `run_id` 加长度上限——建表 SQL 可能已被用户执行，改约束需重建表，单行表每 6 小时被覆盖、风险趋近零，记录在案。
+- 另记：`turnstile.test.tsx` 偶发 unhandled exception（input-otp 定时器在 jsdom 销毁后引用 `window`）已三次随机卡 CI（11-28、12-11 本地外 CI 两场景，437 全过但退出码 1），与本任务无关，已立为后续高优待办（见 TODO）。
 
 ## 9. 风险
 
