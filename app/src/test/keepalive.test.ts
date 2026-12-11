@@ -93,9 +93,10 @@ describe('runKeepalive（保活探针，注入假 fetch）', () => {
     expect(joined(result)).toContain('✅')
     expect(joined(result)).toContain('心跳已写入')
 
+    // 成功路径恰好发三次请求：心跳写入 → 业务表查询 → 健康检查
+    expect(calls).toHaveLength(3)
+    const [hb, rest, health] = calls
     // 步骤 ① 的请求形态
-    expect(calls.length).toBeGreaterThanOrEqual(1)
-    const [hb] = calls
     expect(hb.url).toBe(`${BASE}${HEARTBEAT_PATH}`)
     expect(hb.init?.method).toBe('POST')
     const headers = headersOf(hb)
@@ -115,10 +116,25 @@ describe('runKeepalive（保活探针，注入假 fetch）', () => {
     expect(body[0].id).toBe(1)
     expect(body[0].run_id).toBe(RUN_ID)
     expect(typeof body[0].pinged_at).toBe('string')
+    // 超时控制：AbortSignal.timeout 已作为 signal 传入
+    expect(hb.init?.signal).toBeDefined()
+
+    // 步骤 ② 的请求形态：业务表查询同样带 apikey + Bearer
+    expect(rest.url).toBe(`${BASE}${USER_DATA_PATH}`)
+    expect(headersOf(rest).apikey).toBe(ANON_KEY)
+    expect(headersOf(rest).Authorization).toBe(`Bearer ${ANON_KEY}`)
+
+    // 步骤 ③ 的请求形态：诊断地址钉死（地址写错会落 ::warning:: 分支假通过），按方案只带 apikey
+    expect(health.url).toBe(`${BASE}${HEALTH_PATH}`)
+    expect(headersOf(health).apikey).toBe(ANON_KEY)
+
+    // anon key 不得出现在任何输出行
+    expect(joined(result)).not.toContain(ANON_KEY)
   })
 
-  it('场景 2 步骤 ① fetch 抛错：ok=false，提示已被自动暂停并到 Dashboard 点 Resume', async () => {
+  it('场景 2 步骤 ① fetch 抛错：ok=false，输出错误根因（err.cause 的 ENOTFOUND）并提示已被自动暂停、到 Dashboard 点 Resume', async () => {
     const calls: Call[] = []
+    // Node 内置 fetch 把 DNS / TLS 失败包成 TypeError: fetch failed，真正原因在 err.cause
     const result = await runKeepalive({
       url: BASE,
       key: ANON_KEY,
@@ -126,7 +142,9 @@ describe('runKeepalive（保活探针，注入假 fetch）', () => {
       fetchImpl: makeFetch(
         {
           [HEARTBEAT_PATH]: () => {
-            throw new Error('getaddrinfo ENOTFOUND keepalive-test.supabase.co')
+            throw new TypeError('fetch failed', {
+              cause: new Error('getaddrinfo ENOTFOUND ausxitbuuyiqhvzwomuw.supabase.co'),
+            })
           },
         },
         calls,
@@ -135,6 +153,8 @@ describe('runKeepalive（保活探针，注入假 fetch）', () => {
 
     expect(result.ok).toBe(false)
     const out = joined(result)
+    // errorReason 提取 err.cause?.message，根因必须可见（只看到 fetch failed 会误导排查）
+    expect(out).toContain('ENOTFOUND')
     expect(out).toContain('已被自动暂停')
     expect(out).toContain('Resume')
   })
