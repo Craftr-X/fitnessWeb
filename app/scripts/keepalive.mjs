@@ -29,6 +29,14 @@ function serverMessage(text) {
     : ''
 }
 
+/** 取错误根因：Node 内置 fetch 会把 DNS / TLS 失败包成 TypeError: fetch failed，真正原因在 err.cause */
+function errorReason(err) {
+  if (err instanceof Error) {
+    return err.cause?.message ?? err.message ?? String(err)
+  }
+  return String(err)
+}
+
 /** 统一构造「请求没发出去」的报错行：DNS / TLS 失败大概率是项目已被自动暂停 */
 function unreachableLine(step, reason) {
   const extra = step === '心跳写入' ? '，并在 SQL Editor 执行 app/supabase/schema.sql 末尾心跳表段' : ''
@@ -50,7 +58,7 @@ function unreachableLine(step, reason) {
  */
 export async function runKeepalive({ url, key, runId, fetchImpl = globalThis.fetch, timeoutMs = 30000 }) {
   const lines = []
-  const cleanUrl = stripWhitespace(url)
+  const cleanUrl = stripWhitespace(url).replace(/\/$/, '')
   const cleanKey = stripWhitespace(key)
 
   if (!cleanUrl || !cleanKey) {
@@ -69,6 +77,7 @@ export async function runKeepalive({ url, key, runId, fetchImpl = globalThis.fet
 
   // —— 步骤 ①：写心跳（真实数据库写入活动）——
   let heartbeatRes
+  let heartbeatText
   try {
     heartbeatRes = await fetchImpl(`${cleanUrl}/rest/v1/keepalive_ping?on_conflict=id`, {
       method: 'POST',
@@ -82,12 +91,13 @@ export async function runKeepalive({ url, key, runId, fetchImpl = globalThis.fet
       body: JSON.stringify([{ id: 1, run_id: runId, pinged_at: new Date().toISOString() }]),
       signal: AbortSignal.timeout(timeoutMs),
     })
+    // AbortSignal.timeout 同样管正文读取：响应头到了但正文读不完时 text() 会 reject，一并纳入失败分类
+    heartbeatText = await heartbeatRes.text()
   } catch (err) {
-    lines.push(unreachableLine('心跳写入', err instanceof Error ? err.message : String(err)))
+    lines.push(unreachableLine('心跳写入', errorReason(err)))
     return { ok: false, lines }
   }
 
-  const heartbeatText = await heartbeatRes.text()
   if (heartbeatRes.status === 401) {
     lines.push(`::error::心跳写入返回 401：apikey 未被接受，VITE_SUPABASE_ANON_KEY 可能已轮换或填错，保活已失效${serverMessage(heartbeatText)}`)
     return { ok: false, lines }
@@ -127,7 +137,7 @@ export async function runKeepalive({ url, key, runId, fetchImpl = globalThis.fet
       signal: AbortSignal.timeout(timeoutMs),
     })
   } catch (err) {
-    lines.push(unreachableLine('业务表查询', err instanceof Error ? err.message : String(err)))
+    lines.push(unreachableLine('业务表查询', errorReason(err)))
     return { ok: false, lines }
   }
   if (restRes.status === 401) {
