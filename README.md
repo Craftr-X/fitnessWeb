@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-425%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-437%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -96,7 +96,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（425 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（437 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test + build）→ Pages 部署；PR 额外跑独立 `e2e` job；Supabase 每 6 小时保活 |
 
 ## 🚀 快速开始
@@ -126,7 +126,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（425 个）
+npm run test         # 单元测试（437 个）
 npm run test:e2e     # Playwright 冒烟（4 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（3 条，含故障注入）
 npm run test:visual  # 生成弹层 / 离线横幅 / UI 前后对比的 390/1440 深浅色截图留档
@@ -153,7 +153,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（36 个测试文件 / 425 例）
+│   │   ├── test/             # Vitest 单元测试（37 个测试文件 / 437 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -341,6 +341,14 @@ fitnessWeb/
 - **边界兜底**：邮箱 `.trim()`、首次记重不误报 PR、体重/体脂输入范围校验与近 7 天按目标着色、饮水提示随运动联动、`deleteCloudRow` 8 秒超时、远端结构兜底
 - **登录防刷（Turnstile）**：可选接入 Cloudflare Turnstile（`VITE_TURNSTILE_SITE_KEY`），发信与重发自动消耗并重置一次性 token，60s 冷却持久化到 `sessionStorage`
 - 单测 381 → **407**（34 个测试文件）
+
+### 2026-12-11 · Keep-alive 加固：每 6 小时真实写入心跳表
+
+- **保活升级**：GitHub Actions 保活任务从每天 1 次匿名只读请求改为每 6 小时（UTC 00/06/12/18）往专用心跳表 `keepalive_ping` 真实 upsert 1 行——给 Supabase 免费版「过去一周数据库活动」口径制造真实写入（单行表、无用户数据，anon key + 窄 RLS 策略；提高概率不是保证，预警邮件仍是真正的预警信号）
+- **探针重写**：新增零依赖 `app/scripts/keepalive.mjs`，三步探针 = 写心跳 + 读回校验（主判据）→ 查业务表 → `/auth/v1/health` 诊断；配置缺失 / 401 / 403 / 404 / 读回不过均有可操作的分类报错，不再静默红
+- **首次手动步骤**：老项目需先在 SQL Editor 执行 `app/supabase/schema.sql` 末尾的心跳表段（整段可重复执行）
+- 单测 425 → **437**（新增 `keepalive` 探针 12 例，37 个测试文件）
+- 方案见 `docs/2026-12-11-keepalive-heartbeat-plan.md`
 
 ## 🤝 参与贡献
 
