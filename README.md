@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-444%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-461%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -96,8 +96,8 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（444 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 4 条视觉，真实 Chromium + 本地 mock 后端） |
-| CI/CD | GitHub Actions：`check`（lint + test + build）→ Pages 部署；PR 额外跑独立 `e2e` job；Supabase 每日保活 |
+| 测试 | Vitest + Testing Library（461 个单元测试）；Playwright（6 条冒烟 + 4 条离线 + 4 条视觉，真实 Chromium + 本地 mock 后端） |
+| CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每日保活 |
 
 ## 🚀 快速开始
 
@@ -126,9 +126,10 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（444 个）
-npm run test:e2e     # Playwright 冒烟（4 条，真实 Chromium + 本地 mock 后端）
-npm run test:offline # 弱网 / 离线端到端（3 条，含故障注入）
+npm run test         # 单元测试（461 个）
+npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
+npm run test:e2e     # Playwright 冒烟（6 条，真实 Chromium + 本地 mock 后端）
+npm run test:offline # 弱网 / 离线端到端（4 条，含故障注入与 503 重试）
 npm run test:visual  # 生成弹层 / 离线横幅 / UI 前后对比的 390/1440 深浅色截图留档
 npm run lint         # ESLint
 ```
@@ -153,7 +154,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（37 个测试文件 / 444 例）
+│   │   ├── test/             # Vitest 单元测试（43 个测试文件 / 461 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -357,6 +358,13 @@ fitnessWeb/
 - **移动端防溢出与平板对齐**：`Nutrition` 表格改 `table-fixed` + `whitespace-normal` 消除 `390px` 横向溢出，`Home` 营养与反馈弹层补充标准 `DialogHeader` 避让关闭按钮；`BodyData` `390px` 历史记录切换紧凑卡片行且输入表单改响应式栅格；`WeeklyPlan` 网格补充 `items-start` 消除 `768/1440px` 折叠卡片拉伸留白、记组末列扩至 `2.75rem`；`Feedback` 弹层改单栏排布；`Overview` 指标卡防折行断词
 - **对比度、悬浮计时器与热区提升**：加深 `--primary`（`173 82% 26%`）、`--destructive`、`TodayHero`（`teal-800`）、周日/进阶横幅与深浅色危险文本对比度达 WCAG AA；`RestTimer` 降层至 `z-40` 并适配 `safe-area-inset-bottom`、`<main>` 底部增加 `pb-24`；高频图标热区扩至 `40–44px`；`SettingsDialog` 邮箱改为只读展示文本块消除打开全选；同步刷新 `docs/e2e-screenshots/` `test:visual` 留档
 - 单测 433 → **444**（37 个测试文件）
+
+### 2026-12-12 · AI 产品审查批次 4（P1 分包性能与 QA 门禁补全）
+
+- **分包与首屏优化**：`vite.config.ts` 改为函数式 `manualChunks` 完整拆分 `react`（含 `react-dom`/`scheduler`/`react-router`、`230.23 kB`）与 `supabase`（`211.93 kB`），主包 `index` 从 `521.10 kB` 降至 **`77.17 kB`（gzip `24.90 kB`）** 且 `dist/index.html` 无 `recharts` 预加载；`App.tsx`（`Home` / `Auth`）、`Home.tsx` / `Overview.tsx`（`Onboarding` / `TransformationDialog`）与 `celebrate.ts`（`canvas-confetti`）均改为懒加载 / 动态导入
+- **Mock 与 CI 门禁加固**：`mock-supabase.mjs` 补齐 `DELETE` 故障注入、`/storage/v1/` 路由与 Auth/RLS 故障开关；`offline-write.spec.ts` 增加 `afterEach` 故障复位与 `cache !== null` 防假阳断言；`.github/workflows/ci.yml` 补齐 `test:types`、`main` push E2E 阻塞部署、`@smoke × 3` 循环及失败 artifact 上传
+- **核心测试覆盖扩张**：新增 `tsconfig.test.json`；新增 `onboarding.test.tsx`、`auth.test.tsx`、`errorBoundary.test.tsx`、`transformationDialog.test.tsx`、`syncLoad.test.ts`、`home.test.tsx`；新增 Playwright `core-flows.spec.ts` 覆盖 768px 平板、动作替换零重叠、负重记组、体重增删、老用户重定制、退出登录与 503 重试
+- 单测 444 → **461**（43 个测试文件）
 
 ## 🤝 参与贡献
 

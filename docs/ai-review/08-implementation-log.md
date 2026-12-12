@@ -82,3 +82,29 @@
 | E2E 视觉基线 | `cd app && npm run test:visual` | ✅ **4 / 4 通过**（53.2s，含刷新 `docs/e2e-screenshots/` 390/1440 深浅色留档） |
 | 实机交互截图复验 | Playwright 390 / 768 / 1440 深浅色巡检 | ✅ 非法邮箱红框 `rgb(186, 44, 44)`、OTP 6 格 `1px` 左边框、390px 营养弹层 `scrollWidth=356` 与数据页零溢出、日历同日双圆点命中、768px 折叠卡片高 `66px`、RestTimer `zIndex=40`，`console.error` / `pageerror` 为 0；留档 `after-batch3-*.png`（8 张） |
 | 约束检查 | `AGENTS.md` 硬约束 | ✅ 未新增任何 `localStorage` key、`fitupLocalKeys()` 保持完整、`loadError` 下绝不自动 upsert、README 四处单测口径同步至 444 |
+
+---
+
+## 批次 4：P1 打包性能与 QA 门禁补全（2026-12-12）
+
+### 纳入任务
+- `P1-7` · 修复 `vite.config.ts` 对象式 `manualChunks` 漏拆 `react-dom` 导致 521KB 主包的问题，改为函数式 `manualChunks`（保留 `recharts` 随 `BodyData` 懒加载），并在 `App.tsx`、`Home.tsx`、`Overview.tsx`、`celebrate.ts` 接入 `React.lazy` 与动态导入
+- `P1-8` · 为 `mock-supabase.mjs` 补齐 `DELETE` 故障注入、`/storage/v1/` 可控端点与 Auth/RLS 故障开关；`offline-write.spec.ts` 补 `afterEach` 复位与 `cache !== null` 断言；`.github/workflows/ci.yml` 增加 `test:types`、`e2e` 对 `main` 发布阻断、`@smoke × 3` 与失败 artifact 上传
+- `P1-9` · 新增 `tsconfig.test.json` 与 `test:types` 脚本；补齐 6 个核心模块单测（`onboarding` / `auth` / `errorBoundary` / `transformationDialog` / `syncLoad` / `home`）及 `core-flows.spec.ts` E2E 用例（768px 平板、动作替换、负重记组、体重增删、重定制、退出登录、503 重试）
+
+### 变更文件清单
+- 新增：`app/tsconfig.test.json`、`app/src/test/{onboarding,auth,errorBoundary,transformationDialog,home}.test.tsx`、`app/src/test/syncLoad.test.ts`、`app/e2e/core-flows.spec.ts`
+- 修改构建与源码：`app/vite.config.ts`、`app/src/App.tsx`、`app/src/pages/Home.tsx`、`app/src/sections/Overview.tsx`、`app/src/lib/celebrate.ts`
+- 修改测试/Mock/CI/文档：`app/package.json`、`app/e2e/mock-supabase.mjs`、`app/e2e/offline-write.spec.ts`、`.github/workflows/ci.yml`、`app/src/test/{setup.ts,p1Batch3.test.tsx,restTimer.test.tsx,turnstile.test.tsx}`、`README.md`、`TODO.md`、`docs/ai-review/08-implementation-log.md`、`docs/e2e-screenshots/`（`test:visual` 刷新留档）
+
+### 验证结果
+| 检查项 | 命令 | 结果 |
+|---|---|---|
+| ESLint | `cd app && npm run lint` | ✅ 0 error |
+| 测试 TS 检查 | `cd app && npm run test:types` | ✅ `tsc -p tsconfig.test.json --noEmit` 0 error |
+| 单元测试 | `cd app && npm run test` | ✅ **43 个文件 / 461 个用例全绿**（+17 个核心模块测试，含清理 `input-otp` 异步定时器竞态） |
+| 类型与生产构建 | `cd app && npm run build` | ✅ `tsc -b && vite build` 通过；`index` 从 `521.10 kB` 降至 **`77.17 kB`（gzip `24.90 kB`）**、`react` `230.23 kB`、`supabase` `211.93 kB`，无 `>500 kB` 警告，`dist/index.html` 仅预加载 `react`/`supabase`（无 `recharts`） |
+| E2E 冒烟（连跑 3 次） | `cd app && npm run test:e2e` × 3 | ✅ 3 轮均为 **6 / 6 通过**（25.2s / 25.0s / 25.5s） |
+| E2E 弱网/离线 | `cd app && npm run test:offline` | ✅ **4 / 4 通过**（40.3s） |
+| E2E 视觉基线 | `cd app && npm run test:visual` | ✅ **4 / 4 通过**（59.3s） |
+| 约束检查 | `AGENTS.md` 硬约束 | ✅ 未新增任何 `localStorage` key、`fitupLocalKeys()` 保持完整、`loadError` 下绝不自动 upsert、README 四处单测口径同步至 461 |
