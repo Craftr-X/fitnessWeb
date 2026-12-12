@@ -30,3 +30,28 @@
 | E2E 弱网/离线 | `cd app && npm run test:offline` | ✅ **3 / 3 通过**（25.0s） |
 | 实机交互截图复验 | Playwright 引导校验 + 全 Tab 巡检 | ✅ 清空年龄点「先看计划」拦截并提示「请检查基础信息填写是否合理」，`console.error` / `pageerror` 为 0；留档 `docs/ai-review/screenshots/after-batch1-onboarding-validation-390-light.png` |
 | 约束检查 | `AGENTS.md` 硬约束 | ✅ 未新增任何 `localStorage` key、`fitupLocalKeys()` 保持完整、`loadError` 下绝不自动 upsert、README 四处单测口径同步至 421 |
+
+---
+
+## 批次 2：P1 核心路径与计算口径修复（2026-12-12）
+
+### 纳入任务
+- `P1-1` · 统一完成度 / 训练天数 / 坚持周数口径与多页面体重目标着色（`weekCompare` 复用 `calcWeekProgress` 排除 `rest` 日、`WeeklyPlan` 休息日打卡不计入 `activity`、`transformation` 在 `hasData` 下取 `Math.max(weekPlan.week, feedbacks.length)`、`weightDeltaTone` / `weightToneClass` 统一 `Overview` / `BodyData` / `TransformationDialog`）
+- `P1-2` · 修复计划与动作替换核心断点（`SORENESS_GROUP` 覆盖 3 天推拉腿与 2 天全身分化、`SPARE_POOL` + `excludeNames` 消除换动作与当日重复、`WeeklyPlan` 聚焦日卡片允许折叠 + `confirmSource` 隔离 + `week - 1` 反馈计算换动作组数 + `ExerciseLogDialog` key + `rescheduleToday` 展开目标日、`copyWeekPlanFromProfile` 按 `startDate + 7d` 顺延）
+- `P1-3` · 调整新手「先看计划」预览层级与周末新用户着陆体验（主按钮改为「继续完善偏好」并明示默认画像、`>4` 个训练日展示余数说明、`TodayHero` 周末跨周软着陆文案、第 1 周零打卡周日暂不弹出紧迫催交反馈横幅）
+
+### 变更文件清单
+- 新增：`app/src/test/p1Batch2.test.tsx`
+- 修改业务/工具：`app/src/lib/weekCompare.ts`、`app/src/lib/transformation.ts`、`app/src/lib/store.ts`、`app/src/lib/planEngine.ts`、`app/src/sections/WeeklyPlan.tsx`、`app/src/sections/Overview.tsx`、`app/src/sections/BodyData.tsx`、`app/src/components/TransformationDialog.tsx`、`app/src/components/TodayHero.tsx`、`app/src/pages/Onboarding.tsx`
+- 修改测试与文档：`app/src/test/demos.coverage.test.ts`、`README.md`、`TODO.md`、`docs/ai-review/08-implementation-log.md`
+
+### 验证结果
+| 检查项 | 命令 | 结果 |
+|---|---|---|
+| ESLint | `cd app && npm run lint` | ✅ 0 error |
+| 单元测试 | `cd app && npm run test` | ✅ **36 个文件 / 433 个用例全绿**（+12 个 Batch 2 回归测试，含 `demos.coverage.test.ts` 覆盖 `SPARE_POOL`） |
+| 类型检查与构建 | `cd app && npm run build` | ✅ `tsc -b && vite build` 通过 |
+| E2E 冒烟（连跑 3 次） | `cd app && npm run test:e2e` × 3 | ✅ 3 轮均为 **4 / 4 通过**（8.6s / 9.0s / 8.6s） |
+| E2E 弱网/离线 | `cd app && npm run test:offline` | ✅ **3 / 3 通过**（25.0s） |
+| 实机交互截图复验 | Playwright 快速预览 + 聚焦折叠 + 换动作去重（390 浅色 / 1440 深色） | ✅ `先看计划` 主按钮为「继续完善偏好」并标注默认画像、聚焦日卡片可收起、换动作 3 个候选与当日零重叠，`console.error` / `pageerror` 为 0；留档 `after-batch2-onboarding-quick-preview-390-light.png`、`after-batch2-plan-swap-390-light.png`、`after-batch2-plan-swap-1440-dark.png` |
+| 约束检查 | `AGENTS.md` 硬约束 | ✅ 未新增任何 `localStorage` key、`fitupLocalKeys()` 保持完整、`loadError` 下绝不自动 upsert、README 四处单测口径同步至 433 |
