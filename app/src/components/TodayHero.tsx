@@ -59,10 +59,13 @@ export default function TodayHero({
   const isRest = todayPlan.type === 'rest'
   const nextTrainIdx = isRest ? nextTrainDayIndex(weekPlan.days, todayIdx + 1) : null
   const nextTrain = nextTrainIdx != null ? weekPlan.days[nextTrainIdx] : null
+  const nextWrapsWeek = nextTrainIdx != null && nextTrainIdx < todayIdx
 
   const tip = isRest
     ? nextTrain
-      ? `下次训练是${nextTrain.day}「${shortFocus(nextTrain.focus)}」。今天可做主动恢复打卡。`
+      ? nextWrapsWeek
+        ? `本周训练已暂告一段落，可提前预览下周${nextTrain.day}「${shortFocus(nextTrain.focus)}」，或做好休息恢复。`
+        : `下次训练是${nextTrain.day}「${shortFocus(nextTrain.focus)}」。今天可做主动恢复打卡。`
       : '休息日也要记得拉伸和好好吃饭 💪'
     : todayPlan.type === 'sport'
       ? '专项日！尽情挥洒汗水，注意补水 💧'

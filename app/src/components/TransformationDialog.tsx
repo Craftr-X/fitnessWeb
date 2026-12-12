@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Download, Sparkles, Flame, TrendingDown, TrendingUp } from 'lucide-react'
 import { computeTransformation, describeTransformation } from '@/lib/transformation'
+import { weightDeltaTone } from '@/lib/store'
 import type { ExerciseLogMap, Profile, WeekFeedback, WeekPlan, WeightEntry } from '@/types'
 
 interface Props {
@@ -26,12 +27,11 @@ interface Props {
 const fmtSigned = (n: number | null, digits = 1, unit = '') =>
   n == null ? '—' : `${n > 0 ? '+' : ''}${n.toFixed(digits)}${unit}`
 
-/** 体重变化是否契合目标（决定海报/报告里箭头与配色） */
+/** 体重变化是否契合目标（决定海报/报告里箭头与配色，复用 weightDeltaTone 统一口径） */
 function weightGood(goal: Profile['weightGoal'], delta: number | null): boolean | null {
   if (delta == null || !goal) return null
-  if (goal === 'lose') return delta < 0
-  if (goal === 'gain') return delta > 0
-  return null
+  const tone = weightDeltaTone(goal, delta)
+  return tone === 'good' ? true : tone === 'bad' ? false : null
 }
 
 /* ----------------------------- 海报（固定视觉，导出 PNG）----------------------------- */

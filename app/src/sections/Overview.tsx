@@ -18,7 +18,7 @@ import {
   Trophy,
   Utensils,
 } from 'lucide-react'
-import { bmi, bmiLabel, proteinRange, weightDeltaTone, WEIGHT_GOAL_LABEL } from '@/lib/store'
+import { bmi, bmiLabel, proteinRange, weightDeltaTone, weightToneClass, WEIGHT_GOAL_LABEL } from '@/lib/store'
 import { formatLocalDate } from '@/lib/date'
 import { compareWeeks } from '@/lib/weekCompare'
 import { useCountUp } from '@/hooks/useCountUp'
@@ -204,13 +204,7 @@ export default function Overview({
             ) : (
               <>
                 自开始记录以来体重{' '}
-                <span className={
-                  deltaTone === 'good'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : deltaTone === 'bad'
-                      ? 'text-red-500 dark:text-red-400'
-                      : 'text-muted-foreground'
-                }>
+                <span className={weightToneClass(deltaTone)}>
                   {weightDelta >= 0 ? '+' : ''}
                   {weightDelta.toFixed(2)} kg
                 </span>
@@ -285,15 +279,7 @@ export default function Overview({
                     <>
                       {weightCompare.previous.toFixed(1)}
                       {weightCompareDelta != null && (
-                        <span
-                          className={
-                            weightCompareTone === 'good'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : weightCompareTone === 'bad'
-                                ? 'text-red-500 dark:text-red-400'
-                                : 'text-muted-foreground'
-                          }
-                        >
+                        <span className={weightToneClass(weightCompareTone)}>
                           ({weightCompareDelta >= 0 ? '+' : ''}
                           {weightCompareDelta.toFixed(1)})
                         </span>

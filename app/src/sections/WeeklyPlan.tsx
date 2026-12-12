@@ -548,15 +548,15 @@ function ReplaceExerciseDialog({
 }
 
 export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, setLogs, setSetLogs, feedbacks, onGoFeedback, profile, onRestStart, setActivity, focusToken, focusDayIdx }: Props) {
-  const [confirming, setConfirming] = useState(false)
+  const [confirmSource, setConfirmSource] = useState<'sunday' | 'advance' | 'early' | null>(null)
   const [confirmingCopy, setConfirmingCopy] = useState(false)
   // 日卡折叠：默认只展开今天（休息日再展开下次训练），避免 7 天全开成墙
   const todayIdx = (new Date().getDay() + 6) % 7
   const [expandedDays, setExpandedDays] = useState<number[]>(() =>
     defaultExpandedDayIndices(weekPlan.days, todayIdx),
   )
-  const toggleDay = (di: number) =>
-    setExpandedDays((prev) => (prev.includes(di) ? prev.filter((x) => x !== di) : [...prev, di]))
+  // 若用户手动收起首页 CTA 跳过来的卡片，记录对应 token+di，避免被 render-time 强制锁死
+  const [collapsedFocus, setCollapsedFocus] = useState<{ token: number; di: number } | null>(null)
   // 明细展开开关：把 adjustmentNote 换成「哪个动作、组数怎么变」的可读列表
   const [showDiff, setShowDiff] = useState(false)
   // 重量记录弹窗当前编辑的动作位置（day index + exercise index），null = 关闭
@@ -565,8 +565,21 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
   const [swapPos, setSwapPos] = useState<{ di: number; ei: number } | null>(null)
   const clickPos = useRef<{ x: number; y: number } | null>(null)
   const todayStr = format(new Date(), 'yyyy-MM-dd')
-  const weekPct = calcWeekProgress(weekPlan, checks).pct
+  const weekProgress = calcWeekProgress(weekPlan, checks)
+  const weekPct = weekProgress.pct
   const offerAdvance = shouldOfferWeekAdvance(weekPct)
+
+  useEffect(() => {
+    if (!confirmSource) return
+    const timer = setTimeout(() => setConfirmSource(null), 4000)
+    return () => clearTimeout(timer)
+  }, [confirmSource])
+
+  useEffect(() => {
+    if (!confirmingCopy) return
+    const timer = setTimeout(() => setConfirmingCopy(false), 4000)
+    return () => clearTimeout(timer)
+  }, [confirmingCopy])
 
   /**
    * 本周计划 vs「同样画像、不带上周反馈」的基准计划。
@@ -581,19 +594,33 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     })
   }, [profile, weekPlan, feedbacks])
 
-  // 首页 CTA 目标日：渲染时并入展开集合（避免 effect 里 setState），再滚进视口
+  // 首页 CTA 目标日：仅在未被用户主动折叠时于渲染期并入展开集合，避免锁死且满足 hooks 规范
   const focusDi = focusToken ? (focusDayIdx ?? todayIdx) : null
+  const focusSuppressed =
+    collapsedFocus != null && collapsedFocus.token === focusToken && collapsedFocus.di === focusDi
   const visibleExpanded =
-    focusDi != null && !expandedDays.includes(focusDi)
+    focusDi != null && !focusSuppressed && !expandedDays.includes(focusDi)
       ? [...expandedDays, focusDi]
       : expandedDays
 
+  const toggleDay = (di: number) => {
+    if (focusToken && focusDi === di) {
+      if (visibleExpanded.includes(di)) {
+        setCollapsedFocus({ token: focusToken, di })
+        setExpandedDays((prev) => prev.filter((x) => x !== di))
+        return
+      }
+      setCollapsedFocus(null)
+    }
+    setExpandedDays((prev) => (prev.includes(di) ? prev.filter((x) => x !== di) : [...prev, di]))
+  }
+
   useEffect(() => {
-    if (focusDi == null) return
+    if (focusDi == null || focusSuppressed) return
     requestAnimationFrame(() => {
-      document.getElementById(dayAnchorId(focusDi))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document.getElementById(dayAnchorId(focusDi))?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
     })
-  }, [focusToken, focusDi])
+  }, [focusToken, focusDi, focusSuppressed])
 
   // 动作替换：槽位就地更新（随 weekPlan 云同步、多端可见）。
   // 清除该槽位本周打卡——动作变了旧打卡不再成立；若原本已勾选，
@@ -632,6 +659,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     const checkedTodayCount =
       weekPlan.days[todayIdx]?.exercises.filter((_, ei) => checks[`${weekPlan.week}:${todayIdx}:${ei}`]).length ?? 0
     setWeekPlan(result.plan)
+    setExpandedDays((prev) => (prev.includes(result.targetIdx) ? prev : [...prev, result.targetIdx]))
     setChecks((prev) => clearChecksForDays(prev, weekPlan.week, [todayIdx, result.targetIdx]))
     if (checkedTodayCount > 0) {
       setActivity((prev) => bumpActivity(prev, todayStr, -checkedTodayCount))
@@ -643,10 +671,12 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     const key = `${weekPlan.week}:${di}:${ei}`
     const willCheck = !checks[key]
     setChecks((prev) => ({ ...prev, [key]: !prev[key] }))
-    // 同步累计每日活跃度（训练日历数据源）：勾选 +1，取消 -1
-    setActivity((prev) => bumpActivity(prev, todayStr, willCheck ? 1 : -1))
-    if (!willCheck) return
+    // 同步累计每日活跃度（训练日历数据源）：休息日放松提示不计入训练日历
     const day = weekPlan.days[di]
+    if (day?.type !== 'rest') {
+      setActivity((prev) => bumpActivity(prev, todayStr, willCheck ? 1 : -1))
+    }
+    if (!willCheck) return
     const dayAllDone = day.exercises.every((_, i) => i === ei || checks[`${weekPlan.week}:${di}:${i}`])
     if (dayAllDone) {
       celebrateDayDone()
@@ -656,15 +686,18 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     }
   }
 
-  const nextWeek = () => {
-    if (!confirming) {
-      setConfirming(true)
+  const nextWeek = (source: 'sunday' | 'advance' | 'early') => {
+    if (confirmSource !== source) {
+      setConfirmSource(source)
+      setConfirmingCopy(false)
       return
     }
     const lastFb = findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)
     const next = buildNextWeekPlan(profile, weekPlan, lastFb)
     setWeekPlan(next)
-    setConfirming(false)
+    setExpandedDays(defaultExpandedDayIndices(next.days, todayIdx))
+    setConfirmSource(null)
+    setConfirmingCopy(false)
     celebrateWeekDone()
     toast.success(`🚀 第 ${weekPlan.week} 周完成！新计划已生成，继续加油！`)
   }
@@ -672,16 +705,23 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
   const copyLast = () => {
     if (!confirmingCopy) {
       setConfirmingCopy(true)
+      setConfirmSource(null)
       return
     }
-    setWeekPlan(copyWeekPlanFromProfile(weekPlan))
+    const next = copyWeekPlanFromProfile(weekPlan)
+    setWeekPlan(next)
+    setExpandedDays(defaultExpandedDayIndices(next.days, todayIdx))
     setConfirmingCopy(false)
+    setConfirmSource(null)
     celebrateWeekDone()
     toast.success(`📋 已沿用本周计划，生成第 ${weekPlan.week + 1} 周计划！`)
   }
 
-  // 周日且计划仍是本周时，提醒填反馈并生成下周计划（当天一直显示，不持久化）
-  const showSundayReminder = new Date().getDay() === 0 && weekPlan.startDate === currentMonday()
+  // 周日且计划仍是本周时，提醒填反馈并生成下周计划；第 1 周零打卡的周末新用户暂不打扰
+  const showSundayReminder =
+    new Date().getDay() === 0 &&
+    weekPlan.startDate === currentMonday() &&
+    (weekPlan.week > 1 || weekProgress.done > 0)
 
   return (
     <div className="space-y-4">
@@ -701,11 +741,11 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                 去填反馈
               </Button>
               <Button
-                onClick={nextWeek}
-                variant={confirming ? 'default' : 'secondary'}
-                className={confirming ? 'bg-white text-orange-700 hover:bg-white/90' : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'}
+                onClick={() => nextWeek('sunday')}
+                variant={confirmSource === 'sunday' ? 'default' : 'secondary'}
+                className={confirmSource === 'sunday' ? 'bg-white text-orange-700 hover:bg-white/90' : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'}
               >
-                {confirming ? '再点一次确认' : '生成下周计划'}
+                {confirmSource === 'sunday' ? '再点一次确认' : '生成下周计划'}
               </Button>
             </div>
           </CardContent>
@@ -764,12 +804,12 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                 {confirmingCopy ? '再点一次确认沿用' : '沿用本周计划'}
               </Button>
               <Button
-                onClick={nextWeek}
-                variant={confirming ? 'default' : 'secondary'}
-                className={confirming ? 'bg-white text-sky-700 hover:bg-white/90' : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'}
+                onClick={() => nextWeek('advance')}
+                variant={confirmSource === 'advance' ? 'default' : 'secondary'}
+                className={confirmSource === 'advance' ? 'bg-white text-sky-700 hover:bg-white/90' : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'}
               >
                 <ArrowRightCircle className="mr-1 h-4 w-4" />
-                {confirming ? '再点一次确认进入下一周' : '完成本周，生成下周计划'}
+                {confirmSource === 'advance' ? '再点一次确认进入下一周' : '完成本周，生成下周计划'}
               </Button>
             </div>
           ) : (
@@ -777,10 +817,10 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
               本周进度 {weekPct}% · 完成一半后再生成下周
               <button
                 type="button"
-                onClick={nextWeek}
+                onClick={() => nextWeek('early')}
                 className="ml-2 underline underline-offset-2 hover:text-white"
               >
-                {confirming ? '再点确认' : '提前进入下周'}
+                {confirmSource === 'early' ? '再点确认' : '提前进入下周'}
               </button>
             </p>
           )}
@@ -974,6 +1014,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
           const records = setLogs[ex.name] ?? []
           return (
             <ExerciseLogDialog
+              key={`${weekPlan.week}:${loggerPos.di}:${loggerPos.ei}:${ex.name}`}
               open
               onOpenChange={(o) => {
                 if (!o) setLoggerPos(null)
@@ -1017,10 +1058,13 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
             equipment: profile?.equipment ?? 'none',
             experience: profile?.experience ?? 'beginner',
             week: weekPlan.week,
-            difficulty: findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)?.difficulty,
+            difficulty: weekPlan.week > 1
+              ? findWeekFeedback(feedbacks, weekPlan.week - 1, weekPlan.cycleId)?.difficulty
+              : undefined,
             tuning: tuneByGoal(profile?.weightGoal ?? 'gain'),
             injuries: profile?.injuries,
             excludeName: ex.name,
+            excludeNames: day.exercises.map((e) => e.name),
           })
           return (
             <ReplaceExerciseDialog

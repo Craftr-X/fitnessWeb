@@ -517,6 +517,16 @@ export function weightDeltaTone(
   }
 }
 
+/** 体重变化方向对应的语义颜色类，避免多个视图重复三元判断 */
+export function weightToneClass(
+  tone: 'good' | 'bad' | 'neutral',
+  neutralClass = 'text-muted-foreground',
+): string {
+  if (tone === 'good') return 'text-emerald-600 dark:text-emerald-400'
+  if (tone === 'bad') return 'text-red-500 dark:text-red-400'
+  return neutralClass
+}
+
 /**
  * 更新某天的训练活跃度计数（打卡勾选 +1 / 取消勾选 -1，训练日历数据源）。
  * 结果 clamp 到 ≥0；减到 0（或从 0 再减）时删除键，不在文档里留无意义条目。

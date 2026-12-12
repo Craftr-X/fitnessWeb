@@ -1,6 +1,6 @@
 import { format, startOfWeek, subDays } from 'date-fns'
 import { parseLocalDate } from '@/lib/date'
-import { findWeekFeedback } from '@/lib/store'
+import { calcWeekProgress, findWeekFeedback } from '@/lib/store'
 import type { ActivityMap, CheckMap, WeekFeedback, WeekPlan, WeightEntry } from '@/types'
 
 /** 某指标的本周值与上周值；null 表示没有可显示的数据 */
@@ -40,21 +40,10 @@ export function compareWeeks(input: {
   const prevStart = format(subDays(mondayDate, 7), 'yyyy-MM-dd')
   const prevEnd = format(subDays(mondayDate, 1), 'yyyy-MM-dd')
 
-  // 本周完成度：已打卡项 / 总项数（沿用 Overview 的 key 规则 `${week}:${dayIndex}:${exerciseIndex}`）
-  let done = 0
-  let total = 0
-  const trainedDayIdx = new Set<number>()
-  weekPlan.days.forEach((day, di) => {
-    day.exercises.forEach((_, ei) => {
-      total += 1
-      if (checks[`${weekPlan.week}:${di}:${ei}`]) {
-        done += 1
-        trainedDayIdx.add(di)
-      }
-    })
-  })
-  const completionCurrent = total === 0 ? null : Math.round((done / total) * 100)
-  const trainedDaysCurrent = trainedDayIdx.size
+  // 本周完成度与已练天数统一复用 calcWeekProgress（排除 rest 休息日，与 Hero / Home 一致）
+  const { total, pct, dayChecked } = calcWeekProgress(weekPlan, checks)
+  const completionCurrent = total === 0 ? null : pct
+  const trainedDaysCurrent = dayChecked.filter(Boolean).length
 
   // 上周训练天数：activity 是后来才上线的字段，老数据没有 → 0 属于正常
   let trainedDaysPrevious = 0
