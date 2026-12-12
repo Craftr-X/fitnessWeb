@@ -108,3 +108,35 @@
 | E2E 弱网/离线 | `cd app && npm run test:offline` | ✅ **4 / 4 通过**（40.3s） |
 | E2E 视觉基线 | `cd app && npm run test:visual` | ✅ **4 / 4 通过**（59.3s） |
 | 约束检查 | `AGENTS.md` 硬约束 | ✅ 未新增任何 `localStorage` key、`fitupLocalKeys()` 保持完整、`loadError` 下绝不自动 upsert、README 四处单测口径同步至 461 |
+
+---
+
+## 批次 5：P2 体验精修、无障碍与基础设施加固（2026-12-12）
+
+### 纳入任务
+- `P2-1` · 表单与文案打磨：`Overview` 身高输入改为草稿失焦/回车提交（`100–250 cm`）；`BodyData` 接入 `<form>` 回车提交、保存 toast 与按目标动态文案；`Nutrition` 接入 `profile.weightKg` 回退并统一睡眠恢复中性文案；`ExerciseLogDialog` 聚焦全选 `'0'` 且脏草稿外点/`Esc` 拦截提示
+- `P2-2` · 无障碍与减弱动画：`index.css` 为 `.animate-pulse` 与 `[data-slot="dialog-content"]` 补齐 `prefers-reduced-motion`；`WeeklyPlan` 滚动遵守减弱动画；`Auth` 补 `role="alert"`/`status`；`Feedback` 补全 `htmlFor`/`id` 关联
+- `P2-3` · 示范弹层与导航稳定：`ExerciseDemoButton` 角标移至 `top-1.5 left-1.5`、`DialogHeader` 加 `pr-8`、`AnimatedImg` 支持双帧暂停切换与减弱动画、`failed` 状态提供「点击重试」；`Home` 将 `<TabsList>` 移至 `TodayHero` 上方避免切 Tab 跳动
+- `P2-4` · 状态与错误兜底：`Auth` OTP 冷却改为 `{ email, until }` 按邮箱绑定且 `try/finally` 防卡死；`useAuth` 补齐 unmount 守卫与 `mapAuthError` 中文映射；`useCountUp` 保护 `duration <= 0`；`account.deleteAccount` `signOut()` 加 `try/catch`；`Home.handleRebuild` 明确提示历史体重与记组已保留
+- `P2-5` · 草稿与存储卫生：`FeedbackDraft` 按 `(week, cycleId)` 隔离并 `Feedback` 加 key 重置、加 `maxLength={500}`、剪贴板失败 toast 与定时器卸载清理；`WeeklyPlan` 取消勾选删除 `checks` 键；新增 `pruneChecksBeforeWeek` 在切换/复制/跨周时清理旧周打卡
+- `P2-6` · 渲染性能与测试清理：`useCloudStorage` 稳定 setter 并跳过无变更 `localStorage.setItem`；`Overview`/`TodayHero` 抽离 `<AnimatedNumber>`/`<AnimatedProgressRing>` 隔离逐帧刷新；`BodyData` 日历改 `Set` 查找；移除 `store.test.ts` 重复 `parseSetTarget` 用例；`visual-t9-chart.spec.ts` 改轮询 `.recharts-line-curve` 路径稳定性替代 `waitForTimeout(2000)`
+- `P2-7` · 基础设施加固：`schema.sql` 补齐 `jsonb_typeof`/512KB 上限、`updated_at` 触发器与幂等策略；`storage-exercise-demos.sql` 限定 `authenticated` 与 5MB/`video/mp4`；`mirror-demos.mjs` 拒收非 `service_role` 密钥、校验 key 白名单、30s 请求超时、`.tmp` 原子写入与 `Cache-Control`；`keepalive.yml` 补齐 `--retry 3`
+
+### 变更文件清单
+- 新增：`app/src/test/p2Batch5.test.tsx`
+- 修改源码：`app/src/index.css`、`app/src/types/index.ts`、`app/src/lib/{store,account}.ts`、`app/src/hooks/{useAuth,useCountUp}.ts`、`app/src/components/{ExerciseDemoButton,TodayHero}.tsx`、`app/src/pages/{Auth,Home}.tsx`、`app/src/sections/{Overview,BodyData,Nutrition,Feedback,WeeklyPlan}.tsx`
+- 修改基础设施与测试：`app/supabase/{schema,storage-exercise-demos}.sql`、`app/scripts/mirror-demos.mjs`、`.github/workflows/keepalive.yml`、`app/src/test/store.test.ts`、`app/e2e/{visual-t9-chart,core-flows}.spec.ts`
+- 修改文档与留档：`README.md`、`TODO.md`、`docs/ai-review/08-implementation-log.md`、`docs/e2e-screenshots/`（`test:visual` 刷新留档）
+
+### 验证结果
+| 检查项 | 命令 | 结果 |
+|---|---|---|
+| ESLint | `cd app && npm run lint` | ✅ 0 error |
+| 测试 TS 检查 | `cd app && npm run test:types` | ✅ `tsc -p tsconfig.test.json --noEmit` 0 error |
+| 脚本语法检查 | `node --check app/scripts/mirror-demos.mjs` | ✅ 通过 |
+| 单元测试 | `cd app && npm run test` | ✅ **44 个文件 / 464 个用例全绿**（清理 `store.test.ts` 重复 5 例，新增 `p2Batch5.test.tsx` 8 例回归） |
+| 类型与生产构建 | `cd app && VITE_SUPABASE_URL=https://placeholder.supabase.co VITE_SUPABASE_ANON_KEY=placeholder npm run build` | ✅ `tsc -b && vite build` 通过（`3.83s`，`index` `77.66 kB` / gzip `25.20 kB`） |
+| E2E 冒烟（连跑 3 次） | `cd app && npm run test:e2e` × 3 | ✅ 3 轮均为 **6 / 6 通过**（25.5s / 25.0s / 24.6s） |
+| E2E 弱网/离线 | `cd app && npm run test:offline` | ✅ **4 / 4 通过**（38.6s） |
+| E2E 视觉基线 | `cd app && npm run test:visual` | ✅ **4 / 4 通过**（56.2s，已核验 `t8-today-390-light.png` 与 `t8-today-1440-light.png` 顶栏与 Tabs 稳定对齐） |
+| 约束检查 | `AGENTS.md` 硬约束 | ✅ 未新增任何 `localStorage` key、`fitupLocalKeys()` 保持完整、`loadError` 下绝不自动 upsert、README 四处单测口径同步至 464 |
