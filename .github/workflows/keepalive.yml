@@ -42,7 +42,7 @@ jobs:
           # 反面教材（2026-11-02 两次误判，详见 docs/2026-11-03-keepalive-probe-fix.md）：
           #   /auth/v1/health 不带 apikey → 401（不是项目挂了，是 Kong 要求鉴权）
           #   /rest/v1/ 根路径带 publishable key → 401「Secret API key required」（根路径只放行 secret key）
-          rest=$(curl -s -o /dev/null --max-time 30 -w '%{http_code}' \
+          rest=$(curl -s -o /dev/null --max-time 30 --retry 3 --retry-delay 2 --retry-connrefused -w '%{http_code}' \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             "$SUPABASE_URL/rest/v1/user_data?select=user_id&limit=1") || rest="000"
