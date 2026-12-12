@@ -32,8 +32,10 @@
 
 ```sql
 -- 1. 删除「业务数据已删（user_data 无对应行）」的 auth 用户，即已主动删号的用户
+--    必须加时间宽限（7 天），防止误删刚通过 OTP 注册、正在走引导或处于弱网离线的新用户
 delete from auth.users u
-where not exists (select 1 from public.user_data d where d.user_id = u.id);
+where not exists (select 1 from public.user_data d where d.user_id = u.id)
+  and coalesce(u.last_sign_in_at, u.created_at) < now() - interval '7 days';
 
 -- 2. 顺手清理 30 天以上从未验证邮箱的僵尸注册（防止开放注册刷库）
 delete from auth.users
