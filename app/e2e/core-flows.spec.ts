@@ -74,7 +74,7 @@ test('老用户重新定制计划：切换健身房后生成新周期计划 @smo
   await dlg.getByText('健身房', { exact: true }).click()
   await dlg.getByRole('button', { name: '重新生成计划' }).click()
 
-  await expect(page.getByText(/计划已按你的最新情况重新生成/)).toBeVisible()
+  await expect(page.getByText(/计划已按最新情况重置为第 1 周/)).toBeVisible()
 })
 
 test('503 服务端读失败降级提示 → 恢复网络点「重试」完成同步 @offline', async ({ page, request }) => {
