@@ -15,7 +15,7 @@
  * 当未来往 planEngine 的 POOL 里新增动作却忘了在 demos.ts 补示范时，本测试会失败提醒。
  */
 import { describe, it, expect } from 'vitest'
-import { buildWeekPlanFromProfile, POOL, INJURY_SUBSTITUTES } from '@/lib/planEngine'
+import { buildWeekPlanFromProfile, POOL, SPARE_POOL, INJURY_SUBSTITUTES } from '@/lib/planEngine'
 import { getDemo } from '@/lib/demos'
 import type { Equipment, Profile, Sport } from '@/types'
 
@@ -92,12 +92,14 @@ describe('动作示范覆盖：规则引擎产出的每个教学动作都能命�
     expect(missMap.size, `以下 ${missMap.size} 个动作未命中示范库：\n${missList.join('\n')}\n请在 demos.ts 补充对应 key`).toBe(0)
   })
 
-  it('动作池全量：POOL 与伤病替代动作全部命中示范库（替换弹窗全池可见）', () => {
+  it('动作池全量：POOL、SPARE_POOL 与伤病替代动作全部命中示范库（替换弹窗全池可见）', () => {
     const misses: string[] = []
-    for (const byEquipment of Object.values(POOL)) {
-      for (const seeds of Object.values(byEquipment)) {
-        for (const seed of seeds ?? []) {
-          if (!getDemo(seed.name)) misses.push(seed.name)
+    for (const table of [POOL, SPARE_POOL]) {
+      for (const byEquipment of Object.values(table)) {
+        for (const seeds of Object.values(byEquipment)) {
+          for (const seed of seeds ?? []) {
+            if (!getDemo(seed.name)) misses.push(seed.name)
+          }
         }
       }
     }
