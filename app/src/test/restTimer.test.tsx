@@ -10,7 +10,7 @@ import { RestTimer, type RestTimerHandle } from '@/components/RestTimer'
 describe('组间休息计时器', () => {
   afterEach(() => {
     vi.useRealTimers()
-    delete (navigator as Navigator & { vibrate?: unknown }).vibrate
+    Reflect.deleteProperty(navigator, 'vibrate')
   })
 
   it('倒计时结束触发一次振动', () => {

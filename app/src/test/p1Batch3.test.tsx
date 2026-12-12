@@ -82,7 +82,7 @@ describe('P1-4 · Tailwind v3.4 语法、OTP 边框与日历双圆点', () => {
 
   it('Auth 非法邮箱触发 aria-invalid="true" 属性以配合 Tailwind v3.4 aria-[invalid=true]: 规则', async () => {
     const user = userEvent.setup()
-    render(<Auth />)
+    render(<Auth sendOtp={vi.fn()} verifyOtp={vi.fn()} />)
     const input = screen.getByPlaceholderText('you@example.com')
     await user.type(input, 'bad-email')
     expect(input).toHaveAttribute('aria-invalid', 'true')
