@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { supabase } from '@/lib/supabase'
-import { SAVE_TIMEOUT_MS, withTimeout } from '@/lib/sync'
+import { attachAbortSignal, SAVE_TIMEOUT_MS, withAbortableTimeout } from '@/lib/sync'
 import { clearCloudDirty, cloudCacheKey, cloudDirtyKey, LS_KEYS, type CloudState } from '@/lib/store'
 
 /**
@@ -57,7 +57,7 @@ export function downloadExport(payload: ExportPayload): void {
   a.href = url
   a.download = exportFileName()
   a.click()
-  URL.revokeObjectURL(url)
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** 本机所有 FitUp 相关 key：登录缓存 + 未同步标记 + 账号体系上线前的旧版 key */
@@ -89,11 +89,15 @@ export function clearUserCache(userId: string): void {
 /** 删除云端 user_data 整行（RLS 保证只能删自己的行）。返回是否成功，超时/异常返回 false */
 export async function deleteCloudRow(userId: string, timeoutMs: number = SAVE_TIMEOUT_MS): Promise<boolean> {
   if (!supabase) return false
-  const query = supabase.from('user_data').delete().eq('user_id', userId) as unknown as PromiseLike<{
-    error: { message: string } | null
-  }>
   try {
-    const { error } = await withTimeout(query, timeoutMs, '删除')
+    const { error } = await withAbortableTimeout(
+      (signal) =>
+        attachAbortSignal(supabase!.from('user_data').delete().eq('user_id', userId), signal) as unknown as PromiseLike<{
+          error: { message: string } | null
+        }>,
+      timeoutMs,
+      '删除',
+    )
     if (error) {
       console.error('[FitUp] 删除云端数据失败：', error.message)
       return false
@@ -131,7 +135,11 @@ export async function deleteAccount(userId: string, deps: DeleteAccountDeps): Pr
     return false
   }
   deps.clearLocal(userId)
-  await deps.signOut()
+  try {
+    await deps.signOut()
+  } catch (e) {
+    console.error('[FitUp] 删除后退出登录异常：', e instanceof Error ? e.message : String(e))
+  }
   deps.onSuccess('你的数据已全部删除')
   return true
 }

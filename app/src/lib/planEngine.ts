@@ -287,6 +287,160 @@ export const POOL: Record<MuscleGroup, Partial<Record<Equipment, ExerciseSeed[]>
   },
 }
 
+/**
+ * 动作替换备用池：当单日主动作（POOL）全部已在当天计划中时，
+ * 为"换一个动作"提供不重复、同肌群/适配器械且全部经过示范覆盖的候选。
+ */
+export const SPARE_POOL: Record<MuscleGroup, Partial<Record<Equipment, ExerciseSeed[]>>> = {
+  chest: {
+    none: [
+      { name: '窄距俯卧撑（练三头）', baseLo: 8, baseHi: 12, note: '偏重内胸与三头' },
+      { name: '凳上臂屈伸（练三头）', baseLo: 10, baseHi: 12 },
+      { name: '折刀俯卧撑（练肩）', baseLo: 8, baseHi: 12 },
+    ],
+    dumbbell: [
+      { name: '俯卧撑（跪姿可退阶）', baseLo: 8, baseHi: 12, loadType: 'bodyweight' },
+      { name: '上斜俯卧撑（手撑床沿/凳子）', baseLo: 10, baseHi: 12, loadType: 'bodyweight' },
+      { name: '哑铃三头臂屈伸', baseLo: 10, baseHi: 12 },
+    ],
+    gym: [
+      { name: '俯卧撑（跪姿可退阶）', baseLo: 8, baseHi: 12, loadType: 'bodyweight' },
+      { name: '绳索下压（三头）', baseLo: 12, baseHi: 15 },
+      { name: '肩上推举', baseLo: 8, baseHi: 12 },
+    ],
+  },
+  back: {
+    none: [
+      { name: '毛巾弯举（等长收缩）', baseLo: 12, baseHi: 15 },
+      { name: '臀桥', baseLo: 15, baseHi: 20 },
+      { name: '死虫式（练核心稳定）', baseLo: 10, baseHi: 12 },
+    ],
+    dumbbell: [
+      { name: '哑铃弯举', baseLo: 12, baseHi: 15 },
+      { name: '锤式弯举', baseLo: 12, baseHi: 15 },
+      { name: '俯卧 Y-T-W 抬起（练上背）', baseLo: 10, baseHi: 12, loadType: 'bodyweight' },
+    ],
+    gym: [
+      { name: '单臂哑铃划船', baseLo: 10, baseHi: 12 },
+      { name: '杠铃弯举', baseLo: 10, baseHi: 12 },
+      { name: '反向飞鸟（后束）', baseLo: 12, baseHi: 15 },
+    ],
+  },
+  shoulder: {
+    none: [
+      { name: '俯卧 Y-T-W 抬起（练上背）', baseLo: 10, baseHi: 12 },
+      { name: '俯卧撑（跪姿可退阶）', baseLo: 8, baseHi: 12 },
+      { name: '轻量侧平举（小幅度）', baseLo: 12, baseHi: 15 },
+    ],
+    dumbbell: [
+      { name: '俯身哑铃反向飞鸟（后束）', baseLo: 12, baseHi: 15 },
+      { name: '折刀俯卧撑（练肩）', baseLo: 8, baseHi: 12, loadType: 'bodyweight' },
+      { name: '哑铃三头臂屈伸', baseLo: 10, baseHi: 12 },
+    ],
+    gym: [
+      { name: '俯身哑铃侧平举（后束）', baseLo: 12, baseHi: 15 },
+      { name: '高位下拉', baseLo: 10, baseHi: 12 },
+      { name: '折刀俯卧撑（练肩）', baseLo: 8, baseHi: 12, loadType: 'bodyweight' },
+    ],
+  },
+  arms: {
+    none: [
+      { name: '俯卧撑（跪姿可退阶）', baseLo: 8, baseHi: 12 },
+      { name: '上斜俯卧撑（手撑床沿/凳子）', baseLo: 10, baseHi: 12 },
+    ],
+    dumbbell: [
+      { name: '哑铃三头臂屈伸', baseLo: 10, baseHi: 12 },
+      { name: '凳上臂屈伸（练三头）', baseLo: 10, baseHi: 12, loadType: 'bodyweight' },
+      { name: '窄距俯卧撑（练三头）', baseLo: 8, baseHi: 12, loadType: 'bodyweight' },
+    ],
+    gym: [
+      { name: '哑铃弯举', baseLo: 12, baseHi: 15 },
+      { name: '锤式弯举', baseLo: 12, baseHi: 15 },
+      { name: '哑铃颈后臂屈伸（三头）', baseLo: 10, baseHi: 12 },
+    ],
+  },
+  legs: {
+    none: [
+      { name: '靠墙静蹲', baseLo: 30, baseHi: 45, timed: true },
+      { name: '死虫式（练核心稳定）', baseLo: 10, baseHi: 12 },
+    ],
+    dumbbell: [
+      { name: '臀桥', baseLo: 15, baseHi: 20, loadType: 'bodyweight' },
+      { name: '徒手深蹲', baseLo: 15, baseHi: 20, loadType: 'bodyweight' },
+      { name: '靠墙静蹲', baseLo: 30, baseHi: 45, timed: true },
+    ],
+    gym: [
+      { name: '哑铃高脚杯深蹲', baseLo: 10, baseHi: 12 },
+      { name: '哑铃弓步蹲（每侧）', baseLo: 10, baseHi: 12 },
+      { name: '靠墙静蹲', baseLo: 30, baseHi: 45, timed: true },
+    ],
+  },
+  core: {
+    none: [
+      { name: '臀桥', baseLo: 15, baseHi: 20 },
+      { name: '超人式（练下背）', baseLo: 12, baseHi: 15 },
+    ],
+    dumbbell: [
+      { name: '卷腹', baseLo: 15, baseHi: 20, loadType: 'bodyweight' },
+      { name: '死虫式（练核心稳定）', baseLo: 10, baseHi: 12, loadType: 'bodyweight' },
+    ],
+    gym: [
+      { name: '俄罗斯转体（持哑铃）', baseLo: 15, baseHi: 20 },
+      { name: '死虫式（练核心稳定）', baseLo: 10, baseHi: 12, loadType: 'bodyweight' },
+    ],
+  },
+  push: {
+    none: [
+      { name: '上斜俯卧撑（手撑床沿/凳子）', baseLo: 10, baseHi: 12 },
+      { name: '窄距俯卧撑（练三头）', baseLo: 8, baseHi: 12 },
+      { name: '毛巾飞鸟', baseLo: 12, baseHi: 15 },
+    ],
+    dumbbell: [
+      { name: '哑铃上斜卧推', baseLo: 10, baseHi: 12 },
+      { name: '哑铃飞鸟', baseLo: 12, baseHi: 15 },
+      { name: '哑铃侧平举', baseLo: 12, baseHi: 15 },
+    ],
+    gym: [
+      { name: '上斜哑铃卧推', baseLo: 10, baseHi: 12 },
+      { name: '绳索飞鸟 / 蝴蝶机', baseLo: 12, baseHi: 15 },
+      { name: '哑铃侧平举', baseLo: 12, baseHi: 15 },
+    ],
+  },
+  pull: {
+    none: [
+      { name: '毛巾弯举（等长收缩）', baseLo: 12, baseHi: 15 },
+      { name: '臀桥', baseLo: 15, baseHi: 20 },
+    ],
+    dumbbell: [
+      { name: '俯身哑铃划船', baseLo: 12, baseHi: 15 },
+      { name: '锤式弯举', baseLo: 12, baseHi: 15 },
+      { name: '俯身哑铃侧平举（后束）', baseLo: 12, baseHi: 15 },
+    ],
+    gym: [
+      { name: '单臂哑铃划船', baseLo: 10, baseHi: 12 },
+      { name: '杠铃弯举', baseLo: 10, baseHi: 12 },
+      { name: '牧师椅弯举', baseLo: 10, baseHi: 12 },
+    ],
+  },
+  fullbody: {
+    none: [
+      { name: '臀桥', baseLo: 15, baseHi: 20 },
+      { name: '上斜俯卧撑（手撑床沿/凳子）', baseLo: 10, baseHi: 12 },
+      { name: '死虫式（练核心稳定）', baseLo: 10, baseHi: 12 },
+    ],
+    dumbbell: [
+      { name: '哑铃上斜卧推', baseLo: 10, baseHi: 12 },
+      { name: '哑铃罗马尼亚硬拉（练后链）', baseLo: 10, baseHi: 12 },
+      { name: '哑铃侧平举', baseLo: 12, baseHi: 15 },
+    ],
+    gym: [
+      { name: '罗马尼亚硬拉', baseLo: 10, baseHi: 12 },
+      { name: '高位下拉', baseLo: 10, baseHi: 12 },
+      { name: '杠铃划船', baseLo: 10, baseHi: 12 },
+    ],
+  },
+}
+
 const GROUP_LABEL: Record<MuscleGroup, string> = {
   chest: '胸 + 三头',
   back: '背 + 二头',
@@ -610,13 +764,13 @@ export function assembleWeek(
 /* （note 自由文本暂不参与，预留给未来的 LLM 层）                        */
 /* ------------------------------------------------------------------ */
 
-/** 酸痛选项 → 肌群（与 Feedback.tsx 的 SORENESS_OPTIONS 严格对齐；"全身轻微"/"无明显酸痛" 不映射肌群） */
-const SORENESS_GROUP: Record<string, MuscleGroup> = {
-  胸: 'chest',
-  背: 'back',
-  肩: 'shoulder',
-  手臂: 'arms',
-  腿: 'legs',
+/** 酸痛选项 → 肌群（覆盖 2 天全身 / 3 天推拉腿 / 4+ 天分化，与 Feedback.tsx 的 SORENESS_OPTIONS 对齐） */
+const SORENESS_GROUP: Record<string, MuscleGroup[]> = {
+  胸: ['chest', 'push', 'fullbody'],
+  背: ['back', 'pull', 'fullbody'],
+  肩: ['shoulder', 'push', 'fullbody'],
+  手臂: ['arms', 'push', 'pull', 'chest', 'back', 'fullbody'],
+  腿: ['legs', 'fullbody'],
 }
 
 /** 睡眠不足 / 饮食不达标的反馈取值（与 Feedback.tsx 的 select value 严格对齐） */
@@ -679,11 +833,7 @@ function applyFeedbackToDays(days: DayPlan[], feedback: WeekFeedback, goal: Weig
   const notes: string[] = []
 
   // 酸痛：对应肌群的训练日每个动作组数 -1（不低于 2 组）+ tip 标注
-  const soreGroups = new Set(
-    feedback.soreness
-      .map((s) => SORENESS_GROUP[s])
-      .filter((g): g is MuscleGroup => g !== undefined),
-  )
+  const soreGroups = new Set(feedback.soreness.flatMap((s) => SORENESS_GROUP[s] ?? []))
   if (soreGroups.size > 0) {
     for (const day of days) {
       if (day.type !== 'strength') continue
@@ -815,7 +965,12 @@ export function buildNextWeekPlan(
 /* ------------------------------------------------------------------ */
 
 export function copyWeekPlanFromProfile(plan: WeekPlan): WeekPlan {
-  const nextMonday = format(startOfWeek(addDays(new Date(), 7), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+  const nowMonday = currentMonday()
+  const fromD = new Date(`${plan.startDate}T00:00:00`)
+  const shifted = Number.isNaN(fromD.getTime())
+    ? nowMonday
+    : format(startOfWeek(addDays(fromD, 7), { weekStartsOn: 1 }), 'yyyy-MM-dd')
+  const nextMonday = shifted > nowMonday ? shifted : nowMonday
   return {
     week: plan.week + 1,
     startDate: nextMonday,
@@ -848,12 +1003,24 @@ export function listAlternatives(opts: {
   injuries?: string[]
   /** 当前动作名，从候选中排除 */
   excludeName: string
+  /** 当天已包含的其他动作名（排除后若主池不足则从备用池补足不重复候选） */
+  excludeNames?: string[]
 }): Exercise[] {
   const progression = computeProgression(opts.week, opts.difficulty)
-  const pool = filterByInjury(opts.group, poolFor(opts.group, opts.equipment), opts.injuries)
-  return pool
-    .filter((s) => s.name !== opts.excludeName)
-    .map((s) => seedToExercise(s, progression, opts.tuning, opts.experience, opts.equipment))
+  const excluded = new Set([opts.excludeName, ...(opts.excludeNames ?? [])])
+  const primaryPool = filterByInjury(opts.group, poolFor(opts.group, opts.equipment), opts.injuries)
+    .filter((s) => !excluded.has(s.name))
+
+  const combined = [...primaryPool]
+  if (combined.length < 2) {
+    const spareRaw = SPARE_POOL[opts.group]?.[opts.equipment] ?? SPARE_POOL[opts.group]?.none ?? []
+    const sparePool = filterByInjury(opts.group, spareRaw, opts.injuries).filter(
+      (s) => !excluded.has(s.name) && !combined.some((c) => c.name === s.name),
+    )
+    combined.push(...sparePool)
+  }
+
+  return combined.map((s) => seedToExercise(s, progression, opts.tuning, opts.experience, opts.equipment))
 }
 
 /* ------------------------------------------------------------------ */

@@ -23,6 +23,11 @@ if (!serviceRoleKey) {
   process.exit(1)
 }
 
+if (serviceRoleKey.startsWith('sb_publishable_')) {
+  console.error('检测到 sb_publishable_ 公钥，禁止冒充 service role 上传。')
+  process.exit(1)
+}
+
 if (anonKey && serviceRoleKey === anonKey) {
   console.error('SUPABASE_SERVICE_ROLE_KEY 与 VITE_SUPABASE_ANON_KEY 相同，拒绝上传。')
   process.exit(1)
@@ -37,7 +42,12 @@ const demosPath = path.join(scriptDir, '../src/lib/demos.ts')
 const src = fs.readFileSync(demosPath, 'utf8')
 const keys = new Set()
 for (const m of src.matchAll(/mw\(([^)]*)\)/g)) {
-  for (const k of m[1].matchAll(/'([^']+)'/g)) keys.add(k[1])
+  for (const k of m[1].matchAll(/'([^']+)'/g)) {
+    if (!/^[a-zA-Z0-9_-]+$/.test(k[1])) {
+      throw new Error(`非法视频 key（可能含路径穿越字符）：${k[1]}`)
+    }
+    keys.add(k[1])
+  }
 }
 
 if (keys.size === 0) {
@@ -71,9 +81,13 @@ for (const key of [...keys].sort()) {
   try {
     const rawPath = path.join(rawDir, `${key}.mp4`)
     if (!fs.existsSync(rawPath)) {
-      const res = await fetch(`${MW_MEDIA_BASE}/${encodeURIComponent(key)}.mp4`)
+      const res = await fetch(`${MW_MEDIA_BASE}/${encodeURIComponent(key)}.mp4`, {
+        signal: AbortSignal.timeout(30_000),
+      })
       if (!res.ok) throw new Error(`下载 HTTP ${res.status}`)
-      fs.writeFileSync(rawPath, Buffer.from(await res.arrayBuffer()))
+      const tmpPath = `${rawPath}.tmp`
+      fs.writeFileSync(tmpPath, Buffer.from(await res.arrayBuffer()))
+      fs.renameSync(tmpPath, rawPath)
     }
 
     const outPath = path.join(compressedDir, `${key}.mp4`)
@@ -92,6 +106,8 @@ for (const key of [...keys].sort()) {
           'fast',
           '-crf',
           '28',
+          '-movflags',
+          '+faststart',
           '-an',
           outPath,
         ],
@@ -108,10 +124,12 @@ for (const key of [...keys].sort()) {
     const uploadUrl = `${supabaseUrl}/storage/v1/object/exercise-demos/videos/${key}.mp4`
     const up = await fetch(uploadUrl, {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: {
         Authorization: `Bearer ${serviceRoleKey}`,
         apikey: serviceRoleKey,
         'Content-Type': 'video/mp4',
+        'Cache-Control': 'public, max-age=2592000',
         'x-upsert': 'true',
       },
       body,

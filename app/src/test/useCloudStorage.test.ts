@@ -6,6 +6,7 @@ import {
   cloudCacheKey,
   cloudDirtyKey,
   isCloudDirty,
+  LS_KEYS,
   markCloudDirty,
   useCloudStorage,
 } from '@/lib/store'
@@ -120,6 +121,113 @@ describe('useCloudStorage 加载失败兜底', () => {
     expect(result.current.loadError).toBeNull()
     expect(result.current.ready).toBe(true)
     expect(result.current.checks[0]).toEqual({ '3:0:0': true })
+  })
+})
+
+describe('P0 数据安全与并发同步回归', () => {
+  it('P0-2：dirty=1 但本机缓存缺失/损坏时，清除 dirty 并拉取远端（绝不用默认空文档覆盖云端）', async () => {
+    const uid = 'u-dirty-no-cache'
+    markCloudDirty(uid)
+    localStorage.setItem(cloudCacheKey(uid), '{corrupted-json')
+    loadUserDataMock.mockResolvedValue({
+      checks: { '2:0:0': true },
+      weights: [{ date: '2026-11-10', weight: 70, bodyFat: null }],
+    })
+    saveUserDataMock.mockResolvedValue(true)
+
+    const { result } = renderHook(() => useCloudStorage(uid))
+    await flushMicrotasks()
+
+    expect(loadUserDataMock).toHaveBeenCalledWith(uid)
+    expect(result.current.checks[0]).toEqual({ '2:0:0': true })
+    expect(result.current.weights[0]).toEqual([{ date: '2026-11-10', weight: 70, bodyFat: null }])
+    expect(isCloudDirty(uid)).toBe(false)
+
+    act(() => vi.advanceTimersByTime(DEBOUNCE_MS * 2))
+    await flushMicrotasks()
+    expect(saveUserDataMock).not.toHaveBeenCalled()
+  })
+
+  it('P0-4：loadError 下点 retry() 且在途又有新编辑时，成功后解除 loadError 并自动重推最新状态', async () => {
+    const uid = 'u-retry-concurrent'
+    seedCache(uid, { checks: {} })
+    loadUserDataMock.mockRejectedValue(new Error('offline'))
+    let resolveRetry: (ok: boolean) => void = () => {}
+    saveUserDataMock
+      .mockImplementationOnce(() => new Promise<boolean>((r) => { resolveRetry = r }))
+      .mockResolvedValue(true)
+
+    const { result } = renderHook(() => useCloudStorage(uid))
+    await flushMicrotasks()
+
+    act(() => {
+      result.current.checks[1]({ '1:0:0': true })
+    })
+    await flushMicrotasks()
+
+    act(() => result.current.retry())
+    // retry 在途期间用户又新增了一次打卡
+    act(() => {
+      result.current.checks[1]({ '1:0:0': true, '1:0:1': true })
+    })
+    await flushMicrotasks()
+
+    await act(async () => {
+      resolveRetry(true)
+    })
+    // loadError 必须清零，否则新改动永久卡在死锁中
+    expect(result.current.loadError).toBeNull()
+    expect(isCloudDirty(uid)).toBe(true)
+
+    act(() => vi.advanceTimersByTime(DEBOUNCE_MS))
+    await flushMicrotasks()
+    expect(saveUserDataMock).toHaveBeenLastCalledWith(
+      uid,
+      expect.objectContaining({ checks: { '1:0:0': true, '1:0:1': true } }),
+    )
+    expect(isCloudDirty(uid)).toBe(false)
+  })
+
+  it('P0-4：另一标签页清掉本地缓存（如删号）时，本标签页中止挂起的防抖同步避免数据复活', async () => {
+    const uid = 'u-tab-delete'
+    loadUserDataMock.mockResolvedValue({ checks: {} })
+    saveUserDataMock.mockResolvedValue(true)
+
+    const { result } = renderHook(() => useCloudStorage(uid))
+    await flushMicrotasks()
+
+    act(() => {
+      result.current.checks[1]({ '1:0:0': true })
+    })
+    await flushMicrotasks()
+
+    // 模拟另一标签页执行 clearLocalData 删掉缓存
+    act(() => {
+      localStorage.removeItem(cloudCacheKey(uid))
+      window.dispatchEvent(
+        new StorageEvent('storage', { key: cloudCacheKey(uid), newValue: null }),
+      )
+    })
+
+    act(() => vi.advanceTimersByTime(DEBOUNCE_MS * 2))
+    await flushMicrotasks()
+    expect(saveUserDataMock).not.toHaveBeenCalled()
+  })
+
+  it('P0-3：旧版 fitup:* 数据迁入账号 A 并落云后清除旧 key，避免同设备后续账号 B 串号', async () => {
+    localStorage.setItem(LS_KEYS.weights, JSON.stringify([{ date: '2026-08-01', weight: 65, bodyFat: null }]))
+    loadUserDataMock.mockResolvedValue(null)
+    saveUserDataMock.mockResolvedValue(true)
+
+    const { result } = renderHook(() => useCloudStorage('user-a'))
+    await flushMicrotasks()
+    expect(result.current.migrated).toBe(true)
+    expect(localStorage.getItem(LS_KEYS.weights)).toBeNull()
+
+    // 账号 B 首登时不再继承账号 A 的旧版数据
+    const b = renderHook(() => useCloudStorage('user-b'))
+    await flushMicrotasks()
+    expect(b.result.current.weights[0]).toEqual([])
   })
 })
 describe('useCloudStorage 未同步重推', () => {

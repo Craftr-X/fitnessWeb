@@ -36,10 +36,17 @@ export function pickVideoPoster(sources: DemoSource[]): string | undefined {
 
 const FED_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises'
 
-/** MuscleWiki 示范视频，key 为文件名（不含扩展名） */
+/** MuscleWiki 示范视频，key 为文件名（不含扩展名）；若配置了 Supabase Storage 则优先走镜像，404/未同步时回退 MuscleWiki 原链 */
 function mw(...keys: string[]): DemoSource[] {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
-  return keys.map((key) => ({ type: 'video' as const, url: demoVideoUrl(key, supabaseUrl) }))
+  const out: DemoSource[] = []
+  for (const key of keys) {
+    const primary = demoVideoUrl(key, supabaseUrl)
+    out.push({ type: 'video' as const, url: primary })
+    const direct = demoVideoUrl(key, undefined)
+    if (direct !== primary) out.push({ type: 'video' as const, url: direct })
+  }
+  return out
 }
 
 /** free-exercise-db 备用图，id 为目录名，frame 0=正面 1=侧面 */
@@ -250,11 +257,11 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   '胸部 + 三头静态拉伸': {
     level: '初级',
-    front: [...feda('Behind_Head_Chest_Stretch'), ...fed(0, 'Triceps_Stretch')],
-    side: [...feda('Triceps_Stretch'), ...fed(1, 'Behind_Head_Chest_Stretch')],
+    front: [...mw('male-chest-stretch-variation-3-front'), ...feda('Behind_Head_Chest_Stretch'), ...fed(0, 'Triceps_Stretch')],
+    side: [...mw('male-triceps-stretch-variation-3-front'), ...feda('Triceps_Stretch'), ...fed(1, 'Behind_Head_Chest_Stretch')],
     mediaLabels: ['胸部拉伸', '三头拉伸'],
     steps: [
-      '胸部拉伸：站立，双手在头后交扣，手肘向后打开，挺胸感受胸部牵拉',
+      '胸部拉伸：站立，双手在头后或背后交扣，手肘向后打开，挺胸感受胸部牵拉',
       '保持 20-30 秒，自然呼吸，不要弹振',
       '三头拉伸：一手举过头顶屈肘摸向对侧肩胛，另一手轻压手肘',
       '每侧保持 20-30 秒，两侧交替进行',
@@ -262,85 +269,85 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   全身拉伸: {
     level: '初级',
-    front: [...feda('Worlds_Greatest_Stretch'), ...fed(0, 'Chest_And_Front_Of_Shoulder_Stretch')],
-    side: [...feda('Chest_And_Front_Of_Shoulder_Stretch'), ...fed(1, 'Worlds_Greatest_Stretch')],
-    mediaLabels: ['世界最伟大拉伸', '胸肩拉伸'],
+    front: [...mw('male-yoga-runners-lunge-front'), ...feda('Worlds_Greatest_Stretch'), ...fed(0, 'Chest_And_Front_Of_Shoulder_Stretch')],
+    side: [...mw('male-chest-stretch-variation-3-side'), ...feda('Chest_And_Front_Of_Shoulder_Stretch'), ...fed(1, 'Worlds_Greatest_Stretch')],
+    mediaLabels: ['弓步拉伸', '胸肩拉伸'],
     steps: [
       '每个部位保持 20-30 秒，全程缓慢深呼吸',
       '胸肩：双手背后交扣，挺胸抬臂，感受胸部和肩前束牵拉',
-      '配合"世界最伟大拉伸"活动髋部与胸椎',
+      '配合弓步拉伸活动髋屈肌与下肢',
       '拉伸到有明显牵拉感但不疼痛的程度即可',
     ],
   },
   '热身：弹力带': {
     level: '初级',
-    front: [...feda('Round_The_World_Shoulder_Stretch'), ...fed(0, 'Cat_Stretch')],
-    side: [...feda('Cat_Stretch'), ...fed(1, 'Round_The_World_Shoulder_Stretch')],
-    mediaLabels: ['弹力带绕肩', '猫式伸展'],
+    front: [...mw('male-band-pull-apart-front'), ...feda('Round_The_World_Shoulder_Stretch'), ...fed(0, 'Cat_Stretch')],
+    side: [...mw('male-yoga-cat-pose-side'), ...feda('Cat_Stretch'), ...fed(1, 'Round_The_World_Shoulder_Stretch')],
+    mediaLabels: ['弹力带拉背', '猫式伸展'],
     steps: [
-      '双手握弹力带或毛巾，握距约为肩宽的 1.5 倍',
-      '手臂伸直，从体前缓慢绕到体后再绕回，做 10-15 次',
+      '双手握弹力带或毛巾，握距约为肩宽，双臂前平举',
+      '保持手臂微屈，向两侧拉开弹力带激活肩背，做 12-15 次',
       '猫式伸展：四点跪姿，吸气塌腰抬头，呼气拱背低头',
       '猫式做 8-10 次，配合呼吸，把脊柱活动开',
     ],
   },
   '背部 + 二头静态拉伸': {
     level: '初级',
-    front: [...feda('Upper_Back_Stretch'), ...fed(0, 'Standing_Biceps_Stretch')],
-    side: [...feda('Standing_Biceps_Stretch'), ...fed(1, 'Upper_Back_Stretch')],
+    front: [...mw('male-lats-stretch-variation-1-front'), ...feda('Upper_Back_Stretch'), ...fed(0, 'Standing_Biceps_Stretch')],
+    side: [...mw('male-biceps-stretch-variation-1-side'), ...feda('Standing_Biceps_Stretch'), ...fed(1, 'Upper_Back_Stretch')],
     mediaLabels: ['上背拉伸', '二头拉伸'],
     steps: [
-      '上背拉伸：双臂前伸、双手交扣，含胸拱背把肩胛撑开',
-      '保持 20-30 秒，感受肩胛骨之间的牵拉',
-      '二头拉伸：手臂伸直向后打开、掌心朝前，可扶墙固定',
+      '上背拉伸：双手扶墙俯身下压或双手前伸交扣，撑开背阔与肩胛',
+      '保持 20-30 秒，感受背部牵拉',
+      '二头拉伸：手臂伸直向后打开、掌心贴墙固定，身体微微前转',
       '每侧 20-30 秒，肩膀保持下沉不要耸肩',
     ],
   },
   '热身：肩部环绕': {
     level: '初级',
-    front: [...feda('Shoulder_Circles'), ...fed(0, 'External_Rotation')],
-    side: [...feda('External_Rotation'), ...fed(1, 'Shoulder_Circles')],
-    mediaLabels: ['肩部环绕', '招财猫式'],
+    front: [...mw('male-shoulders-stretch-variation-2-front'), ...feda('Shoulder_Circles'), ...fed(0, 'External_Rotation')],
+    side: [...mw('male-yoga-yogi-arm-clock-side'), ...feda('External_Rotation'), ...fed(1, 'Shoulder_Circles')],
+    mediaLabels: ['肩部环绕', '手臂画圆'],
     steps: [
       '肩部环绕：双肩向上、向后、向下画大圈，正反各 10 次',
-      '再做手臂绕环：双臂侧平举，向前向后画小圈各 15 次',
-      '招财猫式：大臂侧平举与肩同高，小臂像招财猫一样上下旋转',
-      '招财猫做 12-15 次，激活肩袖肌群，预防肩部伤病',
+      '手臂画圆：靠近墙面或空手做大范围肩关节环绕活动',
+      '左右各做 10-12 次，动作平稳不耸肩',
+      '把肩袖肌群与肩关节活动开再开始正式训练',
     ],
   },
   肩部拉伸: {
     level: '初级',
-    front: [...feda('Shoulder_Stretch'), ...fed(0, 'Overhead_Stretch')],
-    side: [...feda('Overhead_Stretch'), ...fed(1, 'Shoulder_Stretch')],
-    mediaLabels: ['胸前横拉', '过头拉伸'],
+    front: [...mw('male-shoulders-stretch-variation-1-front'), ...feda('Shoulder_Stretch'), ...fed(0, 'Overhead_Stretch')],
+    side: [...mw('male-lats-stretch-variation-2-side'), ...feda('Overhead_Stretch'), ...fed(1, 'Shoulder_Stretch')],
+    mediaLabels: ['肩后拉伸', '过头拉伸'],
     steps: [
-      '一手横过胸前，另一手托住手肘轻轻拉向身体',
-      '保持 20-30 秒，感受三角肌后束牵拉，两侧交替',
-      '再做过头拉伸：双臂上举交扣，分别向左右侧屈',
+      '单臂横拉或背手拉伸肩部，感受三角肌牵拉，两侧交替',
+      '每侧保持 20-30 秒',
+      '过头拉伸：单臂或双臂向上充分伸展，微微向对侧屈体',
       '全程自然呼吸，肩膀放松不要耸肩',
     ],
   },
   动态热身: {
     level: '初级',
-    front: [...feda('Ankle_Circles'), ...fed(0, 'Arm_Circles')],
-    side: [...feda('Arm_Circles'), ...fed(1, 'Ankle_Circles')],
-    mediaLabels: ['踝关节环绕', '手臂绕环'],
+    front: [...mw('male-Cardio-cardio-jumping-jacks-front'), ...feda('Ankle_Circles'), ...fed(0, 'Arm_Circles')],
+    side: [...mw('male-yoga-yogi-arm-clock-side'), ...feda('Arm_Circles'), ...fed(1, 'Ankle_Circles')],
+    mediaLabels: ['原地开合跳', '手臂画圆'],
     steps: [
-      '踝关节环绕：单脚站立，脚尖点地画圈，每脚正反各 10 次',
-      '膝关节环绕：双脚并拢、双手扶膝，顺逆时针各 10 次',
-      '手臂绕环：双臂侧平举画圈，由小到大，正反各 15 次',
-      '再做 1 分钟原地小跑或开合跳，让全身热起来',
+      '先做 1 分钟原地开合跳，把心率慢慢提上来',
+      '再做手臂画圆与肩部绕环，正反各 15 次',
+      '配合踝关节、膝关节顺逆时针环绕各 10 次',
+      '热身到微微出汗、关节活动开即可进入正式训练',
     ],
   },
   赛后静态拉伸: {
     level: '初级',
-    front: [...feda('Standing_Gastrocnemius_Calf_Stretch'), ...fed(0, 'Side_Wrist_Pull')],
-    side: [...feda('Side_Wrist_Pull'), ...fed(1, 'Standing_Gastrocnemius_Calf_Stretch')],
-    mediaLabels: ['小腿拉伸', '手腕拉伸'],
+    front: [...mw('male-calves-stretch-variation-1-front'), ...feda('Standing_Gastrocnemius_Calf_Stretch'), ...fed(0, 'Side_Wrist_Pull')],
+    side: [...mw('male-forearms-stretch-variation-1-side'), ...feda('Side_Wrist_Pull'), ...fed(1, 'Standing_Gastrocnemius_Calf_Stretch')],
+    mediaLabels: ['小腿拉伸', '手腕前臂'],
     steps: [
-      '小腿拉伸：双手推墙，一腿后伸脚跟着地，身体前倾，每侧 30 秒',
+      '小腿拉伸：前脚掌抵墙脚跟着地，身体前倾，每侧 30 秒',
       '肩部拉伸：一手横过胸前，另一手托肘拉近身体，每侧 30 秒',
-      '手腕拉伸：手臂前伸掌心朝前，另一手轻掰手指向后，每侧 20 秒',
+      '手腕前臂：手掌贴墙或轻掰手指放松前臂，每侧 20 秒',
       '所有动作静态保持、缓慢呼吸，不要弹振',
     ],
   },
@@ -791,7 +798,7 @@ const DEMOS: Record<string, DemoInfo> = {
   俄罗斯转体: {
     level: '初级',
     front: [...mw('male-bodyweight-russian-twist-front'), ...feda('Russian_Twist')],
-    side: [...fed(1, 'Russian_Twist')],
+    side: [...mw('male-bodyweight-side-russian-twist-side'), ...fed(1, 'Russian_Twist')],
     steps: [
       '坐姿，双膝弯曲，脚跟轻触或抬离地面，身体略后倾',
       '双手持哑铃或相交于胸前（自重版）',
@@ -862,44 +869,44 @@ const DEMOS: Record<string, DemoInfo> = {
   // ===== 拉伸对齐（修掉空格 bug 后，与 STRETCH_PREFIX + "静态拉伸" 对齐） =====
   肩部静态拉伸: {
     level: '初级',
-    front: [...feda('Shoulder_Stretch'), ...fed(0, 'Overhead_Stretch')],
-    side: [...feda('Overhead_Stretch'), ...fed(1, 'Shoulder_Stretch')],
-    mediaLabels: ['胸前横拉', '过头拉伸'],
+    front: [...mw('male-shoulders-stretch-variation-1-front'), ...feda('Shoulder_Stretch'), ...fed(0, 'Overhead_Stretch')],
+    side: [...mw('male-lats-stretch-variation-2-side'), ...feda('Overhead_Stretch'), ...fed(1, 'Shoulder_Stretch')],
+    mediaLabels: ['肩后拉伸', '过头拉伸'],
     steps: [
-      '一手横过胸前，另一手托住手肘轻轻拉向身体',
-      '保持 20-30 秒，感受三角肌后束牵拉，两侧交替',
-      '再做过头拉伸：双臂上举交扣，分别向左右侧屈',
+      '单臂横拉或背手拉伸肩部，感受三角肌牵拉，两侧交替',
+      '每侧保持 20-30 秒',
+      '过头拉伸：单臂或双臂向上充分伸展，微微向对侧屈体',
       '全程自然呼吸，肩膀放松不要耸肩',
     ],
   },
   手臂静态拉伸: {
     level: '初级',
-    front: [...feda('Triceps_Stretch'), ...fed(0, 'Standing_Biceps_Stretch')],
-    side: [...feda('Standing_Biceps_Stretch'), ...fed(1, 'Triceps_Stretch')],
+    front: [...mw('male-triceps-stretch-variation-3-front'), ...feda('Triceps_Stretch'), ...fed(0, 'Standing_Biceps_Stretch')],
+    side: [...mw('male-biceps-stretch-variation-1-side'), ...feda('Standing_Biceps_Stretch'), ...fed(1, 'Triceps_Stretch')],
     mediaLabels: ['三头拉伸', '二头拉伸'],
     steps: [
       '三头拉伸：一手举过头顶屈肘摸向对侧肩胛，另一手轻压手肘，每侧 20-30 秒',
-      '二头拉伸：手臂伸直向后打开、掌心朝前，可扶墙固定',
+      '二头拉伸：手臂伸直向后打开、掌心贴墙固定',
       '每侧 20-30 秒，肩膀保持下沉不要耸肩',
       '全程缓慢呼吸，拉伸到有牵拉感但不疼痛',
     ],
   },
   腿部静态拉伸: {
     level: '初级',
-    front: [...feda('Quad_Stretch'), ...fed(0, 'Hamstring_Stretch')],
-    side: [...feda('Hamstring_Stretch'), ...fed(1, 'Quad_Stretch')],
+    front: [...mw('male-quads-stretch-variation-1-front'), ...feda('Quad_Stretch'), ...fed(0, 'Hamstring_Stretch')],
+    side: [...mw('male-hamstring-stretch-variation-4-side'), ...feda('Hamstring_Stretch'), ...fed(1, 'Quad_Stretch')],
     mediaLabels: ['大腿前侧', '腘绳肌'],
     steps: [
-      '大腿前侧（股四头）：单腿站立，手抓另一脚脚背拉向臀部，每侧 20-30 秒',
-      '腘绳肌（大腿后侧）：坐姿一腿前伸，身体前倾去够脚尖，每侧 20-30 秒',
+      '大腿前侧（股四头）：单腿站立扶墙保持平衡，手抓另一脚脚背拉向臀部，每侧 20-30 秒',
+      '腘绳肌（大腿后侧）：坐姿双腿前伸，身体前倾去够脚尖，保持 20-30 秒',
       '每个动作静态保持，不要弹振',
       '拉伸到有明显牵拉感但不疼痛，配合缓慢深呼吸',
     ],
   },
   核心静态拉伸: {
     level: '初级',
-    front: [...feda('Cat_Stretch'), ...fed(0, 'Childs_Pose')],
-    side: [...feda('Childs_Pose'), ...fed(1, 'Cat_Stretch')],
+    front: [...mw('male-yoga-cat-pose-front'), ...feda('Cat_Stretch'), ...fed(0, 'Childs_Pose')],
+    side: [...mw('male-yoga-balasana-child-pose-arms-extended-side'), ...feda('Childs_Pose'), ...fed(1, 'Cat_Stretch')],
     mediaLabels: ['猫式', '婴儿式'],
     steps: [
       '猫式：四点跪姿，吸气塌腰抬头，呼气拱背低头，做 8-10 次',
@@ -910,24 +917,24 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   上肢静态拉伸: {
     level: '初级',
-    front: [...feda('Behind_Head_Chest_Stretch'), ...fed(0, 'Upper_Back_Stretch')],
-    side: [...feda('Upper_Back_Stretch'), ...fed(1, 'Behind_Head_Chest_Stretch')],
+    front: [...mw('male-chest-stretch-variation-3-front'), ...feda('Behind_Head_Chest_Stretch'), ...fed(0, 'Upper_Back_Stretch')],
+    side: [...mw('male-lats-stretch-variation-1-side'), ...feda('Upper_Back_Stretch'), ...fed(1, 'Behind_Head_Chest_Stretch')],
     mediaLabels: ['胸部拉伸', '上背拉伸'],
     steps: [
-      '胸部拉伸：双手在头后交扣，手肘向后打开，挺胸感受胸部牵拉，保持 20-30 秒',
-      '上背拉伸：双臂前伸、双手交扣，含胸拱背把肩胛撑开，保持 20-30 秒',
+      '胸部拉伸：双手在头后或背后交扣，手肘向后打开，挺胸感受胸部牵拉，保持 20-30 秒',
+      '上背拉伸：双手扶墙俯身下压或双手前伸交扣，撑开肩胛，保持 20-30 秒',
       '两个动作交替进行，舒展整个上肢',
       '全程缓慢呼吸，肩膀保持下沉',
     ],
   },
   全身静态拉伸: {
     level: '初级',
-    front: [...feda('Worlds_Greatest_Stretch'), ...fed(0, 'Chest_And_Front_Of_Shoulder_Stretch')],
-    side: [...feda('Chest_And_Front_Of_Shoulder_Stretch'), ...fed(1, 'Worlds_Greatest_Stretch')],
-    mediaLabels: ['世界最伟大拉伸', '胸肩拉伸'],
+    front: [...mw('male-yoga-runners-lunge-front'), ...feda('Worlds_Greatest_Stretch'), ...fed(0, 'Chest_And_Front_Of_Shoulder_Stretch')],
+    side: [...mw('male-chest-stretch-variation-3-side'), ...feda('Chest_And_Front_Of_Shoulder_Stretch'), ...fed(1, 'Worlds_Greatest_Stretch')],
+    mediaLabels: ['弓步拉伸', '胸肩拉伸'],
     steps: [
       '每个部位保持 20-30 秒，全程缓慢深呼吸',
-      '配合"世界最伟大拉伸"活动髋部与胸椎',
+      '配合弓步拉伸活动髋屈肌与下肢',
       '胸肩：双手背后交扣，挺胸抬臂，感受胸部和肩前束牵拉',
       '拉伸到有明显牵拉感但不疼痛的程度即可',
     ],

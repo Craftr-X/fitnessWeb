@@ -1,7 +1,7 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/2026-11-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-12-11。功能基线已对齐到 `da579b0`（单测 **437** 例 / **37** 个文件）。
+> 核对日期：2026-12-12。功能基线已合并 `origin/main`（含 PR #69、#70）并推进至 `feature/ai-product-review` 批次 5（单测 **494** 例 / **47** 个文件）。
 
 ---
 
@@ -12,6 +12,8 @@
   1. 登录 Cloudflare Dashboard → **Turnstile** → 新增站点，绑定线上域名（如 `craftr-x.github.io`）及可选本地域名（`localhost`、`127.0.0.1`），获取 **Site Key** 与 **Secret Key**。
   2. 登录 Supabase Dashboard → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**（⚠️ 一旦开启就会强制校验 `captchaToken`，请紧接着完成第 3 步）。
   3. 登录 GitHub 仓库 → **Settings → Secrets and variables → Actions** → 新增 `VITE_TURNSTILE_SITE_KEY`（填入 **Site Key**）并重新触发 `deploy` 工作流；本地如需连线上调试，同步写入 `app/.env.local`。详情见 [DEPLOY.example.md](DEPLOY.example.md#54-%E7%99%BB%E5%BD%95%E9%98%B2%E5%88%B7cloudflare-turnstile%E6%8E%A8%E8%8D%90%E7%94%9F%E4%BA%A7%E5%BC%80%E5%90%AF)。
+- [ ] **教学视频 Storage 补镜像与 `+faststart` 压缩**（不影响当前播放：前端已配置「Supabase Storage 404 时自动回退 MuscleWiki 原链 .mp4」，且视频加载超时放宽至 8s；有空时在本地跑一次可提升国内加载速度并把 `moov` 元数据前移）：
+  - 在 `app/` 目录运行：`SUPABASE_SERVICE_ROLE_KEY=<你的service_role_key> VITE_SUPABASE_URL=<你的supabase_url> npm run mirror:demos`（将全部 85 个 MuscleWiki `.mp4` 压缩加 `+faststart` 并写入 `exercise-demos` 桶）。
 
 ---
 
@@ -19,8 +21,8 @@
 
 - **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化）、登录文案区分新老用户，以及 Keep-alive 心跳加固（PR #70，防 Supabase 免费版自动暂停）都已合入 `main`。
 - 无 open PR、无 open issue、无 stash。本地与远程都只剩 `main`。
-- 单测 **437** 例 / **37** 个文件。
-- **新增一项高优编码待办**：`src/test/turnstile.test.tsx` 偶发 unhandled exception（input-otp 定时器在 jsdom 环境销毁后引用 `window`）已三次随机卡 CI（2026-11-28、2026-12-11 PR #70 首跑等，437 全过但 vitest 退出码 1）。修复另立任务；此前「没有必须立刻开发的编码任务」的状态随之失效。下方两项功能项仍为触发制，条件未满足前不开工。
+- 单测 **494** 例 / **47** 个文件（已随批次 4 在 `turnstile.test.tsx` 中修复 `input-otp` 定时器在 jsdom 销毁后的偶发异常）。
+- **没有必须立刻开发的编码任务。** 上方「线上待办」仅需后台点选配置；下方两项仍为触发制，条件未满足前不开工。
 
 | 已完成 | PR |
 |---|---|

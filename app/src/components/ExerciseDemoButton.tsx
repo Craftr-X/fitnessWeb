@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CirclePlay, Loader2, ImageOff } from 'lucide-react'
+import { CirclePlay, ImageOff, Loader2, Pause, Play, RotateCcw } from 'lucide-react'
 import { pickVideoPoster } from '@/lib/demos'
 import type { DemoInfo, DemoSource } from '@/lib/demos'
 
@@ -18,8 +18,11 @@ interface Props {
   demo: DemoInfo
 }
 
-/** 单源加载超时：卡住/慢 404 时尽快切下一候选，避免干等浏览器 onError */
+/** 单源图片加载超时：卡住/慢 404 时尽快切下一候选，避免干等浏览器 onError */
 export const DEMO_SOURCE_TIMEOUT_MS = 2000
+
+/** 视频首帧加载超时：MP4 体积更大（尤其未 faststart 的文件），给足 8 秒避免弱网下误降级为双图轮播 */
+export const DEMO_VIDEO_TIMEOUT_MS = 8000
 
 /** 侧面媒体延迟启动：先抢正面带宽，弱网下首屏更快出画面 */
 export const DEMO_SIDE_DEFER_MS = 600
@@ -28,12 +31,15 @@ export const DEMO_SIDE_DEFER_MS = 600
 function AnimatedImg({ url, url2, alt, onLoad, onError }: { url: string; url2: string; alt: string; onLoad: () => void; onError: () => void }) {
   const [frame, setFrame] = useState(0)
   const [frame2Failed, setFrame2Failed] = useState(false)
+  const [paused, setPaused] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  )
 
   useEffect(() => {
-    if (frame2Failed) return
+    if (frame2Failed || paused) return
     const timer = setInterval(() => setFrame((f) => 1 - f), 900)
     return () => clearInterval(timer)
-  }, [frame2Failed])
+  }, [frame2Failed, paused])
 
   return (
     <>
@@ -52,6 +58,16 @@ function AnimatedImg({ url, url2, alt, onLoad, onError }: { url: string; url2: s
         className={frame === 1 && !frame2Failed ? 'h-full w-full object-contain' : 'hidden'}
         onError={() => setFrame2Failed(true)}
       />
+      {!frame2Failed && (
+        <button
+          type="button"
+          onClick={() => setPaused((p) => !p)}
+          aria-label={paused ? '继续播放双帧示范' : '暂停双帧示范'}
+          className="absolute top-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-md bg-black/55 text-white hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+        </button>
+      )}
     </>
   )
 }
@@ -87,18 +103,22 @@ function DemoMedia({
   }
 
   const markReady = () => {
+    if (!loading) return
     setLoading(false)
     onReady?.()
   }
 
+  const source = sources[idx]
+  const timeoutMs = source?.type === 'video' ? DEMO_VIDEO_TIMEOUT_MS : DEMO_SOURCE_TIMEOUT_MS
+
   // 超时强制降级：弱网/404 挂起时不必等浏览器 error；加载成功后 loading=false 清掉计时
   useEffect(() => {
     if (!active || failed || !loading) return
-    const timer = setTimeout(() => onError(), DEMO_SOURCE_TIMEOUT_MS)
+    const timer = setTimeout(() => onError(), timeoutMs)
     return () => clearTimeout(timer)
     // 仅在当前源尝试期间计时；成功/失败都会改 loading/failed 从而清掉
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: tick per source attempt
-  }, [active, idx, failed, loading, sources.length])
+  }, [active, idx, failed, loading, timeoutMs, sources.length])
 
   if (!active) {
     return (
@@ -106,14 +126,13 @@ function DemoMedia({
         <div className="absolute inset-0 flex items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
         </div>
-        <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-xs font-medium text-white">
+        <span className="absolute top-1.5 left-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-xs font-medium text-white">
           {label}
         </span>
       </div>
     )
   }
 
-  const source = sources[idx]
   const poster = source.type === 'video' ? pickVideoPoster(sources) : undefined
   // 有 poster 时首帧已可见，不再盖一层转圈抢视觉
   const showSpinner = loading && !failed && !poster
@@ -132,9 +151,20 @@ function DemoMedia({
         </div>
       )}
       {failed ? (
-        <div className="flex flex-col items-center gap-1 p-4 text-center text-xs text-muted-foreground">
+        <div className="flex flex-col items-center gap-2 p-4 text-center text-xs text-muted-foreground">
           <ImageOff className="h-6 w-6" />
-          加载失败
+          <span>加载失败</span>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setFailed(false)
+              setIdx(0)
+              setLoading(true)
+            }}
+          >
+            <RotateCcw className="mr-1 h-3.5 w-3.5" /> 点击重试
+          </Button>
         </div>
       ) : source.type === 'video' ? (
         <video
@@ -147,8 +177,9 @@ function DemoMedia({
           muted
           playsInline
           controls
-          preload="metadata"
+          preload="auto"
           onLoadedData={markReady}
+          onCanPlay={markReady}
           onError={onError}
         />
       ) : source.url2 ? (
@@ -170,7 +201,7 @@ function DemoMedia({
           onError={onError}
         />
       )}
-      <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-xs font-medium text-white">
+      <span className="pointer-events-none absolute top-1.5 left-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-xs font-medium text-white">
         {label}
       </span>
     </div>
@@ -201,16 +232,17 @@ export default function ExerciseDemoButton({ exerciseName, demo }: Props) {
         <Button
           size="icon"
           variant="ghost"
-          className="h-7 w-7 shrink-0 text-orange-500 hover:bg-orange-100 hover:text-orange-600 dark:hover:bg-orange-500/15 dark:hover:text-orange-400"
+          className="h-10 w-10 shrink-0 text-orange-600 hover:bg-orange-100 hover:text-orange-700 dark:text-orange-400 dark:hover:bg-orange-500/15 dark:hover:text-orange-300"
           title="查看标准动作示范"
+          aria-label={`查看 ${exerciseName} 标准动作示范`}
           onClick={(e) => e.stopPropagation()}
         >
-          <CirclePlay className="h-4.5 w-4.5" />
+          <CirclePlay className="h-[18px] w-[18px]" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pr-8">
             <DialogTitle>{exerciseName}</DialogTitle>
             <Badge className="border-emerald-200 bg-emerald-500/15 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300">
               {demo.level}
@@ -242,7 +274,7 @@ export default function ExerciseDemoButton({ exerciseName, demo }: Props) {
         <ol className="space-y-2.5">
           {demo.steps.map((step, i) => (
             <li key={i} className="flex items-start gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-semibold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-600 text-xs font-semibold text-white">
                 {i + 1}
               </span>
               <span className="pt-0.5 text-sm text-muted-foreground">{step}</span>

@@ -652,30 +652,3 @@ describe('nextTrainDayIndex / defaultExpandedDayIndices / shouldOfferWeekAdvance
     expect(shouldOfferWeekAdvance(100)).toBe(true)
   })
 })
-
-/* ------------------------------------------------------------------ */
-/* parseSetTarget —— 从 sets 描述解析组数目标（重量记录入口判定）       */
-/* ------------------------------------------------------------------ */
-describe('parseSetTarget', () => {
-  it('常规次数动作："3 组 × 8-12 次"', () => {
-    expect(parseSetTarget('3 组 × 8-12 次')).toEqual({ count: 3, repsHint: '8-12 次' })
-  })
-
-  it('时间类动作："3 组 × 45 秒"', () => {
-    expect(parseSetTarget('3 组 × 45 秒')).toEqual({ count: 3, repsHint: '45 秒' })
-  })
-
-  it('带修饰语："4 组 × 每侧 10 次"', () => {
-    expect(parseSetTarget('4 组 × 每侧 10 次')).toEqual({ count: 4, repsHint: '每侧 10 次' })
-  })
-
-  it('纯时长描述不解析："5 分钟" / "3 小时" / "轻松配速"', () => {
-    expect(parseSetTarget('5 分钟')).toBeNull()
-    expect(parseSetTarget('3 小时')).toBeNull()
-    expect(parseSetTarget('轻松配速')).toBeNull()
-  })
-
-  it('组数为 0 或非法：null', () => {
-    expect(parseSetTarget('0 组 × 10 次')).toBeNull()
-  })
-})

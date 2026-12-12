@@ -24,3 +24,8 @@ if (!('ResizeObserver' in window)) {
   // @ts-expect-error 仅为满足 Radix 的调用，不做真实测量
   window.ResizeObserver = ResizeObserverStub
 }
+
+// jsdom 未实现 elementFromPoint，input-otp 的异步定时器会调用它
+if (!document.elementFromPoint) {
+  document.elementFromPoint = () => null
+}

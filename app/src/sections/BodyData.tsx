@@ -27,7 +27,8 @@ import {
 } from '@/components/ui/table'
 import { CalendarCheck, LineChart as LineChartIcon, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { bmi, weightDeltaTone } from '@/lib/store'
+import { bmi, weightDeltaTone, weightToneClass } from '@/lib/store'
+import { formatLocalDate } from '@/lib/date'
 import { compareWeightEntries, dailyChartData, weightEntryKey } from '@/lib/weightChart'
 import type { ActivityMap, WeekFeedback, WeightEntry, WeightGoal } from '@/types'
 
@@ -56,9 +57,11 @@ function TrainingCalendarCard({
   weights: WeightEntry[]
   feedbacks: WeekFeedback[]
 }) {
-  // 受控展示月份：底部「本月统计」跟随用户翻页
+  // 受控展示月份：底部「本月统计」跟随用户翻页；Set 做 O(1) 日期查询
   const [month, setMonth] = useState<Date>(new Date())
   const keyOf = (d: Date) => format(d, 'yyyy-MM-dd')
+  const weighDates = useMemo(() => new Set(weights.map((w) => w.date)), [weights])
+  const feedbackDates = useMemo(() => new Set(feedbacks.map((f) => f.date)), [feedbacks])
 
   const stats = useMemo(() => {
     const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
@@ -68,11 +71,11 @@ function TrainingCalendarCard({
     for (let i = 1; i <= daysInMonth; i++) {
       const key = format(new Date(month.getFullYear(), month.getMonth(), i), 'yyyy-MM-dd')
       if ((activity[key] ?? 0) > 0) trained += 1
-      if (weights.some((w) => w.date === key)) weigh += 1
-      if (feedbacks.some((f) => f.date === key)) fb += 1
+      if (weighDates.has(key)) weigh += 1
+      if (feedbackDates.has(key)) fb += 1
     }
     return { trained, weigh, fb }
-  }, [month, activity, weights, feedbacks])
+  }, [month, activity, weighDates, feedbackDates])
 
   return (
     <Card>
@@ -91,8 +94,8 @@ function TrainingCalendarCard({
               onMonthChange={setMonth}
               modifiers={{
                 trained: (d) => (activity[keyOf(d)] ?? 0) > 0,
-                weighIn: (d) => weights.some((w) => w.date === keyOf(d)),
-                feedback: (d) => feedbacks.some((f) => f.date === keyOf(d)),
+                weighIn: (d) => weighDates.has(keyOf(d)),
+                feedback: (d) => feedbackDates.has(keyOf(d)),
               }}
               modifiersClassNames={{
                 trained: 'bg-teal-500/15 font-bold text-teal-700 dark:text-teal-300',
@@ -177,6 +180,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
     })
     setWeight('')
     setBodyFat('')
+    toast.success('已保存身体数据')
   }
 
   const remove = (key: string) => setWeights((prev) => prev.filter((e) => weightEntryKey(e) !== key))
@@ -189,7 +193,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
       {/* 录入 */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
             <Plus className="h-4 w-4 text-orange-500" /> 记录身体数据
             <span className="text-xs font-normal text-muted-foreground">
               同一天可记多次（如早/晚各一次），建议早晨空腹上秤数据最稳定
@@ -197,14 +201,20 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              addEntry()
+            }}
+            className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap"
+          >
+            <div className="col-span-2 space-y-1 sm:col-span-1">
               <Label htmlFor="bd-date">日期</Label>
-              <Input id="bd-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-40" />
+              <Input id="bd-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-40" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="bd-time">时间</Label>
-              <Input id="bd-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-28" />
+              <Input id="bd-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-full sm:w-28" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="bd-weight">体重 (kg)</Label>
@@ -215,7 +225,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
                 placeholder="如 72.5"
                 value={weight}
                 onChange={(e) => setWeight(e.target.value)}
-                className="w-28"
+                className="w-full sm:w-28"
               />
             </div>
             <div className="space-y-1">
@@ -227,22 +237,22 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
                 placeholder="电子秤数据"
                 value={bodyFat}
                 onChange={(e) => setBodyFat(e.target.value)}
-                className="w-28"
+                className="w-full sm:w-28"
               />
             </div>
             <div className="space-y-1">
               <Label>BMI（自动计算）</Label>
-              <div className="flex h-9 w-24 items-center justify-center rounded-md border bg-muted/60 text-sm font-semibold">
+              <div className="flex h-9 w-full items-center justify-center rounded-md border bg-muted/60 text-sm font-semibold sm:w-24">
                 {(() => {
                   const w = parseFloat(weight)
                   return !isNaN(w) && w > 0 ? bmi(w, heightCm).toFixed(1) : '—'
                 })()}
               </div>
             </div>
-            <Button onClick={addEntry} className="bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button type="submit" className="col-span-2 bg-primary text-primary-foreground hover:bg-primary/90 sm:col-span-1">
               <Plus className="mr-1 h-4 w-4" /> 保存
             </Button>
-          </div>
+          </form>
         </CardContent>
       </Card>
 
@@ -278,15 +288,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
               <div className="text-xs text-muted-foreground">{latest?.bodyFat ? '最新体脂率' : '记录体脂后显示'}</div>
             </div>
             <div className="rounded-lg bg-muted/60 p-3 text-center">
-              <div
-                className={`text-xl font-bold ${
-                  weekTone === 'good'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : weekTone === 'bad'
-                      ? 'text-red-500 dark:text-red-400'
-                      : ''
-                }`}
-              >
+              <div className={`text-xl font-bold ${weightToneClass(weekTone, '')}`}>
                 {weekDelta == null ? '—' : `${weekDelta >= 0 ? '+' : ''}${weekDelta.toFixed(2)} kg`}
               </div>
               <div className="text-xs text-muted-foreground">{weekDelta == null ? '满 7 天后显示' : '近 7 天变化'}</div>
@@ -326,7 +328,11 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
             </p>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            增肌期理想节奏：体重每周上涨约 0.1-0.25 kg，体脂率尽量保持稳定。短期 1-2 天的波动大多是水分，不用焦虑。
+            {weightGoal === 'lose'
+              ? '减脂期理想节奏：体重每周下降约 0.25-0.5 kg，体脂率稳步降低。短期 1-2 天的波动大多是水分，不用焦虑。'
+              : weightGoal === 'recomp' || weightGoal === 'maintain'
+                ? '塑形/保持期理想节奏：体重维持平稳，重点关注体脂率与力量表现。短期 1-2 天的波动大多是水分，不用焦虑。'
+                : '增肌期理想节奏：体重每周上涨约 0.1-0.25 kg，体脂率尽量保持稳定。短期 1-2 天的波动大多是水分，不用焦虑。'}
           </p>
         </CardContent>
       </Card>
@@ -337,34 +343,81 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
           <CardTitle className="text-base">历史记录 <Badge variant="secondary">{sorted.length} 条</Badge></CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>日期</TableHead>
-                <TableHead>时间</TableHead>
-                <TableHead className="text-right">体重 (kg)</TableHead>
-                <TableHead className="text-right">体脂 (%)</TableHead>
-                <TableHead className="text-right">BMI</TableHead>
-                <TableHead className="w-10" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {[...sorted].reverse().slice(0, 15).map((e) => (
-                <TableRow key={weightEntryKey(e)}>
-                  <TableCell>{format(new Date(e.date + 'T00:00:00'), 'yyyy年M月d日')}</TableCell>
-                  <TableCell>{e.time ?? '—'}</TableCell>
-                  <TableCell className="text-right">{e.weight.toFixed(2)}</TableCell>
-                  <TableCell className="text-right">{e.bodyFat != null ? e.bodyFat.toFixed(1) : '—'}</TableCell>
-                  <TableCell className="text-right">{bmi(e.weight, heightCm).toFixed(1)}</TableCell>
-                  <TableCell>
-                    <Button size="icon" variant="ghost" className="h-11 w-11" onClick={() => remove(weightEntryKey(e))}>
-                      <Trash2 className="h-4 w-4 text-muted-foreground" />
-                    </Button>
-                  </TableCell>
+          {/* 390px 窄屏使用紧凑卡片行，完整呈现 BMI 与删除按钮，不横向裁切 */}
+          <div className="space-y-2 sm:hidden">
+            {[...sorted].reverse().slice(0, 15).map((e) => {
+              const dateText = formatLocalDate(e.date, 'yyyy年M月d日')
+              return (
+                <div key={weightEntryKey(e)} className="flex items-center justify-between gap-2 rounded-xl border p-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-semibold tabular-nums">
+                        {e.weight.toFixed(2)}
+                        <span className="ml-0.5 text-xs font-normal text-muted-foreground">kg</span>
+                      </span>
+                      {e.bodyFat != null && (
+                        <span className="text-xs text-muted-foreground tabular-nums">体脂 {e.bodyFat.toFixed(1)}%</span>
+                      )}
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        BMI {bmi(e.weight, heightCm).toFixed(1)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {dateText} {e.time ?? ''}
+                    </p>
+                  </div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-11 w-11 shrink-0"
+                    aria-label={`删除 ${dateText} 体重记录`}
+                    onClick={() => remove(weightEntryKey(e))}
+                  >
+                    <Trash2 className="h-4 w-4 text-muted-foreground" />
+                  </Button>
+                </div>
+              )
+            })}
+          </div>
+          <div className="hidden sm:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>日期</TableHead>
+                  <TableHead>时间</TableHead>
+                  <TableHead className="text-right">体重 (kg)</TableHead>
+                  <TableHead className="text-right">体脂 (%)</TableHead>
+                  <TableHead className="text-right">BMI</TableHead>
+                  <TableHead className="w-10" />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {[...sorted].reverse().slice(0, 15).map((e) => {
+                  const dateText = formatLocalDate(e.date, 'yyyy年M月d日')
+                  return (
+                    <TableRow key={weightEntryKey(e)}>
+                      <TableCell>{dateText}</TableCell>
+                      <TableCell>{e.time ?? '—'}</TableCell>
+                      <TableCell className="text-right">{e.weight.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">{e.bodyFat != null ? e.bodyFat.toFixed(1) : '—'}</TableCell>
+                      <TableCell className="text-right">{bmi(e.weight, heightCm).toFixed(1)}</TableCell>
+                      <TableCell>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-11 w-11"
+                          aria-label={`删除 ${dateText} 体重记录`}
+                          onClick={() => remove(weightEntryKey(e))}
+                        >
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
           {sorted.length > 15 && (
             <p className="mt-2 text-center text-xs text-muted-foreground">仅显示最近 15 条，共 {sorted.length} 条</p>
           )}

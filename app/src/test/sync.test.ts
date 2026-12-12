@@ -30,8 +30,14 @@ describe('readLegacyData', () => {
   })
 
   it('全部 key 存在时完整返回', () => {
+    const validDays = Array.from({ length: 7 }, (_, i) => ({
+      day: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][i],
+      focus: '休息',
+      type: 'rest' as const,
+      exercises: [],
+    }))
     localStorage.setItem(LS_KEYS.profile, JSON.stringify({ name: '我', heightCm: 170 }))
-    localStorage.setItem(LS_KEYS.weekPlan, JSON.stringify({ week: 3, startDate: '2026-08-03', days: [] }))
+    localStorage.setItem(LS_KEYS.weekPlan, JSON.stringify({ week: 3, startDate: '2026-08-03', days: validDays }))
     localStorage.setItem(LS_KEYS.checks, JSON.stringify({}))
     localStorage.setItem(LS_KEYS.weights, JSON.stringify([]))
     localStorage.setItem(LS_KEYS.feedback, JSON.stringify([]))
@@ -39,6 +45,15 @@ describe('readLegacyData', () => {
     const data = readLegacyData()
     expect(data?.profile?.heightCm).toBe(170)
     expect(data?.weekPlan?.week).toBe(3)
+  })
+
+  it('旧版 weekPlan 缺损（days 不足 7 天）时安全剔除，防止首页渲染崩溃', () => {
+    localStorage.setItem(LS_KEYS.profile, JSON.stringify({ name: '我', heightCm: 170 }))
+    localStorage.setItem(LS_KEYS.weekPlan, JSON.stringify({ week: 3, startDate: '2026-08-03', days: [] }))
+
+    const data = readLegacyData()
+    expect(data?.profile?.heightCm).toBe(170)
+    expect(data?.weekPlan).toBeUndefined()
   })
 
   it('单个 key 的 JSON 损坏时跳过该 key，不影响其他字段', () => {

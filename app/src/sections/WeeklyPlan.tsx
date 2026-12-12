@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { ArrowLeftRight, ArrowRightCircle, ArrowRightLeft, BedDouble, CalendarClock, ChevronDown, Copy, Dumbbell, History, Info, Leaf, Plus, Timer, Trash2, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
-import { bumpActivity, calcWeekProgress, clearChecksForDays, currentMonday, defaultExpandedDayIndices, exerciseWeekStats, findWeekFeedback, getLastLogBefore, getLogForDate, inferLoadType, parseSetTarget, removeExerciseLog, rescheduleTrainingDay, shouldOfferWeekAdvance, upsertExerciseLog } from '@/lib/store'
+import { bumpActivity, calcWeekProgress, clearChecksForDays, currentMonday, defaultExpandedDayIndices, exerciseWeekStats, findWeekFeedback, getLastLogBefore, getLogForDate, inferLoadType, parseSetTarget, pruneChecksBeforeWeek, removeExerciseLog, rescheduleTrainingDay, shouldOfferWeekAdvance, upsertExerciseLog } from '@/lib/store'
 import type { SetTarget } from '@/lib/store'
 import { buildNextWeekPlan, buildWeekPlanFromProfile, copyWeekPlanFromProfile, groupFromFocus, listAlternatives, tuneByGoal } from '@/lib/planEngine'
 import { describeChange, diffWeekPlans, summarizePlanDiff } from '@/lib/planDiff'
@@ -212,6 +212,8 @@ function ExerciseLogDialog({
 
   // 清除本次记录：与「生成下周」一致的两段确认，第一次点击只进入确认态
   const [confirmClear, setConfirmClear] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const hasDraftEdits = Object.keys(drafts).length > 0
   const handleClear = () => {
     if (!confirmClear) {
       setConfirmClear(true)
@@ -256,12 +258,28 @@ function ExerciseLogDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] gap-0 overflow-y-auto p-0 sm:max-w-md">
+      <DialogContent
+        className="max-h-[92dvh] gap-0 overflow-y-auto p-0 sm:max-w-md"
+        onPointerDownOutside={(e) => {
+          if (hasDraftEdits && !confirmDiscard) {
+            e.preventDefault()
+            setConfirmDiscard(true)
+            toast.info('有未保存修改，再点一次空白处放弃或点「完成」保存')
+          }
+        }}
+        onEscapeKeyDown={(e) => {
+          if (hasDraftEdits && !confirmDiscard) {
+            e.preventDefault()
+            setConfirmDiscard(true)
+            toast.info('有未保存修改，再按一次 Esc 放弃或点「完成」保存')
+          }
+        }}
+      >
         {/* 头部：动作名 + 当天日期 + 计划目标 */}
         <DialogHeader className="border-b bg-gradient-to-r from-orange-500/10 to-transparent px-5 py-4 text-left">
           <div className="flex items-center gap-2.5 pr-6">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-500/15 text-orange-600 dark:text-orange-400">
-              <Dumbbell className="h-4.5 w-4.5" />
+              <Dumbbell className="h-[18px] w-[18px]" />
             </span>
             <div className="min-w-0">
               <DialogTitle className="truncate text-base leading-tight">{exerciseName}</DialogTitle>
@@ -314,7 +332,7 @@ function ExerciseLogDialog({
           <div>
             <div
               className={`mb-1.5 grid items-center gap-2 px-1 text-xs text-muted-foreground ${
-                weighted ? 'grid-cols-[2rem_1fr_auto_1fr_2.5rem]' : 'grid-cols-[2rem_1fr_2.5rem]'
+                weighted ? 'grid-cols-[2rem_1fr_auto_1fr_2.75rem]' : 'grid-cols-[2rem_1fr_2.75rem]'
               }`}
             >
               <span>组</span>
@@ -332,7 +350,7 @@ function ExerciseLogDialog({
                 <div
                   key={i}
                   className={`grid items-center gap-2 rounded-xl border bg-card p-1.5 ${
-                    weighted ? 'grid-cols-[2rem_1fr_auto_1fr_2.5rem]' : 'grid-cols-[2rem_1fr_2.5rem]'
+                    weighted ? 'grid-cols-[2rem_1fr_auto_1fr_2.75rem]' : 'grid-cols-[2rem_1fr_2.75rem]'
                   }`}
                 >
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange-500/10 text-xs font-semibold text-orange-600 dark:text-orange-400">
@@ -349,6 +367,9 @@ function ExerciseLogDialog({
                         aria-label={`第 ${i + 1} 组重量（kg）`}
                         className="h-10 px-2 text-center text-base"
                         value={fieldValue(i, 'w', s.weightKg)}
+                        onFocus={(e) => {
+                          if (e.currentTarget.value === '0') e.currentTarget.select()
+                        }}
                         onChange={(e) => onField(i, 'w', e.target.value)}
                       />
                       <span className="text-sm text-muted-foreground">×</span>
@@ -363,6 +384,9 @@ function ExerciseLogDialog({
                     aria-label={`第 ${i + 1} 组次数`}
                     className="h-10 px-2 text-center text-base"
                     value={fieldValue(i, 'r', s.reps)}
+                    onFocus={(e) => {
+                      if (e.currentTarget.value === '0') e.currentTarget.select()
+                    }}
                     onChange={(e) => onField(i, 'r', e.target.value)}
                   />
                   <button
@@ -370,7 +394,7 @@ function ExerciseLogDialog({
                     onClick={() => removeSet(i)}
                     disabled={sets.length <= 1}
                     aria-label={`删除第 ${i + 1} 组`}
-                    className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive disabled:pointer-events-none disabled:opacity-30"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 disabled:pointer-events-none disabled:opacity-30"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -404,14 +428,14 @@ function ExerciseLogDialog({
                   onClick={handleClear}
                   className={
                     confirmClear
-                      ? 'bg-destructive/10 text-destructive hover:bg-destructive/20'
-                      : 'text-muted-foreground hover:text-destructive'
+                      ? 'bg-red-500/15 text-red-600 hover:bg-red-500/20 dark:text-red-400'
+                      : 'text-muted-foreground hover:text-red-600 dark:hover:text-red-400'
                   }
                 >
                   {confirmClear ? '确认清除？' : '清除'}
                 </Button>
               )}
-              <Button size="sm" onClick={handleDone} className="bg-orange-500 text-white hover:bg-orange-600">
+              <Button size="sm" onClick={handleDone} className="bg-orange-600 text-white hover:bg-orange-700">
                 完成
               </Button>
             </div>
@@ -548,15 +572,15 @@ function ReplaceExerciseDialog({
 }
 
 export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, setLogs, setSetLogs, feedbacks, onGoFeedback, profile, onRestStart, setActivity, focusToken, focusDayIdx }: Props) {
-  const [confirming, setConfirming] = useState(false)
+  const [confirmSource, setConfirmSource] = useState<'sunday' | 'advance' | 'early' | null>(null)
   const [confirmingCopy, setConfirmingCopy] = useState(false)
   // 日卡折叠：默认只展开今天（休息日再展开下次训练），避免 7 天全开成墙
   const todayIdx = (new Date().getDay() + 6) % 7
   const [expandedDays, setExpandedDays] = useState<number[]>(() =>
     defaultExpandedDayIndices(weekPlan.days, todayIdx),
   )
-  const toggleDay = (di: number) =>
-    setExpandedDays((prev) => (prev.includes(di) ? prev.filter((x) => x !== di) : [...prev, di]))
+  // 若用户手动收起首页 CTA 跳过来的卡片，记录对应 token+di，避免被 render-time 强制锁死
+  const [collapsedFocus, setCollapsedFocus] = useState<{ token: number; di: number } | null>(null)
   // 明细展开开关：把 adjustmentNote 换成「哪个动作、组数怎么变」的可读列表
   const [showDiff, setShowDiff] = useState(false)
   // 重量记录弹窗当前编辑的动作位置（day index + exercise index），null = 关闭
@@ -565,8 +589,21 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
   const [swapPos, setSwapPos] = useState<{ di: number; ei: number } | null>(null)
   const clickPos = useRef<{ x: number; y: number } | null>(null)
   const todayStr = format(new Date(), 'yyyy-MM-dd')
-  const weekPct = calcWeekProgress(weekPlan, checks).pct
+  const weekProgress = calcWeekProgress(weekPlan, checks)
+  const weekPct = weekProgress.pct
   const offerAdvance = shouldOfferWeekAdvance(weekPct)
+
+  useEffect(() => {
+    if (!confirmSource) return
+    const timer = setTimeout(() => setConfirmSource(null), 4000)
+    return () => clearTimeout(timer)
+  }, [confirmSource])
+
+  useEffect(() => {
+    if (!confirmingCopy) return
+    const timer = setTimeout(() => setConfirmingCopy(false), 4000)
+    return () => clearTimeout(timer)
+  }, [confirmingCopy])
 
   /**
    * 本周计划 vs「同样画像、不带上周反馈」的基准计划。
@@ -581,19 +618,37 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     })
   }, [profile, weekPlan, feedbacks])
 
-  // 首页 CTA 目标日：渲染时并入展开集合（避免 effect 里 setState），再滚进视口
+  // 首页 CTA 目标日：仅在未被用户主动折叠时于渲染期并入展开集合，避免锁死且满足 hooks 规范
   const focusDi = focusToken ? (focusDayIdx ?? todayIdx) : null
+  const focusSuppressed =
+    collapsedFocus != null && collapsedFocus.token === focusToken && collapsedFocus.di === focusDi
   const visibleExpanded =
-    focusDi != null && !expandedDays.includes(focusDi)
+    focusDi != null && !focusSuppressed && !expandedDays.includes(focusDi)
       ? [...expandedDays, focusDi]
       : expandedDays
 
+  const toggleDay = (di: number) => {
+    if (focusToken && focusDi === di) {
+      if (visibleExpanded.includes(di)) {
+        setCollapsedFocus({ token: focusToken, di })
+        setExpandedDays((prev) => prev.filter((x) => x !== di))
+        return
+      }
+      setCollapsedFocus(null)
+    }
+    setExpandedDays((prev) => (prev.includes(di) ? prev.filter((x) => x !== di) : [...prev, di]))
+  }
+
   useEffect(() => {
-    if (focusDi == null) return
+    if (focusDi == null || focusSuppressed) return
+    const behavior: ScrollBehavior =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth'
     requestAnimationFrame(() => {
-      document.getElementById(dayAnchorId(focusDi))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      document.getElementById(dayAnchorId(focusDi))?.scrollIntoView?.({ behavior, block: 'start' })
     })
-  }, [focusToken, focusDi])
+  }, [focusToken, focusDi, focusSuppressed])
 
   // 动作替换：槽位就地更新（随 weekPlan 云同步、多端可见）。
   // 清除该槽位本周打卡——动作变了旧打卡不再成立；若原本已勾选，
@@ -632,6 +687,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     const checkedTodayCount =
       weekPlan.days[todayIdx]?.exercises.filter((_, ei) => checks[`${weekPlan.week}:${todayIdx}:${ei}`]).length ?? 0
     setWeekPlan(result.plan)
+    setExpandedDays((prev) => (prev.includes(result.targetIdx) ? prev : [...prev, result.targetIdx]))
     setChecks((prev) => clearChecksForDays(prev, weekPlan.week, [todayIdx, result.targetIdx]))
     if (checkedTodayCount > 0) {
       setActivity((prev) => bumpActivity(prev, todayStr, -checkedTodayCount))
@@ -642,11 +698,21 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
   const toggle = (di: number, ei: number) => {
     const key = `${weekPlan.week}:${di}:${ei}`
     const willCheck = !checks[key]
-    setChecks((prev) => ({ ...prev, [key]: !prev[key] }))
-    // 同步累计每日活跃度（训练日历数据源）：勾选 +1，取消 -1
-    setActivity((prev) => bumpActivity(prev, todayStr, willCheck ? 1 : -1))
-    if (!willCheck) return
+    setChecks((prev) => {
+      if (!willCheck) {
+        if (!(key in prev)) return prev
+        const next = { ...prev }
+        delete next[key]
+        return next
+      }
+      return { ...prev, [key]: true }
+    })
+    // 同步累计每日活跃度（训练日历数据源）：休息日放松提示不计入训练日历
     const day = weekPlan.days[di]
+    if (day?.type !== 'rest') {
+      setActivity((prev) => bumpActivity(prev, todayStr, willCheck ? 1 : -1))
+    }
+    if (!willCheck) return
     const dayAllDone = day.exercises.every((_, i) => i === ei || checks[`${weekPlan.week}:${di}:${i}`])
     if (dayAllDone) {
       celebrateDayDone()
@@ -656,15 +722,19 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     }
   }
 
-  const nextWeek = () => {
-    if (!confirming) {
-      setConfirming(true)
+  const nextWeek = (source: 'sunday' | 'advance' | 'early') => {
+    if (confirmSource !== source) {
+      setConfirmSource(source)
+      setConfirmingCopy(false)
       return
     }
     const lastFb = findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)
     const next = buildNextWeekPlan(profile, weekPlan, lastFb)
     setWeekPlan(next)
-    setConfirming(false)
+    setChecks((prev) => pruneChecksBeforeWeek(prev, next.week))
+    setExpandedDays(defaultExpandedDayIndices(next.days, todayIdx))
+    setConfirmSource(null)
+    setConfirmingCopy(false)
     celebrateWeekDone()
     toast.success(`🚀 第 ${weekPlan.week} 周完成！新计划已生成，继续加油！`)
   }
@@ -672,21 +742,29 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
   const copyLast = () => {
     if (!confirmingCopy) {
       setConfirmingCopy(true)
+      setConfirmSource(null)
       return
     }
-    setWeekPlan(copyWeekPlanFromProfile(weekPlan))
+    const next = copyWeekPlanFromProfile(weekPlan)
+    setWeekPlan(next)
+    setChecks((prev) => pruneChecksBeforeWeek(prev, next.week))
+    setExpandedDays(defaultExpandedDayIndices(next.days, todayIdx))
     setConfirmingCopy(false)
+    setConfirmSource(null)
     celebrateWeekDone()
     toast.success(`📋 已沿用本周计划，生成第 ${weekPlan.week + 1} 周计划！`)
   }
 
-  // 周日且计划仍是本周时，提醒填反馈并生成下周计划（当天一直显示，不持久化）
-  const showSundayReminder = new Date().getDay() === 0 && weekPlan.startDate === currentMonday()
+  // 周日且计划仍是本周时，提醒填反馈并生成下周计划；第 1 周零打卡的周末新用户暂不打扰
+  const showSundayReminder =
+    new Date().getDay() === 0 &&
+    weekPlan.startDate === currentMonday() &&
+    (weekPlan.week > 1 || weekProgress.done > 0)
 
   return (
     <div className="space-y-4">
       {showSundayReminder && (
-        <Card className="overflow-hidden rounded-2xl border-0 bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/20">
+        <Card className="overflow-hidden rounded-2xl border-0 bg-gradient-to-r from-amber-700 to-orange-700 text-white shadow-lg shadow-amber-900/20">
           <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
             <div className="flex flex-1 items-start gap-2 text-sm">
               <CalendarClock className="mt-0.5 h-4 w-4 shrink-0 opacity-80" />
@@ -701,18 +779,18 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                 去填反馈
               </Button>
               <Button
-                onClick={nextWeek}
-                variant={confirming ? 'default' : 'secondary'}
-                className={confirming ? 'bg-white text-orange-700 hover:bg-white/90' : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'}
+                onClick={() => nextWeek('sunday')}
+                variant={confirmSource === 'sunday' ? 'default' : 'secondary'}
+                className={confirmSource === 'sunday' ? 'bg-white text-orange-700 hover:bg-white/90' : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'}
               >
-                {confirming ? '再点一次确认' : '生成下周计划'}
+                {confirmSource === 'sunday' ? '再点一次确认' : '生成下周计划'}
               </Button>
             </div>
           </CardContent>
         </Card>
       )}
       {/* 进阶说明 + 生成下周 */}
-      <Card className="overflow-hidden rounded-2xl border-0 bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-lg shadow-sky-500/20">
+      <Card className="overflow-hidden rounded-2xl border-0 bg-gradient-to-r from-sky-700 to-indigo-700 text-white shadow-lg shadow-sky-900/20">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
           <div className="flex flex-1 flex-col gap-1 text-sm">
             <span className="flex items-start gap-2 text-white/90">
@@ -764,12 +842,12 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                 {confirmingCopy ? '再点一次确认沿用' : '沿用本周计划'}
               </Button>
               <Button
-                onClick={nextWeek}
-                variant={confirming ? 'default' : 'secondary'}
-                className={confirming ? 'bg-white text-sky-700 hover:bg-white/90' : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'}
+                onClick={() => nextWeek('advance')}
+                variant={confirmSource === 'advance' ? 'default' : 'secondary'}
+                className={confirmSource === 'advance' ? 'bg-white text-sky-700 hover:bg-white/90' : 'bg-white/15 text-white hover:bg-white/25 border border-white/30'}
               >
                 <ArrowRightCircle className="mr-1 h-4 w-4" />
-                {confirming ? '再点一次确认进入下一周' : '完成本周，生成下周计划'}
+                {confirmSource === 'advance' ? '再点一次确认进入下一周' : '完成本周，生成下周计划'}
               </Button>
             </div>
           ) : (
@@ -777,17 +855,17 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
               本周进度 {weekPct}% · 完成一半后再生成下周
               <button
                 type="button"
-                onClick={nextWeek}
+                onClick={() => nextWeek('early')}
                 className="ml-2 underline underline-offset-2 hover:text-white"
               >
-                {confirming ? '再点确认' : '提前进入下周'}
+                {confirmSource === 'early' ? '再点确认' : '提前进入下周'}
               </button>
             </p>
           )}
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-4 md:grid-cols-2">
         {weekPlan.days.map((day, di) => {
           const style = DAY_STYLE[day.type] ?? FALLBACK_STYLE
           const Icon = style.icon
@@ -813,7 +891,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                 onClick={() => toggleDay(di)}
                 aria-expanded={open}
                 aria-controls={`day-body-${di}`}
-                className="flex min-w-0 flex-1 items-center gap-2.5 px-4 py-3 text-left"
+                className="flex min-w-0 flex-1 items-center gap-2.5 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${style.badge}`}>
                   <Icon className="h-4 w-4" />
@@ -822,7 +900,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                   <div className="flex items-center gap-2">
                     <span className={`font-semibold ${isToday ? 'text-orange-600 dark:text-orange-400' : ''}`}>{day.day}</span>
                     {isToday && (
-                      <Badge className="bg-orange-500 text-white hover:bg-orange-500">今天</Badge>
+                      <Badge className="bg-orange-600 text-white hover:bg-orange-600">今天</Badge>
                     )}
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
@@ -847,7 +925,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                   type="button"
                   size="icon"
                   variant="ghost"
-                  className="mr-3 h-7 w-7 shrink-0 text-muted-foreground hover:bg-background/60"
+                  className="mr-2 h-10 w-10 shrink-0 text-muted-foreground hover:bg-background/60"
                   aria-label="顺延今日训练"
                   title="顺延到下一个休息日"
                   onClick={() => rescheduleToday(di)}
@@ -935,9 +1013,9 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                               onClick={() => onRestStart()}
                               title="组间休息 75 秒"
                               aria-label={`开始组间休息计时（${ex.name}）`}
-                              className="flex shrink-0 items-center justify-center rounded-lg border border-muted-foreground/20 px-2.5 text-muted-foreground transition-colors hover:border-teal-300 hover:bg-teal-500/10 hover:text-teal-700 dark:hover:text-teal-300"
+                              className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-muted-foreground/20 px-3 text-muted-foreground transition-colors hover:border-teal-300 hover:bg-teal-500/10 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-teal-300"
                             >
-                              <Timer className="h-3.5 w-3.5" />
+                              <Timer className="h-4 w-4" />
                             </button>
                           )}
                           {/* 换一个动作：同肌群平替（替换弹窗单实例渲染在列表下方） */}
@@ -946,9 +1024,9 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
                             onClick={() => setSwapPos({ di, ei })}
                             title="换一个动作"
                             aria-label={`为${ex.name}更换动作`}
-                            className="flex shrink-0 items-center justify-center rounded-lg border border-muted-foreground/20 px-2.5 text-muted-foreground transition-colors hover:border-sky-300 hover:bg-sky-500/10 hover:text-sky-700 dark:hover:text-sky-300"
+                            className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-lg border border-muted-foreground/20 px-3 text-muted-foreground transition-colors hover:border-sky-300 hover:bg-sky-500/10 hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-sky-300"
                           >
-                            <ArrowLeftRight className="h-3.5 w-3.5" />
+                            <ArrowLeftRight className="h-4 w-4" />
                           </button>
                         </div>
                       )}
@@ -974,6 +1052,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
           const records = setLogs[ex.name] ?? []
           return (
             <ExerciseLogDialog
+              key={`${weekPlan.week}:${loggerPos.di}:${loggerPos.ei}:${ex.name}`}
               open
               onOpenChange={(o) => {
                 if (!o) setLoggerPos(null)
@@ -1017,10 +1096,13 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
             equipment: profile?.equipment ?? 'none',
             experience: profile?.experience ?? 'beginner',
             week: weekPlan.week,
-            difficulty: findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)?.difficulty,
+            difficulty: weekPlan.week > 1
+              ? findWeekFeedback(feedbacks, weekPlan.week - 1, weekPlan.cycleId)?.difficulty
+              : undefined,
             tuning: tuneByGoal(profile?.weightGoal ?? 'gain'),
             injuries: profile?.injuries,
             excludeName: ex.name,
+            excludeNames: day.exercises.map((e) => e.name),
           })
           return (
             <ReplaceExerciseDialog

@@ -35,6 +35,33 @@ function shortFocus(focus: string): string {
   return head.length > 10 ? `${head.slice(0, 10)}…` : head
 }
 
+/** 隔离进度环的帧级动画状态，避免每帧触发 TodayHero 整卡重渲染 */
+function AnimatedProgressRing({ pct }: { pct: number }) {
+  const animatedPct = useCountUp(pct)
+  return (
+    <>
+      <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
+        <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="7" />
+        <circle
+          cx="40"
+          cy="40"
+          r="34"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={2 * Math.PI * 34}
+          strokeDashoffset={2 * Math.PI * 34 * (1 - animatedPct / 100)}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-lg font-bold leading-none">{Math.round(animatedPct)}%</span>
+        <span className="mt-0.5 text-xs text-white/90">本周进度</span>
+      </div>
+    </>
+  )
+}
+
 /**
  * 今日作战卡。
  * 默认（今日 Tab）是完整版：问候 / 今天练什么 / 打卡点 / 进度环 / 当前体重 / 坚持周数。
@@ -55,14 +82,16 @@ export default function TodayHero({
   onStart,
 }: Props) {
   const weekPct = total === 0 ? 0 : Math.round((done / total) * 100)
-  const animatedPct = useCountUp(weekPct)
   const isRest = todayPlan.type === 'rest'
   const nextTrainIdx = isRest ? nextTrainDayIndex(weekPlan.days, todayIdx + 1) : null
   const nextTrain = nextTrainIdx != null ? weekPlan.days[nextTrainIdx] : null
+  const nextWrapsWeek = nextTrainIdx != null && nextTrainIdx < todayIdx
 
   const tip = isRest
     ? nextTrain
-      ? `下次训练是${nextTrain.day}「${shortFocus(nextTrain.focus)}」。今天可做主动恢复打卡。`
+      ? nextWrapsWeek
+        ? `本周训练已暂告一段落，可提前预览下周${nextTrain.day}「${shortFocus(nextTrain.focus)}」，或做好休息恢复。`
+        : `下次训练是${nextTrain.day}「${shortFocus(nextTrain.focus)}」。今天可做主动恢复打卡。`
       : '休息日也要记得拉伸和好好吃饭 💪'
     : todayPlan.type === 'sport'
       ? '专项日！尽情挥洒汗水，注意补水 💧'
@@ -76,14 +105,14 @@ export default function TodayHero({
 
   if (compact) {
     return (
-      <div className="relative mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-500 px-4 py-2.5 text-white shadow-md shadow-teal-500/20">
+      <div className="relative mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-teal-800 to-emerald-700 px-4 py-2.5 text-white shadow-md shadow-teal-900/20">
         <div className="relative flex items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15 text-sm font-bold">
             {todayPlan.day.replace('周', '')}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">今天：{todayPlan.focus}</p>
-            <p className="truncate text-xs text-white/90">
+            <p className="truncate text-xs text-white/95">
               {isRest && nextTrain
                 ? `下次：${nextTrain.day}·${shortFocus(nextTrain.focus)} · 本周 ${weekPct}%`
                 : `本周 ${done}/${total} 项 · ${weekPct}%`}
@@ -92,7 +121,7 @@ export default function TodayHero({
           <button
             type="button"
             onClick={onStart}
-            className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 shadow-sm transition-transform hover:scale-[1.03]"
+            className="min-h-10 shrink-0 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 shadow-sm transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             {isRest ? (nextTrain ? '去练' : '计划') : '去训练'}
           </button>
@@ -102,7 +131,7 @@ export default function TodayHero({
   }
 
   return (
-    <div className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-teal-600 via-teal-500 to-emerald-500 p-5 text-white shadow-lg shadow-teal-500/25 sm:p-6">
+    <div className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-700 p-5 text-white shadow-lg shadow-teal-900/25 sm:p-6">
       {/* 卡内装饰：细网格 + 光斑 */}
       <div
         className="pointer-events-none absolute inset-0 opacity-35"
@@ -134,7 +163,7 @@ export default function TodayHero({
                 title={d.day}
                 className={`h-2.5 w-2.5 rounded-full transition-colors ${
                   dayChecked[di] ? 'bg-white shadow-sm shadow-white/60' : 'bg-white/25'
-                } ${di === todayIdx ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-teal-500' : ''}`}
+                } ${di === todayIdx ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-teal-700' : ''}`}
               />
             ))}
             <span className="ml-2 text-xs text-white/90">本周已练 {daysTrained} 天</span>
@@ -152,24 +181,7 @@ export default function TodayHero({
         <div className="flex items-center gap-6 pr-1">
           {/* 本周完成度进度环 */}
           <div className="relative h-20 w-20" title={`已打卡 ${done} / ${total} 项`}>
-            <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
-              <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="7" />
-              <circle
-                cx="40"
-                cy="40"
-                r="34"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={2 * Math.PI * 34}
-                strokeDashoffset={2 * Math.PI * 34 * (1 - animatedPct / 100)}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg font-bold leading-none">{Math.round(animatedPct)}%</span>
-              <span className="mt-0.5 text-xs text-white/90">本周进度</span>
-            </div>
+            <AnimatedProgressRing pct={weekPct} />
           </div>
 
           <div className="space-y-3">

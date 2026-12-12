@@ -42,6 +42,15 @@ describe('csvCell', () => {
     expect(csvCell(null)).toBe('')
     expect(csvCell(undefined)).toBe('')
   })
+
+  it('P0-5：防范 CSV 公式注入（仅字符串公式前缀加单引号，保留纯负数）', () => {
+    expect(csvCell('=SUM(A1)')).toBe("'=SUM(A1)")
+    expect(csvCell('+1+1')).toBe("'+1+1")
+    expect(csvCell('-cmd')).toBe("'-cmd")
+    expect(csvCell('@SUM(1,2)')).toBe('"\'@SUM(1,2)"')
+    expect(csvCell(' =1+1')).toBe("' =1+1")
+    expect(csvCell(-3.5)).toBe('-3.5')
+  })
 })
 
 describe('toCsv', () => {
@@ -63,10 +72,10 @@ describe('weightsCsv', () => {
     expect(weightsCsv([], 178)).toBe(CSV_BOM + '日期,时间,体重(kg),体脂(%),BMI' + CRLF)
   })
 
-  it('体脂为空写空；BMI 按身高计算', () => {
+  it('体脂为空写空；BMI 按身高计算，且按日期时间升序排列', () => {
     const weights: WeightEntry[] = [
-      { date: '2026-11-02', time: '07:30', weight: 72, bodyFat: null },
       { date: '2026-11-08', weight: 72.6, bodyFat: 15.2 },
+      { date: '2026-11-02', time: '07:30', weight: 72, bodyFat: null },
     ]
     expect(toLines(weightsCsv(weights, 178))).toEqual([
       '日期,时间,体重(kg),体脂(%),BMI',
@@ -144,6 +153,13 @@ describe('checksCsv', () => {
     expect(toLines(checksCsv(p, checks))[1]).toBe(
       '2026-11-02,周一,哑铃卧推,"3 组, 共 12 次",是',
     )
+  })
+
+  it('startDate 非法时不抛 RangeError，日期列写空', () => {
+    const p = plan()
+    p.startDate = 'invalid-date'
+    expect(() => checksCsv(p, checks)).not.toThrow()
+    expect(toLines(checksCsv(p, checks))[1]).toBe(',周一,哑铃卧推,3 组 × 8-12 次,是')
   })
 })
 

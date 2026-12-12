@@ -27,6 +27,7 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - run: npm run test:types
       - run: npm run test
       - run: npm run build
         env:
@@ -35,8 +36,8 @@ jobs:
           VITE_SUPABASE_ANON_KEY: placeholder
 
   deploy:
-    # 仅 main 分支推送/手动触发、且 check 通过后才部署；PR 不部署
-    needs: check
+    # 仅 main 分支推送/手动触发、且 check + e2e 全通过后才部署；PR 不部署
+    needs: [check, e2e]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
@@ -75,9 +76,8 @@ jobs:
         uses: actions/deploy-pages@v5
 
   e2e:
-    # 独立 job：只在 PR 跑，不拖慢 check、也不阻塞 main 部署
+    # 独立 job：PR 与 main push/dispatch 均执行，阻断失败代码部署；@smoke 连跑 3 次 + @offline
     needs: check
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -94,5 +94,17 @@ jobs:
       - run: npm ci
       # Chromium 首次安装约 100MB；--with-deps 补 Linux 系统库
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: |
+          for i in 1 2 3; do
+            echo "=== @smoke run $i/3 ==="
+            npm run test:e2e
+          done
       - run: npm run test:offline
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && failure() }}
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            app/test-results
+            app/playwright-report
+          retention-days: 7

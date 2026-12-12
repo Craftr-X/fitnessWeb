@@ -43,6 +43,10 @@ test.beforeEach(async ({ request }) => {
   await resetBackend(request) // 同时清空 fault
 })
 
+test.afterEach(async ({ request }) => {
+  await resetBackend(request) // 防止用例中途失败把 fault 残留给下一条
+})
+
 test('断网记组 → 刷新仍在 → 联网重推 @offline', async ({ page, request }) => {
   await setFault(request, 'offline')
   await loginAndOnboard(page)
@@ -54,6 +58,7 @@ test('断网记组 → 刷新仍在 → 联网重推 @offline', async ({ page, r
 
   // ① 改动确实落了本机，并且标了 dirty；同时云端一个字节都没写
   const before = await readLocalCloud(page)
+  expect(before.cache).not.toBeNull()
   expect(before.dirty).toBe('1')
   expectThreeDomains(before.cache)
   expect(Object.keys(await cloudRows(request))).toHaveLength(0)
@@ -63,6 +68,7 @@ test('断网记组 → 刷新仍在 → 联网重推 @offline', async ({ page, r
   await expect(page.getByRole('tab', { name: '计划' })).toBeVisible()
   await expect(page.getByRole('button', { name: /本次：/ }).first()).toBeVisible()
   const after = await readLocalCloud(page)
+  expect(after.cache).not.toBeNull()
   expect(after.cache?.setLogs).toEqual(before.cache?.setLogs)
   expect(after.cache?.checks).toEqual(before.cache?.checks)
   expect(after.cache?.activity).toEqual(before.cache?.activity)
@@ -124,12 +130,16 @@ test('删号后重新登录：本机无残留、训练数据不重放复活 @off
   await expect
     .poll(async () => Object.keys(await cloudRows(request)).length, { timeout: 10_000 })
     .toBeGreaterThan(0)
+  await expect
+    .poll(async () => (await readLocalCloud(page)).cache, { timeout: 10_000 })
+    .not.toBeNull()
   for (const row of Object.values(await cloudRows(request))) {
     expect(Object.keys(row?.data?.setLogs ?? {})).toHaveLength(0)
     expect(Object.keys(row?.data?.checks ?? {})).toHaveLength(0)
     expect(Object.keys(row?.data?.activity ?? {})).toHaveLength(0)
   }
   const relogin = await readLocalCloud(page)
+  expect(relogin.cache).not.toBeNull()
   expect(Object.keys((relogin.cache?.setLogs as Record<string, unknown>) ?? {})).toHaveLength(0)
 })
 

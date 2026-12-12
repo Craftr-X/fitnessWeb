@@ -86,6 +86,24 @@ describe('saveUserData 写超时（T7a）', () => {
     // 迟到的结果被调用也不应抛未处理异常
     expect(() => lateResolve?.({ error: null })).not.toThrow()
   })
+
+  it('P0-4：超时时通过 abortSignal 中止底层请求，防止慢网迟到写入乱序覆盖', async () => {
+    let capturedSignal: AbortSignal | undefined
+    const query = {
+      abortSignal(signal: AbortSignal) {
+        capturedSignal = signal
+        return query
+      },
+      then: () => {},
+    }
+    upsertMock.mockReturnValue(query)
+
+    const pending = saveUserData('u-abort', {}, 10)
+    expect(capturedSignal?.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(20)
+    await expect(pending).resolves.toBe(false)
+    expect(capturedSignal?.aborted).toBe(true)
+  })
 })
 
 describe('deleteCloudRow 删除超时保护', () => {

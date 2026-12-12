@@ -15,7 +15,7 @@ export default function AppSplash({ tip = '正在同步你的数据…' }: { tip
           style={{ animation: 'aurora-1 20s ease-in-out infinite' }}
         />
         <div
-          className="auth-aurora right-[4%] top-48 h-64 w-64 bg-emerald-400/8 dark:bg-emerald-500/15"
+          className="auth-aurora right-[4%] top-48 h-64 w-64 bg-emerald-400/[0.08] dark:bg-emerald-500/15"
           style={{ animation: 'aurora-2 24s ease-in-out infinite' }}
         />
       </div>

@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:types": "tsc -p tsconfig.test.json --noEmit",
     "test:watch": "vitest",
     "test:e2e": "playwright test --grep @smoke",
     "test:offline": "playwright test --grep @offline",

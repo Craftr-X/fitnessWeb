@@ -37,8 +37,9 @@ const STEPS: { key: Step; title: string; desc: string }[] = [
 /** 可选伤病/不适部位 */
 const INJURY_OPTIONS = ['膝盖', '肩', '腰 / 下背', '手腕', '脚踝'] as const
 
-/** 把数值限定在 [lo, hi] 区间（防御性 clamp，避免异常输入写入画像） */
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
+/** 把数值限定在 [lo, hi] 区间（防御性 clamp，NaN/Infinity 回退到 lo） */
+const clamp = (v: number, lo: number, hi: number) =>
+  Number.isFinite(v) ? Math.min(Math.max(v, lo), hi) : lo
 
 interface Draft {
   gender: Gender
@@ -152,6 +153,10 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
   }
 
   const previewQuick = () => {
+    if (!isBasicsValid) {
+      toast.error('请检查基础信息填写是否合理')
+      return
+    }
     const profile = makeProfile()
     setPreview({ profile, weekPlan: buildWeekPlanFromProfile(profile, 1), quick: true })
   }
@@ -162,33 +167,54 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
         <CardHeader>
           <CardTitle>你的第 1 周计划已准备好</CardTitle>
           <CardDescription>
-            {preview.quick ? '这是一份快速预览，补充偏好后计划会更贴合你。' : '先看看安排，再决定从哪一天开始。之后也可以随时重新定制。'}
+            {preview.quick
+              ? '当前按默认画像（增肌 · 徒手 · 每周 3 天）生成，补充你的偏好后会更贴合。'
+              : '先看看安排，再决定从哪一天开始。之后也可以随时重新定制。'}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          {preview.weekPlan.days.filter((d) => d.type !== 'rest').slice(0, 4).map((day) => (
-            <div key={day.day} className="rounded-xl border bg-muted/30 p-3">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">{day.day} · {day.focus}</span>
-                <span className="text-xs text-muted-foreground">{day.exercises.length} 项</span>
-              </div>
-              <p className="mt-1 text-xs text-muted-foreground">{day.exercises.slice(1, 3).map((e) => e.name).join('、')}</p>
-            </div>
-          ))}
-          <div className="flex items-center justify-between pt-2">
+          {(() => {
+            const trainDays = preview.weekPlan.days.filter((d) => d.type !== 'rest')
+            return (
+              <>
+                {trainDays.slice(0, 4).map((day) => (
+                  <div key={day.day} className="rounded-xl border bg-muted/30 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium">{day.day} · {day.focus}</span>
+                      <span className="text-xs text-muted-foreground">{day.exercises.length} 项</span>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{day.exercises.slice(1, 3).map((e) => e.name).join('、')}</p>
+                  </div>
+                ))}
+                {trainDays.length > 4 && (
+                  <p className="text-xs text-muted-foreground">
+                    另有 {trainDays.length - 4} 个训练日，开始后可在计划页查看全部 {trainDays.length} 天安排
+                  </p>
+                )}
+              </>
+            )
+          })()}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
             <Button variant="ghost" onClick={() => setPreview(null)}>
               <ArrowLeft className="mr-1 h-4 w-4" /> 返回修改
             </Button>
             <div className="flex gap-2">
-              {preview.quick && (
-                <Button variant="outline" onClick={() => { setPreview(null); setStep('details') }}>
-                  继续完善偏好
+              {preview.quick ? (
+                <>
+                  <Button variant="outline" onClick={() => onComplete(preview.profile, preview.weekPlan)}>
+                    按默认直接开练
+                  </Button>
+                  <Button onClick={() => { setPreview(null); setStep('details') }}>
+                    继续完善偏好
+                    <ArrowRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </>
+              ) : (
+                <Button onClick={() => onComplete(preview.profile, preview.weekPlan)}>
+                  开始第 1 周
+                  <ArrowRight className="ml-1 h-4 w-4" />
                 </Button>
               )}
-              <Button onClick={() => onComplete(preview.profile, preview.weekPlan)}>
-                开始第 1 周
-                <ArrowRight className="ml-1 h-4 w-4" />
-              </Button>
             </div>
           </div>
         </CardContent>
@@ -355,7 +381,7 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
                   ] as const).map(([val, title, desc]) => (
                     <label
                       key={val}
-                      className="flex cursor-pointer flex-col items-center gap-0.5 rounded-xl border p-3 text-center has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
+                      className="flex cursor-pointer flex-col items-center gap-0.5 rounded-xl border p-3 text-center has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2"
                     >
                       <RadioGroupItem value={val} id={`eq-${val}`} className="sr-only" />
                       <span className="text-sm font-medium">{title}</span>

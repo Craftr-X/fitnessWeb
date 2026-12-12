@@ -80,8 +80,19 @@ test('生成 T9 数据页趋势图（按天聚合）的 390/1440 深浅色截图
       await trendCard.evaluate((el) => el.scrollIntoView({ block: 'start' }))
       await page.evaluate(() => window.scrollBy(0, -88))
       await expect(page.locator('svg.recharts-surface').first()).toBeVisible()
-      // recharts 折线有 ~1.5s 的绘制动画，等画完再截，避免截到半根线
-      await page.waitForTimeout(2000)
+      // 轮询折线 path `d` 属性直到绘制动画静止，替代固定 sleep(2000)
+      let prevPath = ''
+      await expect
+        .poll(
+          async () => {
+            const cur = (await page.locator('svg.recharts-surface path.recharts-line-curve').first().getAttribute('d')) ?? ''
+            const stable = cur.length > 0 && cur === prevPath
+            prevPath = cur
+            return stable
+          },
+          { intervals: [150, 200, 250], timeout: 5_000 },
+        )
+        .toBe(true)
 
       await page.screenshot({
         path: join(OUT_DIR, `t9-data-chart-${viewport.label}-${dark ? 'dark' : 'light'}.png`),

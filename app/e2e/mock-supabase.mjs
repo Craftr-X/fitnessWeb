@@ -11,7 +11,8 @@
  *   POST /rest/v1/user_data upsert 整份文档
  *   DELETE /rest/v1/user_data
  *   POST /__reset          清空内存、data.json 与故障注入，供每个用例前置清理
- *   POST /__fault          注入弱网故障：{ mode: 'offline'|'slow'|'error'|'none', ms }
+ *   POST /__fault          注入弱网/Auth/RLS/Storage 故障：{ mode, ms, storageMode, authStatus, rlsStatus }
+ *   GET  /storage/v1/*     可控存储端点（默认 404，供示范回退链路闭环测，不穿透外网）
  *   GET  /__health         webServer 就绪探针
  *
  * 数据落在内存，同时镜像到 e2e/data.json 便于本地调试（已加入 .gitignore）。
@@ -35,7 +36,7 @@ const users = new Map()
  * auth 端点不受影响（否则连登录都进不去，测不到离线写入）。
  * mode: none | offline（断链）| slow（延迟响应）| error（503）
  */
-let fault = { mode: 'none', ms: 0 }
+let fault = { mode: 'none', ms: 0, storageMode: 'not_found', authStatus: 0, rlsStatus: 0 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -179,21 +180,44 @@ const server = createServer(async (req, res) => {
   }
   if (pathname === '/__fault' && req.method === 'POST') {
     const allowed = ['none', 'offline', 'slow', 'error']
+    const allowedStorage = ['not_found', 'offline', 'slow', 'ok']
     fault = {
       mode: allowed.includes(body.mode) ? body.mode : 'none',
       ms: Number(body.ms) || 0,
+      storageMode: allowedStorage.includes(body.storageMode) ? body.storageMode : 'not_found',
+      authStatus: Number(body.authStatus) || 0,
+      rlsStatus: Number(body.rlsStatus) || 0,
     }
     return sendJson(res, 200, { ok: true, fault })
   }
   if (pathname === '/__reset' && req.method === 'POST') {
     rows = new Map()
     users.clear()
-    fault = { mode: 'none', ms: 0 }
+    fault = { mode: 'none', ms: 0, storageMode: 'not_found', authStatus: 0, rlsStatus: 0 }
     if (existsSync(DATA_FILE)) unlinkSync(DATA_FILE)
     return sendJson(res, 200, { ok: true, fault })
   }
 
+  // ---- Storage (exercise-demos 等公开对象探测) ----
+  if (pathname.startsWith('/storage/v1/')) {
+    if (fault.storageMode === 'offline') {
+      res.destroy()
+      return
+    }
+    if (fault.storageMode === 'slow') {
+      await sleep(fault.ms || 9000)
+    }
+    if (fault.storageMode === 'ok') {
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream' })
+      return res.end('')
+    }
+    return sendJson(res, 404, { statusCode: '404', error: 'not_found', message: 'Object not found' })
+  }
+
   // ---- GoTrue (auth) ----
+  if (pathname.startsWith('/auth/v1/') && fault.authStatus > 0) {
+    return sendJson(res, fault.authStatus, { message: `mock auth fault (${fault.authStatus})` })
+  }
   if (pathname === '/auth/v1/otp' && req.method === 'POST') {
     userFor(body.email ?? DEFAULT_EMAIL)
     return sendJson(res, 200, {})
@@ -226,6 +250,9 @@ const server = createServer(async (req, res) => {
 
   // ---- PostgREST (user_data) ----
   if (pathname === '/rest/v1/user_data') {
+    if (fault.rlsStatus > 0) {
+      return sendJson(res, fault.rlsStatus, { code: 'PGRST301', message: `mock RLS/REST fault (${fault.rlsStatus})` })
+    }
     const rawUserId = url.searchParams.get('user_id') ?? ''
     const userId = rawUserId.startsWith('eq.') ? rawUserId.slice(3) : userIdFor(DEFAULT_EMAIL)
 
@@ -250,6 +277,7 @@ const server = createServer(async (req, res) => {
       return sendJson(res, 201, [])
     }
     if (req.method === 'DELETE') {
+      if (await applyFault(res)) return
       rows.delete(userId)
       persist()
       return sendEmpty(res, 204)

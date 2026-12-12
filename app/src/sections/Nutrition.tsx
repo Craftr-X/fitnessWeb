@@ -14,6 +14,8 @@ import type { Sport, WeightEntry, WeightGoal } from '@/types'
 
 interface Props {
   weights: WeightEntry[]
+  /** 体重为空时回退使用引导体重，避免新用户看到空白指标 */
+  fallbackWeightKg?: number
   /** 体重目标，决定热量盈余/缺口；老用户无此字段时默认增肌（沿用旧逻辑） */
   weightGoal?: WeightGoal
   /** 专项运动，用于展示对应饮水提示 */
@@ -70,8 +72,8 @@ function calorieTarget(weight: number, goal: WeightGoal | undefined): { target: 
   }
 }
 
-export default function Nutrition({ weights, weightGoal, sport }: Props) {
-  const weight = weights[weights.length - 1]?.weight ?? 0
+export default function Nutrition({ weights, fallbackWeightKg, weightGoal, sport }: Props) {
+  const weight = weights[weights.length - 1]?.weight ?? fallbackWeightKg ?? 0
   const [pMin, pMax] = useMemo(() => proteinRange(weight), [weight])
   const { target, label, tip } = useMemo(() => calorieTarget(weight, weightGoal), [weight, weightGoal])
   const waterHint = SPORT_WATER_HINT[sport ?? 'none'] ?? SPORT_WATER_HINT.none
@@ -109,20 +111,20 @@ export default function Nutrition({ weights, weightGoal, sport }: Props) {
           <CardTitle className="text-base">常见高蛋白食物速查</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
+          <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead>食物</TableHead>
-                <TableHead>蛋白质含量</TableHead>
-                <TableHead>小贴士</TableHead>
+                <TableHead className="w-[30%] whitespace-normal">食物</TableHead>
+                <TableHead className="w-[30%] whitespace-normal">蛋白质含量</TableHead>
+                <TableHead className="w-[40%] whitespace-normal">小贴士</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {PROTEIN_FOODS.map((f) => (
                 <TableRow key={f.food}>
-                  <TableCell className="font-medium">{f.food}</TableCell>
-                  <TableCell>{f.protein}</TableCell>
-                  <TableCell className="text-muted-foreground">{f.tip}</TableCell>
+                  <TableCell className="whitespace-normal break-words font-medium">{f.food}</TableCell>
+                  <TableCell className="whitespace-normal break-words">{f.protein}</TableCell>
+                  <TableCell className="whitespace-normal break-words text-muted-foreground">{f.tip}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -159,7 +161,7 @@ export default function Nutrition({ weights, weightGoal, sport }: Props) {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-1 text-sm text-muted-foreground">
-          <p>· 睡眠 7-9 小时：生长激素主要在深睡眠分泌，熬夜会直接拖慢增肌。</p>
+          <p>· 睡眠 7-9 小时：生长激素主要在深睡眠分泌，熬夜会影响恢复与肌肉合成。</p>
           <p>· 同一肌群间隔至少 48 小时：计划里胸/背/肩分别隔开的安排就是这个原因。</p>
           <p>· 训练后 30 分钟内补充蛋白质 + 碳水（如牛奶 + 香蕉），恢复效率最高。</p>
           <p>· 连续两天明显疲劳或酸痛超过 3 天，就主动休息一天，在反馈里告诉我。</p>

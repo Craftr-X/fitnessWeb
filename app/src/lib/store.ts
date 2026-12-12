@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { differenceInCalendarWeeks, format, startOfWeek } from 'date-fns'
 import type { ActivityMap, CheckMap, DayPlan, Exercise, ExerciseLogMap, ExerciseLogRecord, LoadType, Profile, WeekFeedback, WeekPlan, WeightEntry, WorkoutSet } from '@/types'
 import type { WeightGoal } from '@/types'
-import { loadUserData, readLegacyData, saveUserData } from '@/lib/sync'
+import { clearLegacyData, loadUserData, readLegacyData, sanitizeRemoteUserData, saveUserData } from '@/lib/sync'
 
 export const LS_KEYS = {
   profile: 'fitup:profile',
@@ -175,10 +175,19 @@ export function pruneEmptySets(sets: WorkoutSet[]): WorkoutSet[] {
  * 保证落库与展示的数据始终干净；已污染的云端数据会在下次保存时被自愈。
  */
 export function cleanExerciseLogMap(map: ExerciseLogMap): ExerciseLogMap {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return {}
   let changed = false
   const out: ExerciseLogMap = {}
   for (const [name, list] of Object.entries(map)) {
+    if (!Array.isArray(list)) {
+      changed = true
+      continue
+    }
     const cleaned = list
+      .filter(
+        (r): r is ExerciseLogRecord =>
+          !!r && typeof r === 'object' && typeof r.date === 'string' && Array.isArray(r.sets),
+      )
       .map((r) => {
         const sets = pruneEmptySets(r.sets)
         if (sets.length === r.sets.length) return r
@@ -508,6 +517,16 @@ export function weightDeltaTone(
   }
 }
 
+/** 体重变化方向对应的语义颜色类，避免多个视图重复三元判断 */
+export function weightToneClass(
+  tone: 'good' | 'bad' | 'neutral',
+  neutralClass = 'text-muted-foreground',
+): string {
+  if (tone === 'good') return 'text-emerald-600 dark:text-emerald-400'
+  if (tone === 'bad') return 'text-red-500 dark:text-red-400'
+  return neutralClass
+}
+
 /**
  * 更新某天的训练活跃度计数（打卡勾选 +1 / 取消勾选 -1，训练日历数据源）。
  * 结果 clamp 到 ≥0；减到 0（或从 0 再减）时删除键，不在文档里留无意义条目。
@@ -521,6 +540,21 @@ export function bumpActivity(map: ActivityMap, date: string, delta: number): Act
   if (next === 0) delete out[date]
   else out[date] = next
   return out
+}
+
+/** 清理早于目标周次的旧打卡键，防止 checks JSONB 随周数无限膨胀 */
+export function pruneChecksBeforeWeek(checks: CheckMap, minWeek: number): CheckMap {
+  let changed = false
+  const next: CheckMap = {}
+  for (const [k, v] of Object.entries(checks)) {
+    const w = Number(k.split(':')[0])
+    if (!Number.isFinite(w) || w >= minWeek) {
+      next[k] = v
+    } else {
+      changed = true
+    }
+  }
+  return changed ? next : checks
 }
 
 /** 一个用户的全部应用状态（与远端 user_data.data 对应） */
@@ -599,10 +633,10 @@ function readCache(userId: string): CloudState | null {
   try {
     const raw = localStorage.getItem(cloudCacheKey(userId))
     if (raw == null) return null
-    const data = JSON.parse(raw) as Partial<CloudState>
-    const merged = { ...defaultCloudState(), ...data }
-    merged.setLogs = cleanExerciseLogMap(merged.setLogs)
-    return merged
+    const parsed = JSON.parse(raw) as unknown
+    const sanitized = sanitizeRemoteUserData(parsed)
+    if (!sanitized) return null
+    return { ...defaultCloudState(), ...sanitized }
   } catch {
     return null
   }
@@ -662,17 +696,57 @@ export function useCloudStorage(userId: string): CloudStore {
   // 「只是 ready / loadError 变了导致 effect 重跑」：后者不该重新标脏或重复推云端。
   // 每次保存成功后会更新为对应 snapshot。
   const syncedStateRef = useRef(state)
+  const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const saveSeqRef = useRef(0)
+  const clearedExternallyRef = useRef(false)
+  const cachedStateRef = useRef<CloudState | null>(null)
   // 未同步标记存在 localStorage，用外部 store 订阅让它能驱动 UI（无需在 effect 里 setState）
   const hasPending = useSyncExternalStore(subscribeCloudDirty, () => isCloudDirty(userId))
+
+  // 同浏览器多标签页同步：感知另一标签删号/清缓存（中止防抖，防止复活已删账号）或更新数据
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === cloudDirtyKey(userId)) {
+        notifyCloudDirty()
+        return
+      }
+      if (e.key !== cloudCacheKey(userId)) return
+      if (e.newValue === null) {
+        clearedExternallyRef.current = true
+        if (pendingTimerRef.current) {
+          clearTimeout(pendingTimerRef.current)
+          pendingTimerRef.current = null
+        }
+        notifyCloudDirty()
+        return
+      }
+      const next = readCache(userId)
+      if (!next) return
+      // 本标签没有未提交改动时跟进另一标签的最新缓存，降低陈旧标签页 LWW 覆盖概率
+      if (stateRef.current === syncedStateRef.current) {
+        syncedStateRef.current = next
+        stateRef.current = next
+        setState(next)
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [userId])
 
   // 初次加载：远端优先；无远端数据时尝试迁移旧本地数据
   useEffect(() => {
     let cancelled = false
+    clearedExternallyRef.current = false
     void (async () => {
-      // 本地有未确认同步的改动：缓存比远端新，跳过拉取（否则远端旧数据会覆盖
-      // 新改动）。state 已由 useState 初始化读自缓存，直接 ready，交给下面的
-      // 持久化 effect 重推并清标记。缓存缺失（如被单独清除）时退回正常路径。
-      if (isCloudDirty(userId) && readCache(userId)) {
+      // 本地有未确认同步的改动且缓存完好：跳过拉取以免远端旧数据覆盖新改动。
+      // 若 dirty 在但本地缓存缺失/损坏，说明本机已无待推副本，必须清 dirty 并重拉远端，
+      // 绝不能拿 defaultCloudState() 冒充离线写入清空云端数据。
+      const hadDirty = isCloudDirty(userId)
+      const localCached = hadDirty ? readCache(userId) : null
+      if (hadDirty && !localCached) {
+        clearCloudDirty(userId)
+      }
+      if (hadDirty && localCached) {
         if (!cancelled) setReady(true)
         return
       }
@@ -690,22 +764,25 @@ export function useCloudStorage(userId: string): CloudStore {
       if (cancelled) return
       setLoadError(null)
       if (remote && Object.values(remote).some((v) => v !== undefined)) {
-        // 本机有未同步改动时不整份覆盖：只补本机缺失的域，保住离线期间的写入。
-        // 无本地未同步改动时，把合并后的远端快照同步记录为基线（syncedStateRef），
-        // 避免仅因拉取远端就误判成「有本地新改动」而标脏并冗余回写。
-        const dirty = isCloudDirty(userId)
-        setState((prev) => {
-          const merged = mergeRemoteState(prev, remote, dirty)
-          if (!dirty) syncedStateRef.current = merged
-          return merged
-        })
+        // 本机确实存在带缓存的未同步改动时不整份覆盖，只补本机缺失的域；
+        // 无本地未同步改动时把合并后的远端快照同步记录为基线，避免误标脏和冗余回写。
+        const dirty = isCloudDirty(userId) && readCache(userId) !== null
+        const merged = mergeRemoteState(stateRef.current, remote, dirty)
+        if (!dirty) syncedStateRef.current = merged
+        stateRef.current = merged
+        setState(merged)
       } else {
         const legacy = readLegacyData()
         const next = { ...defaultCloudState(), ...readCache(userId), ...legacy }
+        stateRef.current = next
         setState(next)
         if (legacy) setMigrated(true)
         const ok = await saveUserData(userId, next)
-        if (ok) syncedStateRef.current = next
+        if (cancelled) return
+        if (ok) {
+          syncedStateRef.current = next
+          if (legacy) clearLegacyData()
+        }
       }
       if (!cancelled) setReady(true)
     })()
@@ -719,13 +796,16 @@ export function useCloudStorage(userId: string): CloudStore {
   //（否则离线期间的打卡 / 记组 / 体重只存在 React 内存里，刷新即丢），
   // 但绝不能自动 upsert —— 本机缓存可能是旧的，推上去会覆盖云端真实数据。
   useEffect(() => {
-    if (!ready) return
+    if (!ready || clearedExternallyRef.current) return
 
-    // ① 无论 loadError，先把最新状态落本机
-    try {
-      localStorage.setItem(cloudCacheKey(userId), JSON.stringify(state))
-    } catch {
-      /* ignore */
+    // ① 无论 loadError，只在状态引用变化时写入本机缓存（避免 loadError/ready 变动触发冗余序列化）
+    if (state !== cachedStateRef.current) {
+      try {
+        localStorage.setItem(cloudCacheKey(userId), JSON.stringify(state))
+        cachedStateRef.current = state
+      } catch {
+        /* ignore */
+      }
     }
     // 只有真的产生了新改动、或启动前就带着未同步标记时才置 dirty。
     // 读失败但用户什么都没改时不置位：缓存可能比云端旧，不能误报「有待同步改动」，
@@ -739,42 +819,51 @@ export function useCloudStorage(userId: string): CloudStore {
     // 会让本 effect 重跑，这里拦掉那次无谓的重复 upsert）
     if (!changed && !isCloudDirty(userId)) return
 
-    // ③ 原有 800ms 防抖 + snapshot 竞态保护，逻辑不动
+    // ③ 800ms 防抖 + snapshot / seq 竞态保护
     const snapshot = state
     const timer = setTimeout(() => {
+      pendingTimerRef.current = null
+      if (clearedExternallyRef.current) return
+      const seq = ++saveSeqRef.current
       void saveUserData(userId, snapshot).then((ok) => {
-        // 保存期间又有了新变更（stateRef 已指向更新的状态）时不能清标记：
+        if (clearedExternallyRef.current) return
+        // 保存期间又有了新变更或更晚发出的写请求时不能清标记：
         // 新一轮防抖保存会负责清，或由下次启动重推
-        if (ok && stateRef.current === snapshot) {
+        if (ok && stateRef.current === snapshot && seq === saveSeqRef.current) {
           syncedStateRef.current = snapshot
           clearCloudDirty(userId)
           setSyncError(false)
-        } else if (!ok) {
+        } else if (!ok && seq === saveSeqRef.current) {
           setSyncError(true)
         }
         // ok=true 但 stateRef!==snapshot：新一轮防抖会负责，保持当前 syncError
       })
     }, 800)
-    return () => clearTimeout(timer)
+    pendingTimerRef.current = timer
+    return () => {
+      clearTimeout(timer)
+      if (pendingTimerRef.current === timer) pendingTimerRef.current = null
+    }
   }, [state, ready, userId, loadError])
 
   const retry = useCallback(() => {
     // 本机有未同步改动时**不能重拉**：远端是旧版本，整份覆盖会抹掉离线期间的写入。
-    // 改为把本机整份重推。这是用户显式点「重试」或网络恢复触发的写入，
-    // 不属于上面 ② 拦下的「自动 upsert」。
-    // 注意：清 loadError 只表示「本机整份已上云、本机即最新」，**并不代表重新拉取过远端**；
-    // 整文档 last-write-wins 下仍可能覆盖其他设备的写入，留给 T7b 解决。
+    // 改为把本机整份重推。注意：只要本次推送成功（ok=true），必须更新 syncedStateRef
+    // 并清掉 loadError——即便期间又有新编辑，清空 loadError 后持久化 effect 会自动
+    // 为最新状态调度防抖重推，不能锁死在 loadError 态。
     if (isCloudDirty(userId)) {
       const snapshot = stateRef.current
+      const seq = ++saveSeqRef.current
       setSyncError(false)
       void saveUserData(userId, snapshot).then((ok) => {
-        if (ok && stateRef.current === snapshot) {
+        if (ok) {
           syncedStateRef.current = snapshot
-          clearCloudDirty(userId)
           setLoadError(null)
           setSyncError(false)
-        } else if (!ok) {
-          // 保持 loadError 与横幅，syncError 让常驻 toast 提示「尚未上云」
+          if (stateRef.current === snapshot && seq === saveSeqRef.current) {
+            clearCloudDirty(userId)
+          }
+        } else if (seq === saveSeqRef.current) {
           setSyncError(true)
         }
       })
@@ -790,12 +879,13 @@ export function useCloudStorage(userId: string): CloudStore {
     // 云端数据没拉下来时不允许回写（否则用本地旧数据覆盖云端）
     if (loadError) return false
     const snapshot = stateRef.current
+    const seq = ++saveSeqRef.current
     const ok = await saveUserData(userId, snapshot)
-    if (ok && stateRef.current === snapshot) {
+    if (ok && stateRef.current === snapshot && seq === saveSeqRef.current) {
       syncedStateRef.current = snapshot
       clearCloudDirty(userId)
       setSyncError(false)
-    } else if (!ok) {
+    } else if (!ok && seq === saveSeqRef.current) {
       setSyncError(true)
     }
     return ok
@@ -811,14 +901,27 @@ export function useCloudStorage(userId: string): CloudStore {
     [],
   )
 
+  const setters = useMemo(
+    () => ({
+      profile: makeSetter('profile'),
+      weekPlan: makeSetter('weekPlan'),
+      checks: makeSetter('checks'),
+      weights: makeSetter('weights'),
+      feedbacks: makeSetter('feedbacks'),
+      setLogs: makeSetter('setLogs'),
+      activity: makeSetter('activity'),
+    }),
+    [makeSetter],
+  )
+
   return {
-    profile: [state.profile, makeSetter('profile')],
-    weekPlan: [state.weekPlan, makeSetter('weekPlan')],
-    checks: [state.checks, makeSetter('checks')],
-    weights: [state.weights, makeSetter('weights')],
-    feedbacks: [state.feedbacks, makeSetter('feedbacks')],
-    setLogs: [state.setLogs, makeSetter('setLogs')],
-    activity: [state.activity, makeSetter('activity')],
+    profile: [state.profile, setters.profile],
+    weekPlan: [state.weekPlan, setters.weekPlan],
+    checks: [state.checks, setters.checks],
+    weights: [state.weights, setters.weights],
+    feedbacks: [state.feedbacks, setters.feedbacks],
+    setLogs: [state.setLogs, setters.setLogs],
+    activity: [state.activity, setters.activity],
     ready,
     migrated,
     syncError,

@@ -1,6 +1,6 @@
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Auth from '@/pages/Auth'
 
 vi.mock('@/lib/supabase', () => ({
@@ -39,8 +39,13 @@ describe('Auth Turnstile 登录防刷（P0-3）', () => {
   })
 
   afterEach(() => {
+    cleanup()
     delete window.turnstile
     document.elementFromPoint = originalElementFromPoint
+  })
+
+  afterAll(async () => {
+    await new Promise((r) => setTimeout(r, 60))
   })
 
   it('配置 siteKey 时未完成人机验证拦截发送；完成验证后透传 token 并在失败后重置', async () => {

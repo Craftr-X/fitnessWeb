@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-437%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-494%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -96,8 +96,8 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（437 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
-| CI/CD | GitHub Actions：`check`（lint + test + build）→ Pages 部署；PR 额外跑独立 `e2e` job；Supabase 每 6 小时保活 |
+| 测试 | Vitest + Testing Library（494 个单元测试）；Playwright（6 条冒烟 + 4 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
+| CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
 
@@ -126,9 +126,10 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（437 个）
-npm run test:e2e     # Playwright 冒烟（4 条，真实 Chromium + 本地 mock 后端）
-npm run test:offline # 弱网 / 离线端到端（3 条，含故障注入）
+npm run test         # 单元测试（494 个）
+npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
+npm run test:e2e     # Playwright 冒烟（6 条，真实 Chromium + 本地 mock 后端）
+npm run test:offline # 弱网 / 离线端到端（4 条，含故障注入与 503 重试）
 npm run test:visual  # 生成弹层 / 离线横幅 / UI 前后对比的 390/1440 深浅色截图留档
 npm run lint         # ESLint
 ```
@@ -153,7 +154,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（37 个测试文件 / 437 例）
+│   │   ├── test/             # Vitest 单元测试（47 个测试文件 / 494 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -340,6 +341,7 @@ fitnessWeb/
 - **周期与交互修正**：引入 `cycleId` 隔离重新定制后的旧周期反馈；`planDiff` 过滤手动换动作/顺延差异；顺延保护周日复盘日并同步扣减当日活跃度；收拢 `useAuth` 为顶层单实例
 - **边界兜底**：邮箱 `.trim()`、首次记重不误报 PR、体重/体脂输入范围校验与近 7 天按目标着色、饮水提示随运动联动、`deleteCloudRow` 8 秒超时、远端结构兜底
 - **登录防刷（Turnstile）**：可选接入 Cloudflare Turnstile（`VITE_TURNSTILE_SITE_KEY`），发信与重发自动消耗并重置一次性 token，60s 冷却持久化到 `sessionStorage`
+- **教学视频全覆盖与防误降级**：为热身/拉伸 14 项与俄罗斯转体侧面补齐 MuscleWiki 真实 `.mp4`（73 个动作 100% 双视角视频）；`mw()` 支持 Storage 未同步时回退 MuscleWiki 原链，视频超时放宽至 8s（`preload="auto"`），`mirror-demos.mjs` 补充 `-movflags +faststart`
 - 单测 381 → **407**（34 个测试文件）
 
 ### 2026-12-11 · Keep-alive 加固：每 6 小时真实写入心跳表
@@ -349,6 +351,42 @@ fitnessWeb/
 - **首次手动步骤**：老项目需先在 SQL Editor 执行 `app/supabase/schema.sql` 末尾的心跳表段（整段可重复执行）
 - 单测 425 → **437**（新增 `keepalive` 探针 12 例，37 个测试文件）
 - 方案见 `docs/2026-12-11-keepalive-heartbeat-plan.md`
+
+### 2026-12-12 · AI 产品审查批次 1（P0 数据安全与稳定性热修）
+
+- **离线与同步防呆**：读失败（`loadError`）期间禁止 `Home` 自动跨周标脏；`dirty=1` 但本地缓存缺失/损坏时清除 `dirty` 并拉取远端防空覆写；`retry()` 并发新改不死锁；`sync`/`account` 超时通过 `AbortSignal` 中止底层请求；监听多标签页 `storage` 同步并防止删号后挂起防抖复活数据
+- **数据清洗与日期安全**：`readCache`、`readLegacyData` 与 `loadUserData` 统一过结构清洗，旧版 `fitup:*` 迁移上云后自动清理防跨号串数据；新增 `parseLocalDate`/`formatLocalDate` 修复 6 处非法日期崩溃与 `Home` `todayPlan` 越界兜底
+- **导出、人机与引导防错**：CSV 导出防护公式注入（CWE-1236）并排序体重表；`TurnstileWidget` 移除失效脚本防重试死锁；`ErrorBoundary` 自动刷新增加 15s TTL 防环；`Onboarding`「先看计划」前置基础信息校验与 `NaN` 拦截；`docs/2026-10-18-account-data-rights.md` 清理 SQL 增加 7 天宽限
+- 单测 407 → **421**（35 个测试文件）
+
+### 2026-12-12 · AI 产品审查批次 2（P1 核心路径与计算口径修复）
+
+- **口径与语气统一**：`weekCompare` 复用 `calcWeekProgress` 排除 `rest` 休息日，勾选休息日放松项不再累加训练日历 `activity`；`computeTransformation` 在有记录时取 `Math.max(weekPlan.week, feedbacks.length)`；抽离共享 `weightToneClass` 并复用 `weightDeltaTone` 统一多页面体重变化着色
+- **计划与动作替换修复**：`SORENESS_GROUP` 补齐 3 天推拉腿与 2 天全身分化映射；`listAlternatives` 新增 `SPARE_POOL` 与 `excludeNames` 确保"换一个动作"零重叠且全命中示范库；`WeeklyPlan` 支持折叠首页聚焦日卡、分离 `confirmSource` 确认状态、按 `week - 1` 反馈计算换动作组数、`ExerciseLogDialog` 加 key 重置、`rescheduleToday` 后展开目标日；`copyWeekPlanFromProfile` 按 `plan.startDate + 7d` 顺延日期
+- **新用户引导与周末体验**：`Onboarding`「先看计划」预览页主按钮设为「继续完善偏好」并明示默认画像假设、多天提示完整训练日数；`TodayHero` 周末跨周休息日文案软着陆，第 1 周零打卡周日新用户暂不弹出紧迫催交反馈横幅
+- 单测 421 → **433**（36 个测试文件）
+
+### 2026-12-12 · AI 产品审查批次 3（P1 UI/UX 与多端视觉修复）
+
+- **Tailwind v3.4 类名与细节修复**：替换全站 `aria-invalid:` / `outline-hidden` / `has-focus:` / `h-4.5` / `gap-[--spacing(...)]` / `bg-emerald-400/8` 为 Tailwind v3.4 合法语法；`Auth` 验证码 6 格补全左边框，器械隐身单选补充 `has-[:focus-visible]` 轮廓；`BodyData` 日历同日称重与反馈双圆点拆分为 `::before` 与 `::after` 互不覆盖
+- **移动端防溢出与平板对齐**：`Nutrition` 表格改 `table-fixed` + `whitespace-normal` 消除 `390px` 横向溢出，`Home` 营养与反馈弹层补充标准 `DialogHeader` 避让关闭按钮；`BodyData` `390px` 历史记录切换紧凑卡片行且输入表单改响应式栅格；`WeeklyPlan` 网格补充 `items-start` 消除 `768/1440px` 折叠卡片拉伸留白、记组末列扩至 `2.75rem`；`Feedback` 弹层改单栏排布；`Overview` 指标卡防折行断词
+- **对比度、悬浮计时器与热区提升**：加深 `--primary`（`173 82% 26%`）、`--destructive`、`TodayHero`（`teal-800`）、周日/进阶横幅与深浅色危险文本对比度达 WCAG AA；`RestTimer` 降层至 `z-40` 并适配 `safe-area-inset-bottom`、`<main>` 底部增加 `pb-24`；高频图标热区扩至 `40–44px`；`SettingsDialog` 邮箱改为只读展示文本块消除打开全选；同步刷新 `docs/e2e-screenshots/` `test:visual` 留档
+- 单测 433 → **444**（37 个测试文件）
+
+### 2026-12-12 · AI 产品审查批次 4（P1 分包性能与 QA 门禁补全）
+
+- **分包与首屏优化**：`vite.config.ts` 改为函数式 `manualChunks` 完整拆分 `react`（含 `react-dom`/`scheduler`/`react-router`、`230.23 kB`）与 `supabase`（`211.93 kB`），主包 `index` 从 `521.10 kB` 降至 **`77.17 kB`（gzip `24.90 kB`）** 且 `dist/index.html` 无 `recharts` 预加载；`App.tsx`（`Home` / `Auth`）、`Home.tsx` / `Overview.tsx`（`Onboarding` / `TransformationDialog`）与 `celebrate.ts`（`canvas-confetti`）均改为懒加载 / 动态导入
+- **Mock 与 CI 门禁加固**：`mock-supabase.mjs` 补齐 `DELETE` 故障注入、`/storage/v1/` 路由与 Auth/RLS 故障开关；`offline-write.spec.ts` 增加 `afterEach` 故障复位与 `cache !== null` 防假阳断言；`.github/workflows/ci.yml` 补齐 `test:types`、`main` push E2E 阻塞部署、`@smoke × 3` 循环及失败 artifact 上传
+- **核心测试覆盖扩张**：新增 `tsconfig.test.json`；新增 `onboarding.test.tsx`、`auth.test.tsx`、`errorBoundary.test.tsx`、`transformationDialog.test.tsx`、`syncLoad.test.ts`、`home.test.tsx`；新增 Playwright `core-flows.spec.ts` 覆盖 768px 平板、动作替换零重叠、负重记组、体重增删、老用户重定制、退出登录与 503 重试
+- 单测 444 → **461**（43 个测试文件）
+
+### 2026-12-12 · AI 产品审查批次 5（P2 体验精修、无障碍与基础设施加固）
+
+- **表单与文案打磨**：`Overview` 身高输入改为失焦/回车提交（`100–250 cm`）防输入中途抖动重算；`BodyData` 支持表单回车提交、保存 toast 与按目标区分的体重趋势文案；`Nutrition` 接入 `fallbackWeightKg` 并在睡眠/恢复卡片采用目标中性文案；`ExerciseLogDialog` 聚焦自动全选 `'0'` 且有未保存修改时防误触关闭丢数
+- **无障碍、示范与布局稳定**：`index.css` 为 `.animate-pulse` 与弹窗补齐 `prefers-reduced-motion` 降级；`WeeklyPlan` 滚动遵守减弱动画设置；`Auth`/`Feedback` 补全 `role="alert"`/`status` 与 `htmlFor`/`id`；`ExerciseDemoButton` 角标移至左上角并新增双帧暂停开关与失败「点击重试」；`Home` 将 `<TabsList>` 移至 `TodayHero` 上方消除切 Tab 跳动
+- **状态健壮性、草稿与渲染性能**：`Auth` 冷却按邮箱绑定并 `try/finally` 防按钮卡死，`useAuth` 增 unmount 守卫与错误中文化，`useCountUp` 保护 `duration <= 0`，`account.deleteAccount` `signOut` 异常兜底，`Home` 重定制提示明确保留历史数据；`FeedbackDraft` 按 `(week, cycleId)` 隔离且限制 `maxLength={500}`、`WeeklyPlan` 清理过期周 `checks` 并移除未勾键；`useCloudStorage` 跳过无变化写入并稳定 setter，`AnimatedNumber`/`AnimatedProgressRing` 隔离逐帧渲染，`BodyData` 日历改 `Set` 查找，移除 `store.test.ts` 重复用例块，图表 E2E 改 SVG 路径稳定性等待
+- **Supabase 与脚手架加固**：`schema.sql` 增加 `jsonb_typeof`/512KB 上限、`updated_at` 触发器与幂等策略；`storage-exercise-demos.sql` 限定 `authenticated` 与 5MB/`video/mp4`；`mirror-demos.mjs` 增加 key 白名单、30s 超时、`.tmp` 原子落盘与 `Cache-Control`；`keepalive.yml` 与 `keepalive.mjs` 对接心跳表保活
+- 单测 461 → **464**（44 个测试文件，已去重 5 例并新增 8 例回归）；合入 `origin/main`（PR #69 / #70 共 +30 例）后全量 **494** 例（47 个测试文件），Playwright 视觉用例同步为 **6** 条
 
 ## 🤝 参与贡献
 

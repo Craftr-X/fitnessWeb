@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { buildNextWeekPlan, buildWeekPlanFromProfile } from '@/lib/planEngine'
+import { formatLocalDate } from '@/lib/date'
 import { calcWeekProgress } from '@/lib/store'
 import { describeChange, diffWeekPlans, groupChangesByDay, summarizePlanDiff } from '@/lib/planDiff'
 import type { PlanDiff } from '@/lib/planDiff'
@@ -42,13 +43,18 @@ const SORENESS_OPTIONS = ['胸', '背', '肩', '手臂', '腿', '全身轻微', 
 const DIFFICULTY_LABELS = ['', '很轻松', '较轻松', '刚刚好', '偏累', '非常吃力']
 
 export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPlan, profile, onGoPlan, checks, draft, setDraft }: Props) {
-  const [difficulty, setDifficulty] = useState(draft?.difficulty ?? 3)
-  const [soreness, setSoreness] = useState<string[]>(draft?.soreness ?? [])
-  const [sleep, setSleep] = useState(draft?.sleep ?? '7-8')
-  const [diet, setDiet] = useState(draft?.diet ?? '基本达标')
-  const [note, setNote] = useState(draft?.note ?? '')
+  const cycleKey = weekPlan.cycleId ?? ''
+  const validDraft = draft && draft.week === weekPlan.week && (draft.cycleId ?? '') === cycleKey ? draft : null
+  const existingFeedback = feedbacks.find((f) => f.week === weekPlan.week && (f.cycleId ?? '') === cycleKey)
+  const initialSource = validDraft ?? existingFeedback
+  const [difficulty, setDifficulty] = useState(initialSource?.difficulty ?? 3)
+  const [soreness, setSoreness] = useState<string[]>(initialSource?.soreness ?? [])
+  const [sleep, setSleep] = useState(initialSource?.sleep ?? '7-8')
+  const [diet, setDiet] = useState(initialSource?.diet ?? '基本达标')
+  const [note, setNote] = useState(initialSource?.note ?? '')
   const [saved, setSaved] = useState(false)
   const [copied, setCopied] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // 保存后即时算出的"下周计划预览"：让用户看到反馈到底改了什么，而不是只给一句话
   const [preview, setPreview] = useState<{ diff: PlanDiff; next: WeekPlan } | null>(null)
   const [showDetail, setShowDetail] = useState(false)
@@ -56,10 +62,17 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
   // 完成度来自本周实际打卡，不要求用户再次估算一个数字。
   const completion = useMemo(() => calcWeekProgress(weekPlan, checks).pct, [checks, weekPlan])
 
-  // 输入变化实时写入页面层，弹层关闭卸载后仍可恢复。
+  // 输入变化实时写入页面层，弹层关闭卸载后仍可恢复（附带周次与周期标识，切周自动隔离）。
   useEffect(() => {
-    setDraft({ completion, difficulty, soreness, sleep, diet, note })
-  }, [completion, difficulty, soreness, sleep, diet, note, setDraft])
+    setDraft({ week: weekPlan.week, cycleId: cycleKey, completion, difficulty, soreness, sleep, diet, note })
+  }, [weekPlan.week, cycleKey, completion, difficulty, soreness, sleep, diet, note, setDraft])
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current)
+    },
+    [],
+  )
 
   const toggleSoreness = (s: string) =>
     setSoreness((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]))
@@ -118,14 +131,24 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
   const copyLatest = () => {
     const target = feedbacks[0]
     if (!target) return
-    navigator.clipboard.writeText(buildSummary(target)).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2500)
-    })
+    if (!navigator.clipboard?.writeText) {
+      toast.error('当前浏览器不支持一键复制')
+      return
+    }
+    navigator.clipboard
+      .writeText(buildSummary(target))
+      .then(() => {
+        setCopied(true)
+        if (timerRef.current) clearTimeout(timerRef.current)
+        timerRef.current = setTimeout(() => setCopied(false), 2500)
+      })
+      .catch(() => {
+        toast.error('复制失败，请检查剪贴板权限')
+      })
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4">
       {/* 填写反馈 */}
       <Card>
         <CardHeader className="pb-2">
@@ -175,9 +198,9 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <Label>平均睡眠</Label>
+              <Label htmlFor="fb-sleep">平均睡眠</Label>
               <Select value={sleep} onValueChange={setSleep}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="fb-sleep"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="<6">少于 6 小时</SelectItem>
                   <SelectItem value="6-7">6-7 小时</SelectItem>
@@ -187,9 +210,9 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
               </Select>
             </div>
             <div className="space-y-1">
-              <Label>饮食 / 蛋白质摄入</Label>
+              <Label htmlFor="fb-diet">饮食 / 蛋白质摄入</Label>
               <Select value={diet} onValueChange={setDiet}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="fb-diet"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="完全达标">完全达标</SelectItem>
                   <SelectItem value="基本达标">基本达标</SelectItem>
@@ -201,9 +224,11 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
           </div>
 
           <div className="space-y-1">
-            <Label>其他想说的（动作感受、状态、问题…）</Label>
+            <Label htmlFor="fb-note">其他想说的（动作感受、状态、问题…）</Label>
             <Textarea
+              id="fb-note"
               rows={3}
+              maxLength={500}
               placeholder="例：俯卧撑最后两组有点吃力；周三划船完第二天背很酸；想加强手臂…"
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -293,7 +318,7 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
                 <div className="flex items-center gap-2">
                   <Badge className="bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">第 {f.week} 周</Badge>
                   <span className="text-xs text-muted-foreground">
-                    {format(new Date(f.date + 'T00:00:00'), 'M月d日')}
+                    {formatLocalDate(f.date, 'M月d日')}
                   </span>
                   <span className="ml-auto text-xs text-muted-foreground">
                     完成度 {f.completion}% · 难度 {f.difficulty}/5

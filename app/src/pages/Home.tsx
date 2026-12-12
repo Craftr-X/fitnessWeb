@@ -24,9 +24,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Dumbbell, EllipsisVertical, FileSpreadsheet, LogOut, MessageCircle, Settings } from 'lucide-react'
-import { calcWeekProgress, currentMonday, findWeekFeedback, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
+import { calcWeekProgress, currentMonday, findWeekFeedback, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, pruneChecksBeforeWeek, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
 import { buildExportPayload, clearLocalData, clearUserCache, deleteAccount, deleteCloudRow, downloadExport } from '@/lib/account'
 import { checksCsv, csvFileName, downloadCsv, trainingCsv, weightsCsv } from '@/lib/exportCsv'
 import { buildNextWeekPlan } from '@/lib/planEngine'
@@ -36,10 +36,10 @@ import FeedbackDialog from '@/components/FeedbackDialog'
 import SettingsDialog from '@/components/SettingsDialog'
 import TodayHero from '@/components/TodayHero'
 import { RestTimer, type RestTimerHandle } from '@/components/RestTimer'
-import Onboarding from '@/pages/Onboarding'
 import type { FeedbackDraft, Profile, WeekPlan } from '@/types'
 
-// 路由级懒加载：5 个 section 按需加载，减轻首屏 bundle
+// 路由与弹层级懒加载：按需加载，减轻首屏 bundle
+const Onboarding = lazy(() => import('@/pages/Onboarding'))
 const Overview = lazy(() => import('@/sections/Overview'))
 const WeeklyPlan = lazy(() => import('@/sections/WeeklyPlan'))
 const BodyData = lazy(() => import('@/sections/BodyData'))
@@ -97,9 +97,10 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
   const isLegacyMigration = needsOnboardingVal && hasUsageTrace(trace)
 
   // 进入新自然周后自动生成新一周计划：跨多周时一次性补齐到当前周
+  // 读失败（loadError）期间禁止自动推进：防止未同步旧缓存被标脏并在重试时覆盖云端新周数据
   const rolledOver = useRef(false) // 防止 StrictMode 下 effect 双跑重复弹提示
   useEffect(() => {
-    if (!ready || rolledOver.current || needsOnboardingVal) return
+    if (!ready || loadError || rolledOver.current || needsOnboardingVal) return
     const gap = weeksBetween(weekPlan.startDate, currentMonday())
     if (gap <= 0) return
     rolledOver.current = true
@@ -108,6 +109,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     const lastFb = findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)
     const next = buildNextWeekPlan(profile, weekPlan, lastFb, targetWeek)
     setWeekPlan(next)
+    setChecks((prev) => pruneChecksBeforeWeek(prev, next.week))
     setFeedbackDraft(null)
     toast.success(
       gap === 1
@@ -115,7 +117,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
         : `📅 你离开了 ${gap} 周，已把计划推进到第 ${targetWeek} 周（中间周未打卡，可按需补练）。`,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready])
+  }, [ready, loadError, needsOnboardingVal])
 
   // 旧版本地数据迁移提示
   const migrationNotified = useRef(false)
@@ -182,7 +184,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     setFeedbackDraft(null)
     setChecks({}) // 同 handleOnboard：防止旧打卡错配到新计划
     syncWeightFromProfile(newProfile.weightKg ?? 0)
-    toast.success('🔄 计划已按你的最新情况重新生成！')
+    toast.success('🔄 计划已按最新情况重置为第 1 周（历史体重与记组已保留）')
   }
 
   const handleSignOut = async () => {
@@ -244,7 +246,12 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
   }
 
   const todayIdx = (new Date().getDay() + 6) % 7
-  const todayPlan = weekPlan.days[todayIdx]
+  const todayPlan = weekPlan.days[todayIdx] ?? {
+    day: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][todayIdx] ?? '今天',
+    focus: '休息',
+    type: 'rest' as const,
+    exercises: [],
+  }
   const latestWeight = weights[weights.length - 1]?.weight
 
   // 本周打卡统计：完成项数 + 每天是否打过卡（作战卡进度环 / 打卡点用）
@@ -259,7 +266,11 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     const existing: Profile | undefined = isLegacyMigration
       ? { ...profile, weightKg: weights.length > 1 ? latestWeight : profile.weightKg }
       : undefined
-    return <Onboarding existing={existing} onComplete={handleOnboard} />
+    return (
+      <Suspense fallback={<AppSplash tip="正在准备引导…" />}>
+        <Onboarding existing={existing} onComplete={handleOnboard} />
+      </Suspense>
+    )
   }
 
   if (!ready) {
@@ -276,7 +287,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
           style={{ animation: 'aurora-1 20s ease-in-out infinite' }}
         />
         <div
-          className="auth-aurora right-[4%] top-48 h-64 w-64 bg-emerald-400/8 dark:bg-emerald-500/15"
+          className="auth-aurora right-[4%] top-48 h-64 w-64 bg-emerald-400/[0.08] dark:bg-emerald-500/15"
           style={{ animation: 'aurora-2 24s ease-in-out infinite' }}
         />
       </div>
@@ -388,7 +399,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
         </DialogContent>
       </Dialog>
 
-      <main className="relative mx-auto max-w-5xl px-4 py-5">
+      <main className="relative mx-auto max-w-5xl px-4 pt-5 pb-24">
         {/* 云端读取失败 / 有待同步改动且上次推送失败：不阻塞使用，但必须说真话并给重试入口。
             loadError 期间改动仍会写本机缓存并置 dirty，只是不会自动回写云端（防旧缓存覆盖）。 */}
         {(loadError || (pendingCount > 0 && syncError)) && (
@@ -410,35 +421,36 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
           </div>
         )}
 
-        {/* 今日作战卡：完整版只在「今日」Tab，计划/数据 Tab 压成一行（首屏 322px → 64px） */}
-        <TodayHero
-          weekPlan={weekPlan}
-          todayPlan={todayPlan}
-          todayIdx={todayIdx}
-          dayChecked={dayChecked}
-          daysTrained={daysTrained}
-          done={done}
-          total={total}
-          latestWeight={latestWeight ?? null}
-          weeksPersisted={weekPlan.week}
-          compact={tab !== 'today'}
-          onStart={() => {
-            const target =
-              todayPlan.type === 'rest'
-                ? (nextTrainDayIndex(weekPlan.days, todayIdx + 1) ?? todayIdx)
-                : todayIdx
-            setTab('plan')
-            setPlanFocus((p) => ({ token: p.token + 1, dayIdx: target }))
-          }}
-        />
-
+        {/* 导航置于作战卡上方：切换 3 个一级 Tab 时导航栏 Y 轴位置恒定，不再跳动 */}
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
           {/* 一级导航 5 → 3：总览并入「今日」，每周反馈 / 营养建议降级为弹层 */}
-          <TabsList className="mb-6 grid h-11 w-full grid-cols-3 rounded-full bg-card p-1 shadow-sm">
+          <TabsList className="mb-4 grid h-11 w-full grid-cols-3 rounded-full bg-card p-1 shadow-sm">
             <TabsTrigger value="today" className="rounded-full">今日</TabsTrigger>
             <TabsTrigger value="plan" className="rounded-full">计划</TabsTrigger>
             <TabsTrigger value="data" className="rounded-full">数据</TabsTrigger>
           </TabsList>
+
+          {/* 今日作战卡：完整版只在「今日」Tab，计划/数据 Tab 压成一行（首屏 322px → 64px） */}
+          <TodayHero
+            weekPlan={weekPlan}
+            todayPlan={todayPlan}
+            todayIdx={todayIdx}
+            dayChecked={dayChecked}
+            daysTrained={daysTrained}
+            done={done}
+            total={total}
+            latestWeight={latestWeight ?? null}
+            weeksPersisted={weekPlan.week}
+            compact={tab !== 'today'}
+            onStart={() => {
+              const target =
+                todayPlan.type === 'rest'
+                  ? (nextTrainDayIndex(weekPlan.days, todayIdx + 1) ?? todayIdx)
+                  : todayIdx
+              setTab('plan')
+              setPlanFocus((p) => ({ token: p.token + 1, dayIdx: target }))
+            }}
+          />
 
           {/* Suspense 包整个 Tabs：Radix Tabs 默认只挂载当前 Tab，切 Tab 时触发对应 section 的懒加载 */}
           <Suspense
@@ -497,10 +509,12 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
       {/* 每周反馈（原第 4 个 Tab）：周日的收尾流程，从「今日」或计划页进入即可 */}
       <Dialog open={weekFeedbackOpen} onOpenChange={setWeekFeedbackOpen}>
         <DialogContent
-          className="max-h-[90dvh] gap-0 overflow-y-auto p-4 sm:max-w-3xl"
+          className="max-h-[90dvh] gap-0 overflow-y-auto p-4 sm:max-w-2xl"
           aria-describedby={undefined}
         >
-          <DialogTitle className="sr-only">每周反馈</DialogTitle>
+          <DialogHeader className="pb-3 pr-8 text-left">
+            <DialogTitle className="text-base">每周反馈</DialogTitle>
+          </DialogHeader>
           <Suspense
             fallback={
               <div className="flex items-center justify-center py-16">
@@ -509,6 +523,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
             }
           >
             <Feedback
+              key={`${weekPlan.week}:${weekPlan.cycleId ?? ''}`}
               feedbacks={feedbacks}
               setFeedbacks={setFeedbacks}
               weekPlan={weekPlan}
@@ -532,7 +547,9 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
           className="max-h-[90dvh] gap-0 overflow-y-auto p-4 sm:max-w-2xl"
           aria-describedby={undefined}
         >
-          <DialogTitle className="sr-only">营养建议</DialogTitle>
+          <DialogHeader className="pb-3 pr-8 text-left">
+            <DialogTitle className="text-base">营养建议</DialogTitle>
+          </DialogHeader>
           <Suspense
             fallback={
               <div className="flex items-center justify-center py-16">
@@ -540,7 +557,12 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
               </div>
             }
           >
-            <Nutrition weights={weights} weightGoal={profile.weightGoal} sport={profile.sport} />
+            <Nutrition
+              weights={weights}
+              fallbackWeightKg={profile.weightKg}
+              weightGoal={profile.weightGoal}
+              sport={profile.sport}
+            />
           </Suspense>
         </DialogContent>
       </Dialog>

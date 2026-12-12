@@ -14,7 +14,7 @@ export interface WeekPR {
 }
 
 export interface TransformationStats {
-  /** 已坚持周数（按提交反馈数计，与作战卡一致） */
+  /** 已坚持周数（有记录时取当前计划周与反馈条数的较大值，无数据时为 0） */
   weeksPersisted: number
   feedbackCount: number
   /** 体重变化（latest - first）；<2 条记录返回 null */
@@ -83,8 +83,8 @@ export function computeTransformation(input: {
         .slice(0, 3)
     : []
 
-  const weeksPersisted = feedbacks.length
   const hasData = weights.length >= 2 || feedbacks.length >= 1 || weekPRs.length >= 1
+  const weeksPersisted = hasData ? Math.max(weekPlan.week, feedbacks.length) : 0
 
   return {
     weeksPersisted,
