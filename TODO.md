@@ -1,12 +1,13 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/2026-11-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-12-12。功能基线已推进至 `feature/ai-product-review` 批次 5（单测 **464** 例 / **44** 个文件）。
+> 核对日期：2026-12-12。功能基线已合并 `origin/main`（含 PR #69、#70）并推进至 `feature/ai-product-review` 批次 5（单测 **494** 例 / **47** 个文件）。
 
 ---
 
 ## 线上待办（配置类，不影响当前正常运行）
 
+- [x] **P0 恢复被暂停的 Supabase 项目** ✅ 2026-12-11 完成（Dashboard Resume + 心跳表 SQL 执行成功 + 本地试跑三个 ✅（心跳 201 insert）+ 分支 dispatch ×2 全绿（update 200×2）；加固已随 PR #70 合入 `main`，Keep-alive 改为每 6 小时真实写入心跳表。原步骤：Resume → 执行 `schema.sql` 末尾心跳表段 → 手动跑 Keep-alive 确认三个 ✅）
 - [ ] **P0-3 开启 Cloudflare Turnstile 登录防刷**（代码侧已随 `37ede52` 合入 `main`；未配置 `VITE_TURNSTILE_SITE_KEY` 时自动退化为无感直发，不影响当前线上登录、同步与部署）：
   1. 登录 Cloudflare Dashboard → **Turnstile** → 新增站点，绑定线上域名（如 `craftr-x.github.io`）及可选本地域名（`localhost`、`127.0.0.1`），获取 **Site Key** 与 **Secret Key**。
   2. 登录 Supabase Dashboard → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**（⚠️ 一旦开启就会强制校验 `captchaToken`，请紧接着完成第 3 步）。
@@ -18,9 +19,9 @@
 
 ## 当前状态
 
-- **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连，以及 2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化）都已合入 `main`。
+- **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化）、登录文案区分新老用户，以及 Keep-alive 心跳加固（PR #70，防 Supabase 免费版自动暂停）都已合入 `main`。
 - 无 open PR、无 open issue、无 stash。本地与远程都只剩 `main`。
-- 单测 **464** 例 / **44** 个文件。
+- 单测 **494** 例 / **47** 个文件（已随批次 4 在 `turnstile.test.tsx` 中修复 `input-otp` 定时器在 jsdom 销毁后的偶发异常）。
 - **没有必须立刻开发的编码任务。** 上方「线上待办」仅需后台点选配置；下方两项仍为触发制，条件未满足前不开工。
 
 | 已完成 | PR |
@@ -38,6 +39,8 @@
 | 反馈自动完成度 / 计划预览 / 训练顺延 | [#65](https://github.com/Craftr-X/fitnessWeb/pull/65) |
 | 首周体验三连（休息日导向 / 弱化周切换 / 计划折叠） | [#67](https://github.com/Craftr-X/fitnessWeb/pull/67) |
 | 全量体检修复（跨周记组 / 周日顺延 / 同步基线 / 切号隔离 / Turnstile 代码接入与冷却持久化） | [`1ecc790..37ede52`](https://github.com/Craftr-X/fitnessWeb/commit/37ede52) |
+| 登录文案区分新老用户（含两态视觉留档） | [#69](https://github.com/Craftr-X/fitnessWeb/pull/69) |
+| Keep-alive 心跳加固（防免费版自动暂停，每 6 小时真实写入） | [#70](https://github.com/Craftr-X/fitnessWeb/pull/70) |
 
 2026-11-20 删除已合入的 `docs/demo-supabase-storage-spec`（本地 + `origin`）。PR #60 当时是关闭未合并，其提交已随 #61 进入 `main`。
 
@@ -51,7 +54,7 @@
 
 ### 可选下一刀（未排期，非触发制）
 
-- 登录文案区分新老用户（勿对全新用户写「欢迎回来」）
+- ~~登录文案区分新老用户（勿对全新用户写「欢迎回来」）~~ ✅ 已完成（PR #69，方案 `docs/2026-11-28-login-copy-new-vs-returning-plan.md`）
 - 反馈入口默认强调「复制 + 微信群」，`mailto` 降级
 - Tab 切换骨架屏代替空 Spinner
 - 引导第 2 步拆短 / 收「高级」

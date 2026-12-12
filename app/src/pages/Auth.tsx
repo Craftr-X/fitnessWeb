@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
+import { hasLocalAuthHistory } from '@/lib/authHistory'
 import { supabase } from '@/lib/supabase'
 import FeedbackDialog from '@/components/FeedbackDialog'
 import TurnstileWidget from '@/components/TurnstileWidget'
@@ -121,6 +122,9 @@ export default function Auth({
 }: AuthProps) {
   const siteKey = turnstileSiteKey.trim()
   const [step, setStep] = useState<Step>('email')
+  // 本机登录痕迹（区分新老用户文案）：只在挂载时读一次 storage，组件生命周期内视为不变，
+  // 避免渲染期间反复访问 storage；隐私模式下判定失败退化为新用户文案，无害
+  const [hasAuthHistory] = useState<boolean>(() => hasLocalAuthHistory())
   const [email, setEmail] = useState('')
   const [token, setToken] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -327,10 +331,14 @@ export default function Auth({
             <div key={step} className="auth-enter" style={{ animationDelay: '220ms' }}>
               <div className="mb-6 text-center">
                 <h2 className="text-lg font-semibold text-slate-100">
-                  {step === 'email' ? '欢迎回来' : '输入验证码'}
+                  {step === 'email' ? (hasAuthHistory ? '欢迎回来' : '欢迎来到 FitUp') : '输入验证码'}
                 </h2>
                 <p className="mt-1 text-sm text-slate-400">
-                  {step === 'email' ? '邮箱验证码登录，无需密码' : `验证码已发送至 ${email}`}
+                  {step === 'email'
+                    ? hasAuthHistory
+                      ? '邮箱验证码登录，无需密码'
+                      : '邮箱验证码登录，新邮箱将自动创建账号，无需注册'
+                    : `验证码已发送至 ${email}`}
                 </p>
               </div>
 

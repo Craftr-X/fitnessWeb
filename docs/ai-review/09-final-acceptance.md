@@ -114,3 +114,14 @@
    - 在 Supabase SQL Editor 中执行已加固的 [schema.sql](file:///Users/1024/ai-coding-projects/fitnessWeb/app/supabase/schema.sql) 与 [storage-exercise-demos.sql](file:///Users/1024/ai-coding-projects/fitnessWeb/app/supabase/storage-exercise-demos.sql)。
    - 使用测试/生产 `SUPABASE_SERVICE_ROLE_KEY` 执行 `npm run mirror:demos` 同步 73 项示范视频，并通过真实测试账号完成 OTP、Turnstile 与保活工作流（[keepalive.yml](file:///Users/1024/ai-coding-projects/fitnessWeb/.github/workflows/keepalive.yml)）首轮 HTTP 200 验证。
    - **P3 长期演进建议**（按 [07-improvement-roadmap.md](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/07-improvement-roadmap.md) 第五节排期）：按触发制与后续版本规划推进 `P3-1`（IA 微调）、`P3-2`（领域与营养模型升级 / `demos.ts` 索引拆分 / QR 图压缩）与 `P3-3`（`noUncheckedIndexedAccess` 渐进开启与 Turnstile 线上开关激活）。
+
+---
+
+## 九、合并 `origin/main`（PR #69 / #70）冲突消解与重验记录
+
+- **合并策略**：将 `origin/main`（`ed86dc3`）合入 `feature/ai-product-review`，保留 **PR #69**（新老用户登录文案区分 + `authHistory.ts`）与 **PR #70**（`keepalive.mjs` + `keepalive_ping` 心跳表）的同时保留本分支全部 `P0–P2` 修复与 `user_data` 约束加固；调整 [p2Batch5.test.tsx](file:///Users/1024/ai-coding-projects/fitnessWeb/app/src/test/p2Batch5.test.tsx) 对齐 `keepalive.mjs` 与 `keepalive_ping`。
+- **合并后重验结果**：
+  - `cd app && npm run lint` / `npm run test:types`：0 error
+  - `cd app && npm run test`：**47 个测试文件 / 494 个用例全绿**（已同步至 [README.md](file:///Users/1024/ai-coding-projects/fitnessWeb/README.md) 四处及 [TODO.md](file:///Users/1024/ai-coding-projects/fitnessWeb/TODO.md)）
+  - `cd app && VITE_SUPABASE_URL=https://placeholder.supabase.co VITE_SUPABASE_ANON_KEY=placeholder npm run build`：通过（`3.68s`，`index` `77.66 kB` / gzip `25.19 kB`）
+  - `cd app && npm run test:e2e` × 3（**6 / 6**）、`npm run test:offline`（**4 / 4**）、`npm run test:visual`（**6 / 6**，含 `visual-auth-copy.spec.ts` 2 条）全绿

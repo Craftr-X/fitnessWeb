@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-464%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-494%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -96,8 +96,8 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（464 个单元测试）；Playwright（6 条冒烟 + 4 条离线 + 4 条视觉，真实 Chromium + 本地 mock 后端） |
-| CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每日保活 |
+| 测试 | Vitest + Testing Library（494 个单元测试）；Playwright（6 条冒烟 + 4 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
+| CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
 
@@ -126,7 +126,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（464 个）
+npm run test         # 单元测试（494 个）
 npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
 npm run test:e2e     # Playwright 冒烟（6 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（4 条，含故障注入与 503 重试）
@@ -140,7 +140,7 @@ npm run lint         # ESLint
 
 推送到 `main` 分支后，GitHub Actions 自动构建并部署到 GitHub Pages。完整部署步骤（含 Supabase SMTP / OTP 邮件配置）见 [`DEPLOY.example.md`](DEPLOY.example.md)。
 
-线上后端为 Supabase 免费版，连续 7 天无 API 活动会被自动暂停（线上登录报 `Failed to fetch`）。仓库内置每日保活任务 [`keepalive.yml`](.github/workflows/keepalive.yml)，无需人工干预；若该任务报错，按日志提示到 Dashboard 手动 Resume 即可。
+线上后端为 Supabase 免费版：过去一周「数据库活动」不足会被自动暂停（门槛未公开，官方不保证；暂停后线上登录报 `Failed to fetch`）。仓库内置每 6 小时保活任务 [`keepalive.yml`](.github/workflows/keepalive.yml)，用 anon key 往心跳表 `keepalive_ping` 真实写入一行来制造数据库活动——这只是提高概率，不是保证；**Supabase 暂停前约一周发来的预警邮件才是真正的拦截信号，收到后打开一次 Dashboard 即可**。首次使用需先在 SQL Editor 执行 [`app/supabase/schema.sql`](app/supabase/schema.sql) 末尾的心跳表段；若项目已被暂停，到 Dashboard 点 Resume、执行该 SQL 段后手动跑一次 Keep-alive 验证即可。
 
 ## 📂 项目结构
 
@@ -154,7 +154,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（44 个测试文件 / 464 例）
+│   │   ├── test/             # Vitest 单元测试（47 个测试文件 / 494 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -328,6 +328,12 @@ fitnessWeb/
 - 合入 [#67](https://github.com/Craftr-X/fitnessWeb/pull/67)；单测 377 → **381**；
   方案见 `docs/superpowers/plans/2026-11-21-ux-first-session.md`
 
+### 2026-11-28 · 登录文案区分新老用户
+
+- **登录页迎宾语义**：邮箱步骤标题按本机登录痕迹区分——全新用户显示「欢迎来到 FitUp」+「新邮箱将自动创建账号，无需注册」安抚副标题，回头客维持「欢迎回来」（新增 `authHistory.ts` 只读判定：`sb-` 前缀 session 存储或旧版迁移 key，隐私模式异常退化为新用户文案，不写入任何新 key）
+- **视觉留档**：新增 `visual-auth-copy.spec.ts`，新用户/回头客两态 × 390/1440 截图存 `docs/e2e-screenshots/2026-11-28-login-copy/`
+- 单测 407 → **425**（36 个测试文件），Playwright 视觉用例 4 → 6 条
+
 ### 2026-11-28 · 核心 bug 与边界校验批量修复（T1–T9）
 
 - **跨周数据与日期修复**：解除 `setLogs` 跨周保存截断（最多保留 30 次跨周记录）；修复周日生成下周计划 `startDate` 落点避免周一连跳两周
@@ -337,6 +343,14 @@ fitnessWeb/
 - **登录防刷（Turnstile）**：可选接入 Cloudflare Turnstile（`VITE_TURNSTILE_SITE_KEY`），发信与重发自动消耗并重置一次性 token，60s 冷却持久化到 `sessionStorage`
 - **教学视频全覆盖与防误降级**：为热身/拉伸 14 项与俄罗斯转体侧面补齐 MuscleWiki 真实 `.mp4`（73 个动作 100% 双视角视频）；`mw()` 支持 Storage 未同步时回退 MuscleWiki 原链，视频超时放宽至 8s（`preload="auto"`），`mirror-demos.mjs` 补充 `-movflags +faststart`
 - 单测 381 → **407**（34 个测试文件）
+
+### 2026-12-11 · Keep-alive 加固：每 6 小时真实写入心跳表
+
+- **保活升级**：GitHub Actions 保活任务从每天 1 次匿名只读请求改为每 6 小时（UTC 00/06/12/18）往专用心跳表 `keepalive_ping` 真实 upsert 1 行——给 Supabase 免费版「过去一周数据库活动」口径制造真实写入（单行表、无用户数据，anon key + 窄 RLS 策略；提高概率不是保证，预警邮件仍是真正的预警信号）
+- **探针重写**：新增零依赖 `app/scripts/keepalive.mjs`，三步探针 = 写心跳 + 读回校验（主判据）→ 查业务表 → `/auth/v1/health` 诊断；配置缺失 / 401 / 403 / 404 / 读回不过均有可操作的分类报错，不再静默红
+- **首次手动步骤**：老项目需先在 SQL Editor 执行 `app/supabase/schema.sql` 末尾的心跳表段（整段可重复执行）
+- 单测 425 → **437**（新增 `keepalive` 探针 12 例，37 个测试文件）
+- 方案见 `docs/2026-12-11-keepalive-heartbeat-plan.md`
 
 ### 2026-12-12 · AI 产品审查批次 1（P0 数据安全与稳定性热修）
 
@@ -371,8 +385,8 @@ fitnessWeb/
 - **表单与文案打磨**：`Overview` 身高输入改为失焦/回车提交（`100–250 cm`）防输入中途抖动重算；`BodyData` 支持表单回车提交、保存 toast 与按目标区分的体重趋势文案；`Nutrition` 接入 `fallbackWeightKg` 并在睡眠/恢复卡片采用目标中性文案；`ExerciseLogDialog` 聚焦自动全选 `'0'` 且有未保存修改时防误触关闭丢数
 - **无障碍、示范与布局稳定**：`index.css` 为 `.animate-pulse` 与弹窗补齐 `prefers-reduced-motion` 降级；`WeeklyPlan` 滚动遵守减弱动画设置；`Auth`/`Feedback` 补全 `role="alert"`/`status` 与 `htmlFor`/`id`；`ExerciseDemoButton` 角标移至左上角并新增双帧暂停开关与失败「点击重试」；`Home` 将 `<TabsList>` 移至 `TodayHero` 上方消除切 Tab 跳动
 - **状态健壮性、草稿与渲染性能**：`Auth` 冷却按邮箱绑定并 `try/finally` 防按钮卡死，`useAuth` 增 unmount 守卫与错误中文化，`useCountUp` 保护 `duration <= 0`，`account.deleteAccount` `signOut` 异常兜底，`Home` 重定制提示明确保留历史数据；`FeedbackDraft` 按 `(week, cycleId)` 隔离且限制 `maxLength={500}`、`WeeklyPlan` 清理过期周 `checks` 并移除未勾键；`useCloudStorage` 跳过无变化写入并稳定 setter，`AnimatedNumber`/`AnimatedProgressRing` 隔离逐帧渲染，`BodyData` 日历改 `Set` 查找，移除 `store.test.ts` 重复用例块，图表 E2E 改 SVG 路径稳定性等待
-- **Supabase 与脚手架加固**：`schema.sql` 增加 `jsonb_typeof`/512KB 上限、`updated_at` 触发器与幂等策略；`storage-exercise-demos.sql` 限定 `authenticated` 与 5MB/`video/mp4`；`mirror-demos.mjs` 增加 key 白名单、30s 超时、`.tmp` 原子落盘与 `Cache-Control`；`keepalive.yml` 增加 `--retry 3`
-- 单测 461 → **464**（44 个测试文件，已去重 5 例并新增 8 例回归）
+- **Supabase 与脚手架加固**：`schema.sql` 增加 `jsonb_typeof`/512KB 上限、`updated_at` 触发器与幂等策略；`storage-exercise-demos.sql` 限定 `authenticated` 与 5MB/`video/mp4`；`mirror-demos.mjs` 增加 key 白名单、30s 超时、`.tmp` 原子落盘与 `Cache-Control`；`keepalive.yml` 与 `keepalive.mjs` 对接心跳表保活
+- 单测 461 → **464**（44 个测试文件，已去重 5 例并新增 8 例回归）；合入 `origin/main`（PR #69 / #70 共 +30 例）后全量 **494** 例（47 个测试文件），Playwright 视觉用例同步为 **6** 条
 
 ## 🤝 参与贡献
 
