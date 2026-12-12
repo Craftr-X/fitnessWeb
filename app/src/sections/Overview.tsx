@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,13 +18,15 @@ import {
   Trophy,
   Utensils,
 } from 'lucide-react'
+import { Spinner } from '@/components/ui/spinner'
 import { bmi, bmiLabel, proteinRange, weightDeltaTone, weightToneClass, WEIGHT_GOAL_LABEL } from '@/lib/store'
 import { formatLocalDate } from '@/lib/date'
 import { compareWeeks } from '@/lib/weekCompare'
 import { useCountUp } from '@/hooks/useCountUp'
-import Onboarding from '@/pages/Onboarding'
-import TransformationDialog from '@/components/TransformationDialog'
 import type { ActivityMap, CheckMap, ExerciseLogMap, Profile, WeekFeedback, WeekPlan, WeightEntry } from '@/types'
+
+const Onboarding = lazy(() => import('@/pages/Onboarding'))
+const TransformationDialog = lazy(() => import('@/components/TransformationDialog'))
 
 interface Props {
   profile: Profile
@@ -412,29 +414,39 @@ export default function Overview({
             aria-describedby={undefined}
           >
             <DialogTitle className="sr-only">重新定制计划</DialogTitle>
-            <Onboarding
-              embedded
-              existing={profile.onboarded ? profile : undefined}
-              onComplete={(p, plan) => {
-                onRebuild(p, plan)
-                setRebuilding(false)
-              }}
-            />
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-12">
+                  <Spinner className="h-6 w-6" />
+                </div>
+              }
+            >
+              <Onboarding
+                embedded
+                existing={profile.onboarded ? profile : undefined}
+                onComplete={(p, plan) => {
+                  onRebuild(p, plan)
+                  setRebuilding(false)
+                }}
+              />
+            </Suspense>
           </DialogContent>
         </Dialog>
       )}
 
       {/* 我的蜕变：报告 + 可下载海报（数据不足时入口整体收起） */}
       {canShowTransformation && (
-        <TransformationDialog
-          open={showTransformation}
-          onOpenChange={setShowTransformation}
-          weights={weights}
-          feedbacks={feedbacks}
-          setLogs={setLogs}
-          profile={profile}
-          weekPlan={weekPlan}
-        />
+        <Suspense fallback={null}>
+          <TransformationDialog
+            open={showTransformation}
+            onOpenChange={setShowTransformation}
+            weights={weights}
+            feedbacks={feedbacks}
+            setLogs={setLogs}
+            profile={profile}
+            weekPlan={weekPlan}
+          />
+        </Suspense>
       )}
     </div>
   )

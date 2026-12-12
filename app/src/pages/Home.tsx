@@ -36,10 +36,10 @@ import FeedbackDialog from '@/components/FeedbackDialog'
 import SettingsDialog from '@/components/SettingsDialog'
 import TodayHero from '@/components/TodayHero'
 import { RestTimer, type RestTimerHandle } from '@/components/RestTimer'
-import Onboarding from '@/pages/Onboarding'
 import type { FeedbackDraft, Profile, WeekPlan } from '@/types'
 
-// 路由级懒加载：5 个 section 按需加载，减轻首屏 bundle
+// 路由与弹层级懒加载：按需加载，减轻首屏 bundle
+const Onboarding = lazy(() => import('@/pages/Onboarding'))
 const Overview = lazy(() => import('@/sections/Overview'))
 const WeeklyPlan = lazy(() => import('@/sections/WeeklyPlan'))
 const BodyData = lazy(() => import('@/sections/BodyData'))
@@ -265,7 +265,11 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     const existing: Profile | undefined = isLegacyMigration
       ? { ...profile, weightKg: weights.length > 1 ? latestWeight : profile.weightKg }
       : undefined
-    return <Onboarding existing={existing} onComplete={handleOnboard} />
+    return (
+      <Suspense fallback={<AppSplash tip="正在准备引导…" />}>
+        <Onboarding existing={existing} onComplete={handleOnboard} />
+      </Suspense>
+    )
   }
 
   if (!ready) {

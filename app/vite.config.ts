@@ -28,9 +28,16 @@ export default defineConfig({
     // 让它跟着 BodyData 这个懒加载 chunk 走，只有点开「数据」页才下载。
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom', 'react-router'],
-          supabase: ['@supabase/supabase-js'],
+        // 函数式分包：把 react/react-dom/scheduler/react-router 与 @supabase/* 完整拆出；
+        // 不匹配 recharts/d3，保留其随 BodyData 懒加载，避免 index.html 注入 modulepreload。
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler|react-router(-dom)?)[\\/]/.test(id)) {
+            return 'react'
+          }
+          if (/[\\/]node_modules[\\/]@supabase[\\/]/.test(id)) {
+            return 'supabase'
+          }
         },
       },
     },
