@@ -375,7 +375,7 @@ export default function Auth({
                             <InputOTPSlot
                               key={i}
                               index={i}
-                              className="h-12 w-10 rounded-lg border-white/15 bg-white/5 text-lg font-semibold text-slate-100 first:rounded-lg last:rounded-lg"
+                              className="h-12 w-10 rounded-lg border border-white/15 bg-white/5 text-lg font-semibold text-slate-100 first:rounded-lg last:rounded-lg"
                             />
                           ))}
                         </InputOTPGroup>
@@ -431,7 +431,7 @@ export default function Auth({
 
         {/* 特性点缀 */}
         <div
-          className="auth-enter mt-6 flex items-center justify-center gap-5 text-xs text-slate-500"
+          className="auth-enter mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-slate-400"
           style={{ animationDelay: '320ms' }}
         >
           <span className="flex items-center gap-1.5">
@@ -457,7 +457,7 @@ export default function Auth({
             trigger={
               <button
                 type="button"
-                className="text-xs text-slate-500 underline-offset-4 transition-colors hover:text-teal-300 hover:underline"
+                className="rounded text-xs text-slate-400 underline-offset-4 transition-colors hover:text-teal-300 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400"
               >
                 收不到验证码？点这里反馈
               </button>

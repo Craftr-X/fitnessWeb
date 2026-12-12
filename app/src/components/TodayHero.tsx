@@ -79,14 +79,14 @@ export default function TodayHero({
 
   if (compact) {
     return (
-      <div className="relative mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-teal-600 to-emerald-500 px-4 py-2.5 text-white shadow-md shadow-teal-500/20">
+      <div className="relative mb-4 overflow-hidden rounded-2xl bg-gradient-to-r from-teal-800 to-emerald-700 px-4 py-2.5 text-white shadow-md shadow-teal-900/20">
         <div className="relative flex items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/15 text-sm font-bold">
             {todayPlan.day.replace('周', '')}
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">今天：{todayPlan.focus}</p>
-            <p className="truncate text-xs text-white/90">
+            <p className="truncate text-xs text-white/95">
               {isRest && nextTrain
                 ? `下次：${nextTrain.day}·${shortFocus(nextTrain.focus)} · 本周 ${weekPct}%`
                 : `本周 ${done}/${total} 项 · ${weekPct}%`}
@@ -95,7 +95,7 @@ export default function TodayHero({
           <button
             type="button"
             onClick={onStart}
-            className="shrink-0 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 shadow-sm transition-transform hover:scale-[1.03]"
+            className="min-h-10 shrink-0 rounded-full bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 shadow-sm transition-transform hover:scale-[1.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             {isRest ? (nextTrain ? '去练' : '计划') : '去训练'}
           </button>
@@ -105,7 +105,7 @@ export default function TodayHero({
   }
 
   return (
-    <div className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-teal-600 via-teal-500 to-emerald-500 p-5 text-white shadow-lg shadow-teal-500/25 sm:p-6">
+    <div className="relative mb-6 overflow-hidden rounded-2xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-700 p-5 text-white shadow-lg shadow-teal-900/25 sm:p-6">
       {/* 卡内装饰：细网格 + 光斑 */}
       <div
         className="pointer-events-none absolute inset-0 opacity-35"
@@ -137,7 +137,7 @@ export default function TodayHero({
                 title={d.day}
                 className={`h-2.5 w-2.5 rounded-full transition-colors ${
                   dayChecked[di] ? 'bg-white shadow-sm shadow-white/60' : 'bg-white/25'
-                } ${di === todayIdx ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-teal-500' : ''}`}
+                } ${di === todayIdx ? 'ring-2 ring-white/80 ring-offset-2 ring-offset-teal-700' : ''}`}
               />
             ))}
             <span className="ml-2 text-xs text-white/90">本周已练 {daysTrained} 天</span>

@@ -76,8 +76,15 @@ export default function SettingsDialog({
         <section className="space-y-2">
           <h3 className="text-sm font-medium">账号</h3>
           <div className="space-y-1.5">
-            <Label htmlFor="settings-email">登录邮箱</Label>
-            <Input id="settings-email" value={email ?? ''} readOnly className="text-muted-foreground" />
+            <p id="settings-email-label" className="text-sm font-medium leading-none">
+              登录邮箱
+            </p>
+            <div
+              aria-labelledby="settings-email-label"
+              className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground"
+            >
+              {email || '—'}
+            </div>
           </div>
         </section>
 
@@ -94,7 +101,7 @@ export default function SettingsDialog({
         </section>
 
         <section className="space-y-2 rounded-lg border border-destructive/40 p-3">
-          <h3 className="text-sm font-medium text-destructive">危险区</h3>
+          <h3 className="text-sm font-medium text-red-600 dark:text-red-400">危险区</h3>
           {confirming ? (
             <>
               <p className="text-xs text-muted-foreground">
@@ -141,7 +148,7 @@ export default function SettingsDialog({
               </p>
               <Button
                 variant="outline"
-                className="w-full justify-start text-destructive hover:text-destructive"
+                className="w-full justify-start text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                 onClick={() => setConfirming(true)}
               >
                 <ShieldAlert />

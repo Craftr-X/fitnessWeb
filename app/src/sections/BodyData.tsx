@@ -190,7 +190,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
       {/* 录入 */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base">
             <Plus className="h-4 w-4 text-orange-500" /> 记录身体数据
             <span className="text-xs font-normal text-muted-foreground">
               同一天可记多次（如早/晚各一次），建议早晨空腹上秤数据最稳定
@@ -198,14 +198,14 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+            <div className="col-span-2 space-y-1 sm:col-span-1">
               <Label htmlFor="bd-date">日期</Label>
-              <Input id="bd-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-40" />
+              <Input id="bd-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-40" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="bd-time">时间</Label>
-              <Input id="bd-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-28" />
+              <Input id="bd-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-full sm:w-28" />
             </div>
             <div className="space-y-1">
               <Label htmlFor="bd-weight">体重 (kg)</Label>
@@ -216,7 +216,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
                 placeholder="如 72.5"
                 value={weight}
                 onChange={(e) => setWeight(e.target.value)}
-                className="w-28"
+                className="w-full sm:w-28"
               />
             </div>
             <div className="space-y-1">
@@ -228,19 +228,19 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
                 placeholder="电子秤数据"
                 value={bodyFat}
                 onChange={(e) => setBodyFat(e.target.value)}
-                className="w-28"
+                className="w-full sm:w-28"
               />
             </div>
             <div className="space-y-1">
               <Label>BMI（自动计算）</Label>
-              <div className="flex h-9 w-24 items-center justify-center rounded-md border bg-muted/60 text-sm font-semibold">
+              <div className="flex h-9 w-full items-center justify-center rounded-md border bg-muted/60 text-sm font-semibold sm:w-24">
                 {(() => {
                   const w = parseFloat(weight)
                   return !isNaN(w) && w > 0 ? bmi(w, heightCm).toFixed(1) : '—'
                 })()}
               </div>
             </div>
-            <Button onClick={addEntry} className="bg-primary text-primary-foreground hover:bg-primary/90">
+            <Button onClick={addEntry} className="col-span-2 bg-primary text-primary-foreground hover:bg-primary/90 sm:col-span-1">
               <Plus className="mr-1 h-4 w-4" /> 保存
             </Button>
           </div>
@@ -330,34 +330,81 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
           <CardTitle className="text-base">历史记录 <Badge variant="secondary">{sorted.length} 条</Badge></CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>日期</TableHead>
-                <TableHead>时间</TableHead>
-                <TableHead className="text-right">体重 (kg)</TableHead>
-                <TableHead className="text-right">体脂 (%)</TableHead>
-                <TableHead className="text-right">BMI</TableHead>
-                <TableHead className="w-10" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {[...sorted].reverse().slice(0, 15).map((e) => (
-                <TableRow key={weightEntryKey(e)}>
-                  <TableCell>{formatLocalDate(e.date, 'yyyy年M月d日')}</TableCell>
-                  <TableCell>{e.time ?? '—'}</TableCell>
-                  <TableCell className="text-right">{e.weight.toFixed(2)}</TableCell>
-                  <TableCell className="text-right">{e.bodyFat != null ? e.bodyFat.toFixed(1) : '—'}</TableCell>
-                  <TableCell className="text-right">{bmi(e.weight, heightCm).toFixed(1)}</TableCell>
-                  <TableCell>
-                    <Button size="icon" variant="ghost" className="h-11 w-11" onClick={() => remove(weightEntryKey(e))}>
-                      <Trash2 className="h-4 w-4 text-muted-foreground" />
-                    </Button>
-                  </TableCell>
+          {/* 390px 窄屏使用紧凑卡片行，完整呈现 BMI 与删除按钮，不横向裁切 */}
+          <div className="space-y-2 sm:hidden">
+            {[...sorted].reverse().slice(0, 15).map((e) => {
+              const dateText = formatLocalDate(e.date, 'yyyy年M月d日')
+              return (
+                <div key={weightEntryKey(e)} className="flex items-center justify-between gap-2 rounded-xl border p-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-semibold tabular-nums">
+                        {e.weight.toFixed(2)}
+                        <span className="ml-0.5 text-xs font-normal text-muted-foreground">kg</span>
+                      </span>
+                      {e.bodyFat != null && (
+                        <span className="text-xs text-muted-foreground tabular-nums">体脂 {e.bodyFat.toFixed(1)}%</span>
+                      )}
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        BMI {bmi(e.weight, heightCm).toFixed(1)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {dateText} {e.time ?? ''}
+                    </p>
+                  </div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-11 w-11 shrink-0"
+                    aria-label={`删除 ${dateText} 体重记录`}
+                    onClick={() => remove(weightEntryKey(e))}
+                  >
+                    <Trash2 className="h-4 w-4 text-muted-foreground" />
+                  </Button>
+                </div>
+              )
+            })}
+          </div>
+          <div className="hidden sm:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>日期</TableHead>
+                  <TableHead>时间</TableHead>
+                  <TableHead className="text-right">体重 (kg)</TableHead>
+                  <TableHead className="text-right">体脂 (%)</TableHead>
+                  <TableHead className="text-right">BMI</TableHead>
+                  <TableHead className="w-10" />
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {[...sorted].reverse().slice(0, 15).map((e) => {
+                  const dateText = formatLocalDate(e.date, 'yyyy年M月d日')
+                  return (
+                    <TableRow key={weightEntryKey(e)}>
+                      <TableCell>{dateText}</TableCell>
+                      <TableCell>{e.time ?? '—'}</TableCell>
+                      <TableCell className="text-right">{e.weight.toFixed(2)}</TableCell>
+                      <TableCell className="text-right">{e.bodyFat != null ? e.bodyFat.toFixed(1) : '—'}</TableCell>
+                      <TableCell className="text-right">{bmi(e.weight, heightCm).toFixed(1)}</TableCell>
+                      <TableCell>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-11 w-11"
+                          aria-label={`删除 ${dateText} 体重记录`}
+                          onClick={() => remove(weightEntryKey(e))}
+                        >
+                          <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
           {sorted.length > 15 && (
             <p className="mt-2 text-center text-xs text-muted-foreground">仅显示最近 15 条，共 {sorted.length} 条</p>
           )}

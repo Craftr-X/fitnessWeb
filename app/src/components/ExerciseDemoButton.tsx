@@ -208,14 +208,15 @@ export default function ExerciseDemoButton({ exerciseName, demo }: Props) {
         <Button
           size="icon"
           variant="ghost"
-          className="h-7 w-7 shrink-0 text-orange-500 hover:bg-orange-100 hover:text-orange-600 dark:hover:bg-orange-500/15 dark:hover:text-orange-400"
+          className="h-10 w-10 shrink-0 text-orange-600 hover:bg-orange-100 hover:text-orange-700 dark:text-orange-400 dark:hover:bg-orange-500/15 dark:hover:text-orange-300"
           title="查看标准动作示范"
+          aria-label={`查看 ${exerciseName} 标准动作示范`}
           onClick={(e) => e.stopPropagation()}
         >
-          <CirclePlay className="h-4.5 w-4.5" />
+          <CirclePlay className="h-[18px] w-[18px]" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <div className="flex items-center gap-2">
             <DialogTitle>{exerciseName}</DialogTitle>
@@ -249,7 +250,7 @@ export default function ExerciseDemoButton({ exerciseName, demo }: Props) {
         <ol className="space-y-2.5">
           {demo.steps.map((step, i) => (
             <li key={i} className="flex items-start gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-semibold text-white">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-600 text-xs font-semibold text-white">
                 {i + 1}
               </span>
               <span className="pt-0.5 text-sm text-muted-foreground">{step}</span>

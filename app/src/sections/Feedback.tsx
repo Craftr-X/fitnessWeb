@@ -126,7 +126,7 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4">
       {/* 填写反馈 */}
       <Card>
         <CardHeader className="pb-2">

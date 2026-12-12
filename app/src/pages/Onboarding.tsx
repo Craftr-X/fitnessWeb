@@ -381,7 +381,7 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
                   ] as const).map(([val, title, desc]) => (
                     <label
                       key={val}
-                      className="flex cursor-pointer flex-col items-center gap-0.5 rounded-xl border p-3 text-center has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
+                      className="flex cursor-pointer flex-col items-center gap-0.5 rounded-xl border p-3 text-center has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2"
                     >
                       <RadioGroupItem value={val} id={`eq-${val}`} className="sr-only" />
                       <span className="text-sm font-medium">{title}</span>

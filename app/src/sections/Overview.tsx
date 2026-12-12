@@ -161,25 +161,25 @@ export default function Overview({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-xl bg-gradient-to-b from-orange-500/10 to-transparent p-3">
-              <div className="text-2xl font-bold tabular-nums text-orange-600 dark:text-orange-400">
+          <div className="grid grid-cols-3 gap-2 text-center sm:gap-3">
+            <div className="min-w-0 rounded-xl bg-gradient-to-b from-orange-500/10 to-transparent p-2.5 sm:p-3">
+              <div className="text-xl font-bold tabular-nums text-orange-600 dark:text-orange-400 sm:text-2xl">
                 {weight === 0 ? '—' : animatedWeight.toFixed(2)}
               </div>
               <div className="text-xs text-muted-foreground">体重 kg</div>
             </div>
-            <div className="rounded-xl bg-gradient-to-b from-sky-500/10 to-transparent p-3">
-              <div className="text-2xl font-bold tabular-nums text-sky-600 dark:text-sky-400">
+            <div className="min-w-0 rounded-xl bg-gradient-to-b from-sky-500/10 to-transparent p-2.5 sm:p-3">
+              <div className="text-xl font-bold tabular-nums text-sky-600 dark:text-sky-400 sm:text-2xl">
                 {latest?.bodyFat ? animatedFat.toFixed(1) : '—'}
               </div>
               <div className="text-xs text-muted-foreground">体脂 %</div>
             </div>
-            <div className="rounded-xl bg-gradient-to-b from-emerald-500/10 to-transparent p-3">
-              <div className="text-2xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+            <div className="min-w-0 rounded-xl bg-gradient-to-b from-emerald-500/10 to-transparent p-2.5 sm:p-3">
+              <div className="text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-2xl">
                 {weight === 0 ? '—' : animatedBmi.toFixed(1)}
               </div>
               <div className="text-xs text-muted-foreground">
-                {weight === 0 ? '未记录体重' : `BMI（${bmiLabel(bmiValue)}）`}
+                {weight === 0 ? '未记录体重' : <>BMI · <span className="whitespace-nowrap">{bmiLabel(bmiValue)}</span></>}
               </div>
             </div>
           </div>
@@ -408,7 +408,7 @@ export default function Overview({
       {onRebuild && (
         <Dialog open={rebuilding} onOpenChange={setRebuilding}>
           <DialogContent
-            className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-lg"
+            className="max-h-[90dvh] gap-0 overflow-y-auto p-0 sm:max-w-lg"
             aria-describedby={undefined}
           >
             <DialogTitle className="sr-only">重新定制计划</DialogTitle>

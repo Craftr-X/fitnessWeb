@@ -24,7 +24,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Dumbbell, EllipsisVertical, FileSpreadsheet, LogOut, MessageCircle, Settings } from 'lucide-react'
 import { calcWeekProgress, currentMonday, findWeekFeedback, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
 import { buildExportPayload, clearLocalData, clearUserCache, deleteAccount, deleteCloudRow, downloadExport } from '@/lib/account'
@@ -282,7 +282,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
           style={{ animation: 'aurora-1 20s ease-in-out infinite' }}
         />
         <div
-          className="auth-aurora right-[4%] top-48 h-64 w-64 bg-emerald-400/8 dark:bg-emerald-500/15"
+          className="auth-aurora right-[4%] top-48 h-64 w-64 bg-emerald-400/[0.08] dark:bg-emerald-500/15"
           style={{ animation: 'aurora-2 24s ease-in-out infinite' }}
         />
       </div>
@@ -394,7 +394,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
         </DialogContent>
       </Dialog>
 
-      <main className="relative mx-auto max-w-5xl px-4 py-5">
+      <main className="relative mx-auto max-w-5xl px-4 pt-5 pb-24">
         {/* 云端读取失败 / 有待同步改动且上次推送失败：不阻塞使用，但必须说真话并给重试入口。
             loadError 期间改动仍会写本机缓存并置 dirty，只是不会自动回写云端（防旧缓存覆盖）。 */}
         {(loadError || (pendingCount > 0 && syncError)) && (
@@ -503,10 +503,12 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
       {/* 每周反馈（原第 4 个 Tab）：周日的收尾流程，从「今日」或计划页进入即可 */}
       <Dialog open={weekFeedbackOpen} onOpenChange={setWeekFeedbackOpen}>
         <DialogContent
-          className="max-h-[90dvh] gap-0 overflow-y-auto p-4 sm:max-w-3xl"
+          className="max-h-[90dvh] gap-0 overflow-y-auto p-4 sm:max-w-2xl"
           aria-describedby={undefined}
         >
-          <DialogTitle className="sr-only">每周反馈</DialogTitle>
+          <DialogHeader className="pb-3 pr-8 text-left">
+            <DialogTitle className="text-base">每周反馈</DialogTitle>
+          </DialogHeader>
           <Suspense
             fallback={
               <div className="flex items-center justify-center py-16">
@@ -538,7 +540,9 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
           className="max-h-[90dvh] gap-0 overflow-y-auto p-4 sm:max-w-2xl"
           aria-describedby={undefined}
         >
-          <DialogTitle className="sr-only">营养建议</DialogTitle>
+          <DialogHeader className="pb-3 pr-8 text-left">
+            <DialogTitle className="text-base">营养建议</DialogTitle>
+          </DialogHeader>
           <Suspense
             fallback={
               <div className="flex items-center justify-center py-16">

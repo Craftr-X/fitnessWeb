@@ -109,20 +109,20 @@ export default function Nutrition({ weights, weightGoal, sport }: Props) {
           <CardTitle className="text-base">常见高蛋白食物速查</CardTitle>
         </CardHeader>
         <CardContent>
-          <Table>
+          <Table className="table-fixed">
             <TableHeader>
               <TableRow>
-                <TableHead>食物</TableHead>
-                <TableHead>蛋白质含量</TableHead>
-                <TableHead>小贴士</TableHead>
+                <TableHead className="w-[30%] whitespace-normal">食物</TableHead>
+                <TableHead className="w-[30%] whitespace-normal">蛋白质含量</TableHead>
+                <TableHead className="w-[40%] whitespace-normal">小贴士</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {PROTEIN_FOODS.map((f) => (
                 <TableRow key={f.food}>
-                  <TableCell className="font-medium">{f.food}</TableCell>
-                  <TableCell>{f.protein}</TableCell>
-                  <TableCell className="text-muted-foreground">{f.tip}</TableCell>
+                  <TableCell className="whitespace-normal break-words font-medium">{f.food}</TableCell>
+                  <TableCell className="whitespace-normal break-words">{f.protein}</TableCell>
+                  <TableCell className="whitespace-normal break-words text-muted-foreground">{f.tip}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

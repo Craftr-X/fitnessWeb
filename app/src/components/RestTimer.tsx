@@ -77,11 +77,11 @@ export const RestTimer = forwardRef<RestTimerHandle>(function RestTimer(_props, 
 
   return (
     <div
-      className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2"
+      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 max-w-[calc(100vw-1.5rem)] -translate-x-1/2"
       role="timer"
       aria-label={`组间休息剩余 ${formatSeconds(remaining)}`}
     >
-      <div className="flex items-center gap-2 rounded-full border border-teal-300/40 bg-slate-900/90 py-1.5 pl-4 pr-1.5 text-white shadow-xl shadow-teal-950/40 backdrop-blur dark:border-teal-400/30">
+      <div className="flex items-center gap-1.5 rounded-full border border-teal-300/40 bg-slate-900/95 py-1 pl-4 pr-1.5 text-white shadow-xl shadow-teal-950/40 backdrop-blur dark:border-teal-400/30">
         <Timer className="h-4 w-4 shrink-0 animate-pulse text-teal-300" />
         <span className="min-w-10 text-center text-lg font-bold tabular-nums">
           {formatSeconds(remaining)}
@@ -92,11 +92,11 @@ export const RestTimer = forwardRef<RestTimerHandle>(function RestTimer(_props, 
               key={s}
               type="button"
               onClick={() => start(s)}
-              className={`rounded-full px-1.5 py-0.5 text-xs tabular-nums transition-colors ${
+              className={`min-h-9 rounded-full px-2.5 py-1.5 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-300 ${
                 // 当前剩余恰好等于某预设时高亮（刚点过它）
                 remaining === s
                   ? 'bg-teal-400/30 text-teal-100'
-                  : 'text-white/90 hover:bg-white/10 hover:text-white'
+                  : 'text-white/95 hover:bg-white/10 hover:text-white'
               }`}
             >
               {s}s
@@ -107,10 +107,10 @@ export const RestTimer = forwardRef<RestTimerHandle>(function RestTimer(_props, 
           size="icon"
           variant="ghost"
           aria-label="取消休息计时"
-          className="h-7 w-7 rounded-full text-white/90 hover:bg-white/10 hover:text-white"
+          className="h-10 w-10 rounded-full text-white/95 hover:bg-white/10 hover:text-white"
           onClick={stop}
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-4 w-4" />
         </Button>
       </div>
     </div>
