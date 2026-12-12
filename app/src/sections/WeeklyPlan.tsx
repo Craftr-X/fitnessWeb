@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { ArrowLeftRight, ArrowRightCircle, ArrowRightLeft, BedDouble, CalendarClock, ChevronDown, Copy, Dumbbell, History, Info, Leaf, Plus, Timer, Trash2, Trophy } from 'lucide-react'
 import { toast } from 'sonner'
-import { bumpActivity, calcWeekProgress, clearChecksForDays, currentMonday, defaultExpandedDayIndices, exerciseWeekStats, findWeekFeedback, getLastLogBefore, getLogForDate, inferLoadType, parseSetTarget, removeExerciseLog, rescheduleTrainingDay, shouldOfferWeekAdvance, upsertExerciseLog } from '@/lib/store'
+import { bumpActivity, calcWeekProgress, clearChecksForDays, currentMonday, defaultExpandedDayIndices, exerciseWeekStats, findWeekFeedback, getLastLogBefore, getLogForDate, inferLoadType, parseSetTarget, pruneChecksBeforeWeek, removeExerciseLog, rescheduleTrainingDay, shouldOfferWeekAdvance, upsertExerciseLog } from '@/lib/store'
 import type { SetTarget } from '@/lib/store'
 import { buildNextWeekPlan, buildWeekPlanFromProfile, copyWeekPlanFromProfile, groupFromFocus, listAlternatives, tuneByGoal } from '@/lib/planEngine'
 import { describeChange, diffWeekPlans, summarizePlanDiff } from '@/lib/planDiff'
@@ -212,6 +212,8 @@ function ExerciseLogDialog({
 
   // 清除本次记录：与「生成下周」一致的两段确认，第一次点击只进入确认态
   const [confirmClear, setConfirmClear] = useState(false)
+  const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const hasDraftEdits = Object.keys(drafts).length > 0
   const handleClear = () => {
     if (!confirmClear) {
       setConfirmClear(true)
@@ -256,7 +258,23 @@ function ExerciseLogDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] gap-0 overflow-y-auto p-0 sm:max-w-md">
+      <DialogContent
+        className="max-h-[92dvh] gap-0 overflow-y-auto p-0 sm:max-w-md"
+        onPointerDownOutside={(e) => {
+          if (hasDraftEdits && !confirmDiscard) {
+            e.preventDefault()
+            setConfirmDiscard(true)
+            toast.info('有未保存修改，再点一次空白处放弃或点「完成」保存')
+          }
+        }}
+        onEscapeKeyDown={(e) => {
+          if (hasDraftEdits && !confirmDiscard) {
+            e.preventDefault()
+            setConfirmDiscard(true)
+            toast.info('有未保存修改，再按一次 Esc 放弃或点「完成」保存')
+          }
+        }}
+      >
         {/* 头部：动作名 + 当天日期 + 计划目标 */}
         <DialogHeader className="border-b bg-gradient-to-r from-orange-500/10 to-transparent px-5 py-4 text-left">
           <div className="flex items-center gap-2.5 pr-6">
@@ -349,6 +367,9 @@ function ExerciseLogDialog({
                         aria-label={`第 ${i + 1} 组重量（kg）`}
                         className="h-10 px-2 text-center text-base"
                         value={fieldValue(i, 'w', s.weightKg)}
+                        onFocus={(e) => {
+                          if (e.currentTarget.value === '0') e.currentTarget.select()
+                        }}
                         onChange={(e) => onField(i, 'w', e.target.value)}
                       />
                       <span className="text-sm text-muted-foreground">×</span>
@@ -363,6 +384,9 @@ function ExerciseLogDialog({
                     aria-label={`第 ${i + 1} 组次数`}
                     className="h-10 px-2 text-center text-base"
                     value={fieldValue(i, 'r', s.reps)}
+                    onFocus={(e) => {
+                      if (e.currentTarget.value === '0') e.currentTarget.select()
+                    }}
                     onChange={(e) => onField(i, 'r', e.target.value)}
                   />
                   <button
@@ -617,8 +641,12 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
 
   useEffect(() => {
     if (focusDi == null || focusSuppressed) return
+    const behavior: ScrollBehavior =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        ? 'auto'
+        : 'smooth'
     requestAnimationFrame(() => {
-      document.getElementById(dayAnchorId(focusDi))?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+      document.getElementById(dayAnchorId(focusDi))?.scrollIntoView?.({ behavior, block: 'start' })
     })
   }, [focusToken, focusDi, focusSuppressed])
 
@@ -670,7 +698,15 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
   const toggle = (di: number, ei: number) => {
     const key = `${weekPlan.week}:${di}:${ei}`
     const willCheck = !checks[key]
-    setChecks((prev) => ({ ...prev, [key]: !prev[key] }))
+    setChecks((prev) => {
+      if (!willCheck) {
+        if (!(key in prev)) return prev
+        const next = { ...prev }
+        delete next[key]
+        return next
+      }
+      return { ...prev, [key]: true }
+    })
     // 同步累计每日活跃度（训练日历数据源）：休息日放松提示不计入训练日历
     const day = weekPlan.days[di]
     if (day?.type !== 'rest') {
@@ -695,6 +731,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     const lastFb = findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)
     const next = buildNextWeekPlan(profile, weekPlan, lastFb)
     setWeekPlan(next)
+    setChecks((prev) => pruneChecksBeforeWeek(prev, next.week))
     setExpandedDays(defaultExpandedDayIndices(next.days, todayIdx))
     setConfirmSource(null)
     setConfirmingCopy(false)
@@ -710,6 +747,7 @@ export default function WeeklyPlan({ weekPlan, setWeekPlan, checks, setChecks, s
     }
     const next = copyWeekPlanFromProfile(weekPlan)
     setWeekPlan(next)
+    setChecks((prev) => pruneChecksBeforeWeek(prev, next.week))
     setExpandedDays(defaultExpandedDayIndices(next.days, todayIdx))
     setConfirmingCopy(false)
     setConfirmSource(null)

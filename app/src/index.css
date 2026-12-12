@@ -170,6 +170,11 @@
   .auth-particle {
     display: none;
   }
+  .animate-pulse,
+  [data-slot="dialog-content"] {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
 /* 训练日历日期标记：称重（橙点，::before 中线偏左）/ 每周反馈（天蓝点，::after 中线偏右）。

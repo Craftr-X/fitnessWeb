@@ -35,6 +35,33 @@ function shortFocus(focus: string): string {
   return head.length > 10 ? `${head.slice(0, 10)}…` : head
 }
 
+/** 隔离进度环的帧级动画状态，避免每帧触发 TodayHero 整卡重渲染 */
+function AnimatedProgressRing({ pct }: { pct: number }) {
+  const animatedPct = useCountUp(pct)
+  return (
+    <>
+      <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
+        <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="7" />
+        <circle
+          cx="40"
+          cy="40"
+          r="34"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={2 * Math.PI * 34}
+          strokeDashoffset={2 * Math.PI * 34 * (1 - animatedPct / 100)}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-lg font-bold leading-none">{Math.round(animatedPct)}%</span>
+        <span className="mt-0.5 text-xs text-white/90">本周进度</span>
+      </div>
+    </>
+  )
+}
+
 /**
  * 今日作战卡。
  * 默认（今日 Tab）是完整版：问候 / 今天练什么 / 打卡点 / 进度环 / 当前体重 / 坚持周数。
@@ -55,7 +82,6 @@ export default function TodayHero({
   onStart,
 }: Props) {
   const weekPct = total === 0 ? 0 : Math.round((done / total) * 100)
-  const animatedPct = useCountUp(weekPct)
   const isRest = todayPlan.type === 'rest'
   const nextTrainIdx = isRest ? nextTrainDayIndex(weekPlan.days, todayIdx + 1) : null
   const nextTrain = nextTrainIdx != null ? weekPlan.days[nextTrainIdx] : null
@@ -155,24 +181,7 @@ export default function TodayHero({
         <div className="flex items-center gap-6 pr-1">
           {/* 本周完成度进度环 */}
           <div className="relative h-20 w-20" title={`已打卡 ${done} / ${total} 项`}>
-            <svg viewBox="0 0 80 80" className="h-20 w-20 -rotate-90">
-              <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="7" />
-              <circle
-                cx="40"
-                cy="40"
-                r="34"
-                fill="none"
-                stroke="#fff"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeDasharray={2 * Math.PI * 34}
-                strokeDashoffset={2 * Math.PI * 34 * (1 - animatedPct / 100)}
-              />
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg font-bold leading-none">{Math.round(animatedPct)}%</span>
-              <span className="mt-0.5 text-xs text-white/90">本周进度</span>
-            </div>
+            <AnimatedProgressRing pct={weekPct} />
           </div>
 
           <div className="space-y-3">

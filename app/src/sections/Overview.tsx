@@ -74,6 +74,12 @@ function CompareRow({
   )
 }
 
+/** 隔离 count-up 帧状态，避免每帧触发 Overview 整块重渲染 */
+function AnimatedNumber({ value, digits }: { value: number; digits: number }) {
+  const animated = useCountUp(value)
+  return <>{animated.toFixed(digits)}</>
+}
+
 export default function Overview({
   profile,
   setProfile,
@@ -91,6 +97,7 @@ export default function Overview({
   const [showTransformation, setShowTransformation] = useState(false)
   // 关键提醒默认只显示前 2 条，展开后 5 条齐全；状态只放内存，不新增 localStorage key
   const [showAllTips, setShowAllTips] = useState(false)
+  const [heightDraft, setHeightDraft] = useState<string | null>(null)
   const latest = weights[weights.length - 1]
   const weight = latest?.weight ?? profile.weightKg ?? 0
   const bmiValue = bmi(weight, profile.heightCm)
@@ -99,11 +106,16 @@ export default function Overview({
   const todayIdx = (new Date().getDay() + 6) % 7
   const todayPlan = weekPlan.days[todayIdx]
 
-  // 完成度 / 已打卡数统一由 TodayHero 的进度环呈现，这里不再重复计算与展示
-  // 关键数字 count-up 动画
-  const animatedWeight = useCountUp(weight)
-  const animatedFat = useCountUp(latest?.bodyFat ?? 0)
-  const animatedBmi = useCountUp(bmiValue)
+  const commitHeight = () => {
+    if (heightDraft == null) return
+    const n = Number(heightDraft.trim())
+    setHeightDraft(null)
+    if (!Number.isFinite(n) || n < 100 || n > 250) return
+    const rounded = Math.round(n)
+    if (rounded !== profile.heightCm) {
+      setProfile((p) => ({ ...p, heightCm: rounded }))
+    }
+  }
 
   const first = weights[0]
   const weightDelta = first && latest ? latest.weight - first.weight : 0
@@ -166,19 +178,19 @@ export default function Overview({
           <div className="grid grid-cols-3 gap-2 text-center sm:gap-3">
             <div className="min-w-0 rounded-xl bg-gradient-to-b from-orange-500/10 to-transparent p-2.5 sm:p-3">
               <div className="text-xl font-bold tabular-nums text-orange-600 dark:text-orange-400 sm:text-2xl">
-                {weight === 0 ? '—' : animatedWeight.toFixed(2)}
+                {weight === 0 ? '—' : <AnimatedNumber value={weight} digits={2} />}
               </div>
               <div className="text-xs text-muted-foreground">体重 kg</div>
             </div>
             <div className="min-w-0 rounded-xl bg-gradient-to-b from-sky-500/10 to-transparent p-2.5 sm:p-3">
               <div className="text-xl font-bold tabular-nums text-sky-600 dark:text-sky-400 sm:text-2xl">
-                {latest?.bodyFat ? animatedFat.toFixed(1) : '—'}
+                {latest?.bodyFat ? <AnimatedNumber value={latest.bodyFat} digits={1} /> : '—'}
               </div>
               <div className="text-xs text-muted-foreground">体脂 %</div>
             </div>
             <div className="min-w-0 rounded-xl bg-gradient-to-b from-emerald-500/10 to-transparent p-2.5 sm:p-3">
               <div className="text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-2xl">
-                {weight === 0 ? '—' : animatedBmi.toFixed(1)}
+                {weight === 0 ? '—' : <AnimatedNumber value={bmiValue} digits={1} />}
               </div>
               <div className="text-xs text-muted-foreground">
                 {weight === 0 ? '未记录体重' : <>BMI · <span className="whitespace-nowrap">{bmiLabel(bmiValue)}</span></>}
@@ -186,15 +198,25 @@ export default function Overview({
             </div>
           </div>
           <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">身高</span>
+            <label htmlFor="overview-height" className="text-muted-foreground">身高</label>
             <span className="flex items-center gap-2">
               <Input
+                id="overview-height"
                 type="number"
-                className="h-7 w-20 text-right"
-                value={profile.heightCm}
-                onChange={(e) =>
-                  setProfile((p) => ({ ...p, heightCm: Number(e.target.value) || p.heightCm }))
-                }
+                min={100}
+                max={250}
+                className="h-9 w-20 text-right"
+                value={heightDraft ?? String(profile.heightCm)}
+                onChange={(e) => setHeightDraft(e.target.value)}
+                onBlur={commitHeight}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.currentTarget.blur()
+                  } else if (e.key === 'Escape') {
+                    setHeightDraft(null)
+                    e.currentTarget.blur()
+                  }
+                }}
               />
               cm
             </span>

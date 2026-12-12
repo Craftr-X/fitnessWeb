@@ -135,7 +135,11 @@ export async function deleteAccount(userId: string, deps: DeleteAccountDeps): Pr
     return false
   }
   deps.clearLocal(userId)
-  await deps.signOut()
+  try {
+    await deps.signOut()
+  } catch (e) {
+    console.error('[FitUp] 删除后退出登录异常：', e instanceof Error ? e.message : String(e))
+  }
   deps.onSuccess('你的数据已全部删除')
   return true
 }

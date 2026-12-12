@@ -68,6 +68,8 @@ export interface WeekFeedback {
 
 /** 每周反馈尚未提交时的草稿，跨 Tab 保留但不计入历史记录 */
 export interface FeedbackDraft {
+  week?: number
+  cycleId?: string
   completion?: number
   difficulty?: number
   soreness?: string[]

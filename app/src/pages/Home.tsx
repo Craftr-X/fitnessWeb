@@ -26,7 +26,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Dumbbell, EllipsisVertical, FileSpreadsheet, LogOut, MessageCircle, Settings } from 'lucide-react'
-import { calcWeekProgress, currentMonday, findWeekFeedback, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
+import { calcWeekProgress, currentMonday, findWeekFeedback, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, pruneChecksBeforeWeek, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
 import { buildExportPayload, clearLocalData, clearUserCache, deleteAccount, deleteCloudRow, downloadExport } from '@/lib/account'
 import { checksCsv, csvFileName, downloadCsv, trainingCsv, weightsCsv } from '@/lib/exportCsv'
 import { buildNextWeekPlan } from '@/lib/planEngine'
@@ -109,6 +109,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     const lastFb = findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId)
     const next = buildNextWeekPlan(profile, weekPlan, lastFb, targetWeek)
     setWeekPlan(next)
+    setChecks((prev) => pruneChecksBeforeWeek(prev, next.week))
     setFeedbackDraft(null)
     toast.success(
       gap === 1
@@ -183,7 +184,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     setFeedbackDraft(null)
     setChecks({}) // 同 handleOnboard：防止旧打卡错配到新计划
     syncWeightFromProfile(newProfile.weightKg ?? 0)
-    toast.success('🔄 计划已按你的最新情况重新生成！')
+    toast.success('🔄 计划已按最新情况重置为第 1 周（历史体重与记组已保留）')
   }
 
   const handleSignOut = async () => {
@@ -420,35 +421,36 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
           </div>
         )}
 
-        {/* 今日作战卡：完整版只在「今日」Tab，计划/数据 Tab 压成一行（首屏 322px → 64px） */}
-        <TodayHero
-          weekPlan={weekPlan}
-          todayPlan={todayPlan}
-          todayIdx={todayIdx}
-          dayChecked={dayChecked}
-          daysTrained={daysTrained}
-          done={done}
-          total={total}
-          latestWeight={latestWeight ?? null}
-          weeksPersisted={weekPlan.week}
-          compact={tab !== 'today'}
-          onStart={() => {
-            const target =
-              todayPlan.type === 'rest'
-                ? (nextTrainDayIndex(weekPlan.days, todayIdx + 1) ?? todayIdx)
-                : todayIdx
-            setTab('plan')
-            setPlanFocus((p) => ({ token: p.token + 1, dayIdx: target }))
-          }}
-        />
-
+        {/* 导航置于作战卡上方：切换 3 个一级 Tab 时导航栏 Y 轴位置恒定，不再跳动 */}
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
           {/* 一级导航 5 → 3：总览并入「今日」，每周反馈 / 营养建议降级为弹层 */}
-          <TabsList className="mb-6 grid h-11 w-full grid-cols-3 rounded-full bg-card p-1 shadow-sm">
+          <TabsList className="mb-4 grid h-11 w-full grid-cols-3 rounded-full bg-card p-1 shadow-sm">
             <TabsTrigger value="today" className="rounded-full">今日</TabsTrigger>
             <TabsTrigger value="plan" className="rounded-full">计划</TabsTrigger>
             <TabsTrigger value="data" className="rounded-full">数据</TabsTrigger>
           </TabsList>
+
+          {/* 今日作战卡：完整版只在「今日」Tab，计划/数据 Tab 压成一行（首屏 322px → 64px） */}
+          <TodayHero
+            weekPlan={weekPlan}
+            todayPlan={todayPlan}
+            todayIdx={todayIdx}
+            dayChecked={dayChecked}
+            daysTrained={daysTrained}
+            done={done}
+            total={total}
+            latestWeight={latestWeight ?? null}
+            weeksPersisted={weekPlan.week}
+            compact={tab !== 'today'}
+            onStart={() => {
+              const target =
+                todayPlan.type === 'rest'
+                  ? (nextTrainDayIndex(weekPlan.days, todayIdx + 1) ?? todayIdx)
+                  : todayIdx
+              setTab('plan')
+              setPlanFocus((p) => ({ token: p.token + 1, dayIdx: target }))
+            }}
+          />
 
           {/* Suspense 包整个 Tabs：Radix Tabs 默认只挂载当前 Tab，切 Tab 时触发对应 section 的懒加载 */}
           <Suspense
@@ -521,6 +523,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
             }
           >
             <Feedback
+              key={`${weekPlan.week}:${weekPlan.cycleId ?? ''}`}
               feedbacks={feedbacks}
               setFeedbacks={setFeedbacks}
               weekPlan={weekPlan}
@@ -554,7 +557,12 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
               </div>
             }
           >
-            <Nutrition weights={weights} weightGoal={profile.weightGoal} sport={profile.sport} />
+            <Nutrition
+              weights={weights}
+              fallbackWeightKg={profile.weightKg}
+              weightGoal={profile.weightGoal}
+              sport={profile.sport}
+            />
           </Suspense>
         </DialogContent>
       </Dialog>

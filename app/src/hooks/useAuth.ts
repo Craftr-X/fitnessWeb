@@ -13,6 +13,27 @@ export interface AuthState {
   signOut: () => Promise<void>
 }
 
+/** 把 Supabase Auth 英文错误文案转为易懂的中文提示 */
+export function mapAuthError(raw: string): string {
+  const lower = raw.toLowerCase()
+  if (/rate limit|too many requests|for security purposes/i.test(lower)) {
+    return '请求过于频繁，请稍后再试'
+  }
+  if (/expired/i.test(lower)) {
+    return '验证码已过期，请重新获取'
+  }
+  if (/invalid.*otp|token.*invalid|invalid login/i.test(lower)) {
+    return '验证码不正确，请核对后重试'
+  }
+  if (/invalid.*email/i.test(lower)) {
+    return '邮箱格式无效，请检查后重试'
+  }
+  if (/failed to fetch|network/i.test(lower)) {
+    return '网络连接异常，请检查网络后重试'
+  }
+  return raw
+}
+
 /** Supabase Auth 会话状态 Hook（邮箱验证码 OTP 登录） */
 export function useAuth(): AuthState {
   const [user, setUser] = useState<User | null>(null)
@@ -20,26 +41,31 @@ export function useAuth(): AuthState {
 
   useEffect(() => {
     if (!supabase) return
+    let mounted = true
     // getSession() reject 时也必须结束 loading，否则页面永久停在
     // App.tsx 的「正在恢复登录状态…」splash。finally 保证这条路径一定执行。
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        setUser(data.session?.user ?? null)
+        if (mounted) setUser(data.session?.user ?? null)
       })
       .catch(() => {
-        setUser(null)
+        if (mounted) setUser(null)
       })
       .finally(() => {
-        setLoading(false)
+        if (mounted) setLoading(false)
       })
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return
       setUser(session?.user ?? null)
       setLoading(false)
     })
-    return () => subscription.unsubscribe()
+    return () => {
+      mounted = false
+      subscription.unsubscribe()
+    }
   }, [])
 
   const sendOtp = useCallback(
@@ -52,7 +78,7 @@ export function useAuth(): AuthState {
           ...(captchaToken ? { captchaToken } : {}),
         },
       })
-      return error ? error.message : null
+      return error ? mapAuthError(error.message) : null
     },
     [],
   )
@@ -65,7 +91,7 @@ export function useAuth(): AuthState {
         token,
         type: 'email',
       })
-      return error ? error.message : null
+      return error ? mapAuthError(error.message) : null
     },
     [],
   )

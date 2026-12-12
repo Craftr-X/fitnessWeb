@@ -57,9 +57,11 @@ function TrainingCalendarCard({
   weights: WeightEntry[]
   feedbacks: WeekFeedback[]
 }) {
-  // 受控展示月份：底部「本月统计」跟随用户翻页
+  // 受控展示月份：底部「本月统计」跟随用户翻页；Set 做 O(1) 日期查询
   const [month, setMonth] = useState<Date>(new Date())
   const keyOf = (d: Date) => format(d, 'yyyy-MM-dd')
+  const weighDates = useMemo(() => new Set(weights.map((w) => w.date)), [weights])
+  const feedbackDates = useMemo(() => new Set(feedbacks.map((f) => f.date)), [feedbacks])
 
   const stats = useMemo(() => {
     const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
@@ -69,11 +71,11 @@ function TrainingCalendarCard({
     for (let i = 1; i <= daysInMonth; i++) {
       const key = format(new Date(month.getFullYear(), month.getMonth(), i), 'yyyy-MM-dd')
       if ((activity[key] ?? 0) > 0) trained += 1
-      if (weights.some((w) => w.date === key)) weigh += 1
-      if (feedbacks.some((f) => f.date === key)) fb += 1
+      if (weighDates.has(key)) weigh += 1
+      if (feedbackDates.has(key)) fb += 1
     }
     return { trained, weigh, fb }
-  }, [month, activity, weights, feedbacks])
+  }, [month, activity, weighDates, feedbackDates])
 
   return (
     <Card>
@@ -92,8 +94,8 @@ function TrainingCalendarCard({
               onMonthChange={setMonth}
               modifiers={{
                 trained: (d) => (activity[keyOf(d)] ?? 0) > 0,
-                weighIn: (d) => weights.some((w) => w.date === keyOf(d)),
-                feedback: (d) => feedbacks.some((f) => f.date === keyOf(d)),
+                weighIn: (d) => weighDates.has(keyOf(d)),
+                feedback: (d) => feedbackDates.has(keyOf(d)),
               }}
               modifiersClassNames={{
                 trained: 'bg-teal-500/15 font-bold text-teal-700 dark:text-teal-300',
@@ -178,6 +180,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
     })
     setWeight('')
     setBodyFat('')
+    toast.success('已保存身体数据')
   }
 
   const remove = (key: string) => setWeights((prev) => prev.filter((e) => weightEntryKey(e) !== key))
@@ -198,7 +201,13 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              addEntry()
+            }}
+            className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap"
+          >
             <div className="col-span-2 space-y-1 sm:col-span-1">
               <Label htmlFor="bd-date">日期</Label>
               <Input id="bd-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-40" />
@@ -240,10 +249,10 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
                 })()}
               </div>
             </div>
-            <Button onClick={addEntry} className="col-span-2 bg-primary text-primary-foreground hover:bg-primary/90 sm:col-span-1">
+            <Button type="submit" className="col-span-2 bg-primary text-primary-foreground hover:bg-primary/90 sm:col-span-1">
               <Plus className="mr-1 h-4 w-4" /> 保存
             </Button>
-          </div>
+          </form>
         </CardContent>
       </Card>
 
@@ -319,7 +328,11 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
             </p>
           )}
           <p className="mt-2 text-xs text-muted-foreground">
-            增肌期理想节奏：体重每周上涨约 0.1-0.25 kg，体脂率尽量保持稳定。短期 1-2 天的波动大多是水分，不用焦虑。
+            {weightGoal === 'lose'
+              ? '减脂期理想节奏：体重每周下降约 0.25-0.5 kg，体脂率稳步降低。短期 1-2 天的波动大多是水分，不用焦虑。'
+              : weightGoal === 'recomp' || weightGoal === 'maintain'
+                ? '塑形/保持期理想节奏：体重维持平稳，重点关注体脂率与力量表现。短期 1-2 天的波动大多是水分，不用焦虑。'
+                : '增肌期理想节奏：体重每周上涨约 0.1-0.25 kg，体脂率尽量保持稳定。短期 1-2 天的波动大多是水分，不用焦虑。'}
           </p>
         </CardContent>
       </Card>

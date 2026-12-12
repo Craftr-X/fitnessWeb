@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { differenceInCalendarWeeks, format, startOfWeek } from 'date-fns'
 import type { ActivityMap, CheckMap, DayPlan, Exercise, ExerciseLogMap, ExerciseLogRecord, LoadType, Profile, WeekFeedback, WeekPlan, WeightEntry, WorkoutSet } from '@/types'
 import type { WeightGoal } from '@/types'
@@ -542,6 +542,21 @@ export function bumpActivity(map: ActivityMap, date: string, delta: number): Act
   return out
 }
 
+/** 清理早于目标周次的旧打卡键，防止 checks JSONB 随周数无限膨胀 */
+export function pruneChecksBeforeWeek(checks: CheckMap, minWeek: number): CheckMap {
+  let changed = false
+  const next: CheckMap = {}
+  for (const [k, v] of Object.entries(checks)) {
+    const w = Number(k.split(':')[0])
+    if (!Number.isFinite(w) || w >= minWeek) {
+      next[k] = v
+    } else {
+      changed = true
+    }
+  }
+  return changed ? next : checks
+}
+
 /** 一个用户的全部应用状态（与远端 user_data.data 对应） */
 export interface CloudState {
   profile: Profile
@@ -684,6 +699,7 @@ export function useCloudStorage(userId: string): CloudStore {
   const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const saveSeqRef = useRef(0)
   const clearedExternallyRef = useRef(false)
+  const cachedStateRef = useRef<CloudState | null>(null)
   // 未同步标记存在 localStorage，用外部 store 订阅让它能驱动 UI（无需在 effect 里 setState）
   const hasPending = useSyncExternalStore(subscribeCloudDirty, () => isCloudDirty(userId))
 
@@ -782,11 +798,14 @@ export function useCloudStorage(userId: string): CloudStore {
   useEffect(() => {
     if (!ready || clearedExternallyRef.current) return
 
-    // ① 无论 loadError，先把最新状态落本机
-    try {
-      localStorage.setItem(cloudCacheKey(userId), JSON.stringify(state))
-    } catch {
-      /* ignore */
+    // ① 无论 loadError，只在状态引用变化时写入本机缓存（避免 loadError/ready 变动触发冗余序列化）
+    if (state !== cachedStateRef.current) {
+      try {
+        localStorage.setItem(cloudCacheKey(userId), JSON.stringify(state))
+        cachedStateRef.current = state
+      } catch {
+        /* ignore */
+      }
     }
     // 只有真的产生了新改动、或启动前就带着未同步标记时才置 dirty。
     // 读失败但用户什么都没改时不置位：缓存可能比云端旧，不能误报「有待同步改动」，
@@ -882,14 +901,27 @@ export function useCloudStorage(userId: string): CloudStore {
     [],
   )
 
+  const setters = useMemo(
+    () => ({
+      profile: makeSetter('profile'),
+      weekPlan: makeSetter('weekPlan'),
+      checks: makeSetter('checks'),
+      weights: makeSetter('weights'),
+      feedbacks: makeSetter('feedbacks'),
+      setLogs: makeSetter('setLogs'),
+      activity: makeSetter('activity'),
+    }),
+    [makeSetter],
+  )
+
   return {
-    profile: [state.profile, makeSetter('profile')],
-    weekPlan: [state.weekPlan, makeSetter('weekPlan')],
-    checks: [state.checks, makeSetter('checks')],
-    weights: [state.weights, makeSetter('weights')],
-    feedbacks: [state.feedbacks, makeSetter('feedbacks')],
-    setLogs: [state.setLogs, makeSetter('setLogs')],
-    activity: [state.activity, makeSetter('activity')],
+    profile: [state.profile, setters.profile],
+    weekPlan: [state.weekPlan, setters.weekPlan],
+    checks: [state.checks, setters.checks],
+    weights: [state.weights, setters.weights],
+    feedbacks: [state.feedbacks, setters.feedbacks],
+    setLogs: [state.setLogs, setters.setLogs],
+    activity: [state.activity, setters.activity],
     ready,
     migrated,
     syncError,

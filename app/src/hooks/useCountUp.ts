@@ -14,10 +14,12 @@ export function useCountUp(target: number, duration = 700): number {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const from = displayRef.current
     if (from === target) return
-    if (reduce) {
-      displayRef.current = target
+    if (reduce || duration <= 0) {
       // 避免在 effect 内同步 setState（react-hooks/set-state-in-effect），走一帧 rAF 落地
-      const raf = requestAnimationFrame(() => setDisplay(target))
+      const raf = requestAnimationFrame(() => {
+        displayRef.current = target
+        setDisplay(target)
+      })
       return () => cancelAnimationFrame(raf)
     }
     let raf = 0

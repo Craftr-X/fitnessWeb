@@ -19,21 +19,35 @@ const COOLDOWN_UNTIL_KEY = 'fitup:otp-cooldown-until'
 const DEFAULT_TURNSTILE_SITE_KEY =
   (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim() ?? ''
 
-function readStoredCooldown(): number {
+function readStoredCooldown(targetEmail?: string): number {
   try {
     const raw = sessionStorage.getItem(COOLDOWN_UNTIL_KEY)
     if (!raw) return 0
-    const left = Math.ceil((Number(raw) - Date.now()) / 1000)
+    let until = 0
+    if (raw.startsWith('{')) {
+      const parsed = JSON.parse(raw) as { email?: string; until?: number }
+      if (targetEmail && parsed.email && parsed.email !== targetEmail.trim().toLowerCase()) {
+        return 0
+      }
+      until = Number(parsed.until ?? 0)
+    } else {
+      until = Number(raw)
+    }
+    const left = Math.ceil((until - Date.now()) / 1000)
     return Number.isFinite(left) && left > 0 ? left : 0
   } catch {
     return 0
   }
 }
 
-function writeStoredCooldown(seconds: number): void {
+function writeStoredCooldown(seconds: number, email?: string): void {
   try {
     if (seconds > 0) {
-      sessionStorage.setItem(COOLDOWN_UNTIL_KEY, String(Date.now() + seconds * 1000))
+      const until = Date.now() + seconds * 1000
+      sessionStorage.setItem(
+        COOLDOWN_UNTIL_KEY,
+        JSON.stringify({ email: (email ?? '').trim().toLowerCase(), until }),
+      )
     } else {
       sessionStorage.removeItem(COOLDOWN_UNTIL_KEY)
     }
@@ -118,8 +132,8 @@ export default function Auth({
   const cooldownTimer = useRef<ReturnType<typeof setInterval> | null>(null)
   const verifyingRef = useRef(false)
 
-  const startCooldown = (seconds: number) => {
-    writeStoredCooldown(seconds)
+  const startCooldown = (seconds: number, targetEmail: string) => {
+    writeStoredCooldown(seconds, targetEmail)
     setCooldown(seconds)
   }
 
@@ -181,8 +195,10 @@ export default function Auth({
       setMessage({ type: 'error', text: '请输入有效的邮箱地址（例如 you@example.com）' })
       return
     }
-    if (cooldown > 0) {
-      setMessage({ type: 'error', text: `请等待 ${cooldown} 秒后再试` })
+    const activeCooldown = readStoredCooldown(trimmed)
+    if (activeCooldown > 0) {
+      setCooldown(activeCooldown)
+      setMessage({ type: 'error', text: `请等待 ${activeCooldown} 秒后再试` })
       return
     }
     if (siteKey && !captchaToken) {
@@ -194,15 +210,21 @@ export default function Auth({
     }
     setEmail(trimmed)
     setSubmitting(true)
-    const err = await (captchaToken ? sendOtp(trimmed, captchaToken) : sendOtp(trimmed))
-    setSubmitting(false)
-    if (siteKey) consumeCaptcha()
+    let err: string | null = null
+    try {
+      err = await (captchaToken ? sendOtp(trimmed, captchaToken) : sendOtp(trimmed))
+    } catch {
+      err = '发送失败，请检查网络后重试'
+    } finally {
+      setSubmitting(false)
+      if (siteKey) consumeCaptcha()
+    }
     if (err) {
       setMessage({ type: 'error', text: err })
       return
     }
     setStep('otp')
-    startCooldown(RESEND_COOLDOWN)
+    startCooldown(RESEND_COOLDOWN, trimmed)
     setMessage({ type: 'info', text: `验证码已发送到 ${trimmed}，请查收（含垃圾邮件箱）` })
   }
 
@@ -218,14 +240,20 @@ export default function Auth({
     }
     const trimmed = email.trim()
     setSubmitting(true)
-    const err = await (captchaToken ? sendOtp(trimmed, captchaToken) : sendOtp(trimmed))
-    setSubmitting(false)
-    if (siteKey) consumeCaptcha()
+    let err: string | null = null
+    try {
+      err = await (captchaToken ? sendOtp(trimmed, captchaToken) : sendOtp(trimmed))
+    } catch {
+      err = '重发失败，请检查网络后重试'
+    } finally {
+      setSubmitting(false)
+      if (siteKey) consumeCaptcha()
+    }
     if (err) {
       setMessage({ type: 'error', text: err })
       return
     }
-    startCooldown(RESEND_COOLDOWN)
+    startCooldown(RESEND_COOLDOWN, trimmed)
     setMessage({ type: 'info', text: '已重新发送验证码' })
   }
 
@@ -241,9 +269,15 @@ export default function Auth({
     }
     verifyingRef.current = true
     setSubmitting(true)
-    const err = await verifyOtp(email.trim(), t)
-    setSubmitting(false)
-    verifyingRef.current = false
+    let err: string | null = null
+    try {
+      err = await verifyOtp(email.trim(), t)
+    } catch {
+      err = '验证失败，请稍后重试'
+    } finally {
+      setSubmitting(false)
+      verifyingRef.current = false
+    }
     if (err) {
       // 清空验证码便于直接重输，也避免停留在 6 位导致重复自动提交
       setToken('')
@@ -327,7 +361,7 @@ export default function Auth({
                       className="h-11 rounded-xl border-white/10 bg-white/5 text-slate-100 placeholder:text-slate-500 focus-visible:ring-teal-400/60"
                     />
                     {showEmailError && (
-                      <p className="text-xs text-rose-400">
+                      <p role="alert" className="text-xs text-rose-400">
                         邮箱格式不正确，请输入有效邮箱（例如 you@example.com）
                       </p>
                     )}
@@ -341,7 +375,7 @@ export default function Auth({
                     />
                   )}
                   {message && (
-                    <p className={`text-sm ${message.type === 'error' ? 'text-rose-400' : 'text-emerald-300'}`}>
+                    <p role={message.type === 'error' ? 'alert' : 'status'} className={`text-sm ${message.type === 'error' ? 'text-rose-400' : 'text-emerald-300'}`}>
                       {message.text}
                     </p>
                   )}
@@ -384,7 +418,7 @@ export default function Auth({
                   </div>
 
                   {message && (
-                    <p className={`text-center text-sm ${message.type === 'error' ? 'text-rose-400' : 'text-emerald-300'}`}>
+                    <p role={message.type === 'error' ? 'alert' : 'status'} className={`text-center text-sm ${message.type === 'error' ? 'text-rose-400' : 'text-emerald-300'}`}>
                       {message.text}
                     </p>
                   )}
