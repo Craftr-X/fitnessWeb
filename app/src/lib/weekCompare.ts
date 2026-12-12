@@ -1,4 +1,5 @@
-import { format, subDays } from 'date-fns'
+import { format, startOfWeek, subDays } from 'date-fns'
+import { parseLocalDate } from '@/lib/date'
 import { findWeekFeedback } from '@/lib/store'
 import type { ActivityMap, CheckMap, WeekFeedback, WeekPlan, WeightEntry } from '@/types'
 
@@ -35,8 +36,9 @@ export function compareWeeks(input: {
   const { weekPlan, checks, feedbacks, weights, activity } = input
 
   const currentMonday = weekPlan.startDate
-  const prevStart = format(subDays(new Date(`${currentMonday}T00:00:00`), 7), 'yyyy-MM-dd')
-  const prevEnd = format(subDays(new Date(`${currentMonday}T00:00:00`), 1), 'yyyy-MM-dd')
+  const mondayDate = parseLocalDate(currentMonday) ?? startOfWeek(new Date(), { weekStartsOn: 1 })
+  const prevStart = format(subDays(mondayDate, 7), 'yyyy-MM-dd')
+  const prevEnd = format(subDays(mondayDate, 1), 'yyyy-MM-dd')
 
   // 本周完成度：已打卡项 / 总项数（沿用 Overview 的 key 规则 `${week}:${dayIndex}:${exerciseIndex}`）
   let done = 0

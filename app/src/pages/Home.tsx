@@ -97,9 +97,10 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
   const isLegacyMigration = needsOnboardingVal && hasUsageTrace(trace)
 
   // 进入新自然周后自动生成新一周计划：跨多周时一次性补齐到当前周
+  // 读失败（loadError）期间禁止自动推进：防止未同步旧缓存被标脏并在重试时覆盖云端新周数据
   const rolledOver = useRef(false) // 防止 StrictMode 下 effect 双跑重复弹提示
   useEffect(() => {
-    if (!ready || rolledOver.current || needsOnboardingVal) return
+    if (!ready || loadError || rolledOver.current || needsOnboardingVal) return
     const gap = weeksBetween(weekPlan.startDate, currentMonday())
     if (gap <= 0) return
     rolledOver.current = true
@@ -115,7 +116,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
         : `📅 你离开了 ${gap} 周，已把计划推进到第 ${targetWeek} 周（中间周未打卡，可按需补练）。`,
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready])
+  }, [ready, loadError, needsOnboardingVal])
 
   // 旧版本地数据迁移提示
   const migrationNotified = useRef(false)
@@ -244,7 +245,12 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
   }
 
   const todayIdx = (new Date().getDay() + 6) % 7
-  const todayPlan = weekPlan.days[todayIdx]
+  const todayPlan = weekPlan.days[todayIdx] ?? {
+    day: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][todayIdx] ?? '今天',
+    focus: '休息',
+    type: 'rest' as const,
+    exercises: [],
+  }
   const latestWeight = weights[weights.length - 1]?.weight
 
   // 本周打卡统计：完成项数 + 每天是否打过卡（作战卡进度环 / 打卡点用）

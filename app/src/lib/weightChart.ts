@@ -1,4 +1,5 @@
 import { format, subDays } from 'date-fns'
+import { parseLocalDate } from '@/lib/date'
 import type { WeightEntry } from '@/types'
 
 /** 趋势图的单个数据点：date 为 X 轴标签（仅 M/d），体脂缺失时不画该线 */
@@ -32,8 +33,10 @@ export function dailyChartData(weights: WeightEntry[], range: '7' | '30' | 'all'
   const byDay = new Map<string, WeightChartPoint>()
   for (const e of [...weights].sort(compareWeightEntries)) {
     if (cutoff && e.date < cutoff) continue
+    const parsed = parseLocalDate(e.date)
+    if (!parsed) continue
     byDay.set(e.date, {
-      date: format(new Date(`${e.date}T00:00:00`), 'M/d'),
+      date: format(parsed, 'M/d'),
       体重: e.weight,
       体脂: e.bodyFat ?? undefined,
     })

@@ -28,6 +28,7 @@ import {
 import { CalendarCheck, LineChart as LineChartIcon, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { bmi, weightDeltaTone } from '@/lib/store'
+import { formatLocalDate } from '@/lib/date'
 import { compareWeightEntries, dailyChartData, weightEntryKey } from '@/lib/weightChart'
 import type { ActivityMap, WeekFeedback, WeightEntry, WeightGoal } from '@/types'
 
@@ -351,7 +352,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
             <TableBody>
               {[...sorted].reverse().slice(0, 15).map((e) => (
                 <TableRow key={weightEntryKey(e)}>
-                  <TableCell>{format(new Date(e.date + 'T00:00:00'), 'yyyy年M月d日')}</TableCell>
+                  <TableCell>{formatLocalDate(e.date, 'yyyy年M月d日')}</TableCell>
                   <TableCell>{e.time ?? '—'}</TableCell>
                   <TableCell className="text-right">{e.weight.toFixed(2)}</TableCell>
                   <TableCell className="text-right">{e.bodyFat != null ? e.bodyFat.toFixed(1) : '—'}</TableCell>

@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { buildNextWeekPlan, buildWeekPlanFromProfile } from '@/lib/planEngine'
+import { formatLocalDate } from '@/lib/date'
 import { calcWeekProgress } from '@/lib/store'
 import { describeChange, diffWeekPlans, groupChangesByDay, summarizePlanDiff } from '@/lib/planDiff'
 import type { PlanDiff } from '@/lib/planDiff'
@@ -293,7 +294,7 @@ export default function Feedback({ feedbacks, setFeedbacks, weekPlan, setWeekPla
                 <div className="flex items-center gap-2">
                   <Badge className="bg-pink-100 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300">第 {f.week} 周</Badge>
                   <span className="text-xs text-muted-foreground">
-                    {format(new Date(f.date + 'T00:00:00'), 'M月d日')}
+                    {formatLocalDate(f.date, 'M月d日')}
                   </span>
                   <span className="ml-auto text-xs text-muted-foreground">
                     完成度 {f.completion}% · 难度 {f.difficulty}/5

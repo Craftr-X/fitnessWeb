@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { format } from 'date-fns'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -20,6 +19,7 @@ import {
   Utensils,
 } from 'lucide-react'
 import { bmi, bmiLabel, proteinRange, weightDeltaTone, WEIGHT_GOAL_LABEL } from '@/lib/store'
+import { formatLocalDate } from '@/lib/date'
 import { compareWeeks } from '@/lib/weekCompare'
 import { useCountUp } from '@/hooks/useCountUp'
 import Onboarding from '@/pages/Onboarding'
@@ -365,7 +365,7 @@ export default function Overview({
                 <li className="flex gap-2">
                   <CalendarCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                   每周日用电子秤空腹称重并填反馈，计划会随你的反馈逐周进阶。
-                  最近一次记录：{latest ? format(new Date(latest.date + 'T00:00:00'), 'M月d日') : '—'}
+                  最近一次记录：{latest ? formatLocalDate(latest.date, 'M月d日') : '—'}
                 </li>
               </>
             )}

@@ -22,7 +22,6 @@ export const SAVE_TIMEOUT_MS = 8000
 
 /**
  * 给 thenable 套一层超时；超时后原请求即使迟到达也被忽略。
- * 注意：这里只是忽略结果，**不取消底层请求**（T7a 不引入 AbortController）。
  */
 export function withTimeout<T>(thenable: PromiseLike<T>, ms: number, label = '加载'): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -41,27 +40,111 @@ export function withTimeout<T>(thenable: PromiseLike<T>, ms: number, label = '�
 }
 
 /**
- * 远端 JSONB 文档运行时兜底清洗：防缺损字段（例如 weekPlan.days 缺失/不足 7 天）导致首页渲染崩溃。
+ * 可中止的超时封装：超时触发 AbortController.abort()，防止慢网迟到写入在后端乱序覆盖更新状态。
+ */
+export function withAbortableTimeout<T>(
+  run: (signal: AbortSignal) => PromiseLike<T>,
+  ms: number,
+  label = '加载',
+): Promise<T> {
+  const controller = new AbortController()
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      controller.abort()
+      reject(new Error(`${label}超时（${ms}ms）`))
+    }, ms)
+    Promise.resolve(run(controller.signal)).then(
+      (v) => {
+        clearTimeout(timer)
+        resolve(v)
+      },
+      (e) => {
+        clearTimeout(timer)
+        reject(e)
+      },
+    )
+  })
+}
+
+/** 给 Supabase PostgREST 查询附加 abortSignal（兼容单测里的简版 thenable mock） */
+export function attachAbortSignal<T>(query: T, signal: AbortSignal): T {
+  const q = query as { abortSignal?: (s: AbortSignal) => T }
+  return typeof q?.abortSignal === 'function' ? q.abortSignal(signal) : query
+}
+
+/**
+ * 远端/缓存/旧版 JSONB 文档运行时兜底清洗：防缺损或类型错乱导致首页渲染崩溃。
  */
 export function sanitizeRemoteUserData(raw: unknown): UserData | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const src = raw as Record<string, unknown>
   const out: UserData = {}
   if (src.profile && typeof src.profile === 'object' && !Array.isArray(src.profile)) {
-    out.profile = src.profile as Profile
+    const p = src.profile as Partial<Profile>
+    out.profile = {
+      ...p,
+      name: typeof p.name === 'string' ? p.name : '我',
+      heightCm: typeof p.heightCm === 'number' && Number.isFinite(p.heightCm) && p.heightCm > 0 ? p.heightCm : 170,
+    }
   }
   const wp = src.weekPlan as Partial<WeekPlan> | undefined
-  if (wp && typeof wp === 'object' && Array.isArray(wp.days) && wp.days.length >= 7) {
+  if (
+    wp &&
+    typeof wp === 'object' &&
+    !Array.isArray(wp) &&
+    typeof wp.week === 'number' &&
+    Number.isFinite(wp.week) &&
+    wp.week >= 1 &&
+    typeof wp.startDate === 'string' &&
+    Array.isArray(wp.days) &&
+    wp.days.length >= 7 &&
+    wp.days.every(
+      (d) =>
+        d &&
+        typeof d === 'object' &&
+        !Array.isArray(d) &&
+        typeof d.day === 'string' &&
+        typeof d.type === 'string' &&
+        Array.isArray(d.exercises),
+    )
+  ) {
     out.weekPlan = wp as WeekPlan
   }
   if (src.checks && typeof src.checks === 'object' && !Array.isArray(src.checks)) {
     out.checks = src.checks as CheckMap
   }
   if (Array.isArray(src.weights)) {
-    out.weights = src.weights as WeightEntry[]
+    const validWeights = (src.weights as unknown[]).filter(
+      (w): w is WeightEntry =>
+        !!w &&
+        typeof w === 'object' &&
+        !Array.isArray(w) &&
+        typeof (w as WeightEntry).date === 'string' &&
+        typeof (w as WeightEntry).weight === 'number' &&
+        Number.isFinite((w as WeightEntry).weight),
+    )
+    out.weights = validWeights
+      .map((w) => ({
+        ...w,
+        bodyFat:
+          typeof w.bodyFat === 'number' && Number.isFinite(w.bodyFat) ? w.bodyFat : null,
+      }))
+      .sort((a, b) => `${a.date}T${a.time ?? ''}`.localeCompare(`${b.date}T${b.time ?? ''}`))
   }
   if (Array.isArray(src.feedbacks)) {
-    out.feedbacks = src.feedbacks as WeekFeedback[]
+    out.feedbacks = (src.feedbacks as unknown[])
+      .filter(
+        (f): f is WeekFeedback =>
+          !!f &&
+          typeof f === 'object' &&
+          !Array.isArray(f) &&
+          typeof (f as WeekFeedback).week === 'number' &&
+          typeof (f as WeekFeedback).date === 'string',
+      )
+      .map((f) => ({
+        ...f,
+        soreness: Array.isArray(f.soreness) ? f.soreness : [],
+      }))
   }
   if (src.setLogs && typeof src.setLogs === 'object' && !Array.isArray(src.setLogs)) {
     out.setLogs = cleanExerciseLogMap(src.setLogs as ExerciseLogMap)
@@ -86,12 +169,18 @@ export function sanitizeRemoteUserData(raw: unknown): UserData | null {
 export async function loadUserData(userId: string, timeoutMs: number = LOAD_TIMEOUT_MS): Promise<UserData | null> {
   if (!supabase) return null
   type Row = { data: UserData | null }
-  const query = supabase
-    .from('user_data')
-    .select('data')
-    .eq('user_id', userId)
-    .limit(1) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>
-  const { data, error } = await withTimeout(query, timeoutMs)
+  const { data, error } = await withAbortableTimeout(
+    (signal) =>
+      attachAbortSignal(
+        supabase!
+          .from('user_data')
+          .select('data')
+          .eq('user_id', userId)
+          .limit(1),
+        signal,
+      ) as unknown as PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
+    timeoutMs,
+  )
   if (error) throw new Error(error.message)
   const row = Array.isArray(data) ? data[0] : null
   return sanitizeRemoteUserData(row?.data ?? null)
@@ -108,13 +197,18 @@ export async function saveUserData(
   timeoutMs: number = SAVE_TIMEOUT_MS,
 ): Promise<boolean> {
   if (!supabase) return false
-  const query = supabase
-    .from('user_data')
-    .upsert({ user_id: userId, data, updated_at: new Date().toISOString() }) as unknown as PromiseLike<{
-    error: { message: string } | null
-  }>
   try {
-    const { error } = await withTimeout(query, timeoutMs, '保存')
+    const { error } = await withAbortableTimeout(
+      (signal) =>
+        attachAbortSignal(
+          supabase!
+            .from('user_data')
+            .upsert({ user_id: userId, data, updated_at: new Date().toISOString() }),
+          signal,
+        ) as unknown as PromiseLike<{ error: { message: string } | null }>,
+      timeoutMs,
+      '保存',
+    )
     if (error) {
       console.error('[FitUp] 同步到云端失败：', error.message)
       return false
@@ -136,8 +230,8 @@ function readLegacy<T>(key: string): T | undefined {
 }
 
 /**
- * 读取账号体系上线前的旧 localStorage 数据（无前缀的 fitup:* key）。
- * 有任何有效数据则返回组装好的 UserData，否则返回 null。不删除旧 key，留作兜底。
+ * 读取账号体系上线前的旧 localStorage 数据（无前缀的 fitup:* key），并经统一清洗。
+ * 有任何有效数据则返回组装好的 UserData，否则返回 null。
  */
 export function readLegacyData(): UserData | null {
   // 只收集实际存在的 key：缺省的字段不能写成 undefined，
@@ -154,6 +248,22 @@ export function readLegacyData(): UserData | null {
   const feedbacks = readLegacy<WeekFeedback[]>(LS_KEYS.feedback)
   if (feedbacks !== undefined) data.feedbacks = feedbacks
   const setLogs = readLegacy<ExerciseLogMap>(LS_KEYS.setLogs)
-  if (setLogs !== undefined) data.setLogs = cleanExerciseLogMap(setLogs)
-  return Object.values(data).some((v) => v !== undefined) ? data : null
+  if (setLogs !== undefined) data.setLogs = setLogs
+  const sanitized = sanitizeRemoteUserData(data)
+  if (!sanitized) return null
+  return Object.values(sanitized).some((v) => v !== undefined) ? sanitized : null
+}
+
+/**
+ * 清理旧版无前缀 localStorage 数据（fitup:*），仅在迁移数据确认安全落云后调用，
+ * 防止同一设备后续切换或新建其他账号时重复迁入他人历史健康数据。
+ */
+export function clearLegacyData(): void {
+  for (const key of Object.values(LS_KEYS)) {
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      /* ignore */
+    }
+  }
 }

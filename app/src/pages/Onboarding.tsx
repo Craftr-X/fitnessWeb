@@ -37,8 +37,9 @@ const STEPS: { key: Step; title: string; desc: string }[] = [
 /** 可选伤病/不适部位 */
 const INJURY_OPTIONS = ['膝盖', '肩', '腰 / 下背', '手腕', '脚踝'] as const
 
-/** 把数值限定在 [lo, hi] 区间（防御性 clamp，避免异常输入写入画像） */
-const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi)
+/** 把数值限定在 [lo, hi] 区间（防御性 clamp，NaN/Infinity 回退到 lo） */
+const clamp = (v: number, lo: number, hi: number) =>
+  Number.isFinite(v) ? Math.min(Math.max(v, lo), hi) : lo
 
 interface Draft {
   gender: Gender
@@ -152,6 +153,10 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
   }
 
   const previewQuick = () => {
+    if (!isBasicsValid) {
+      toast.error('请检查基础信息填写是否合理')
+      return
+    }
     const profile = makeProfile()
     setPreview({ profile, weekPlan: buildWeekPlanFromProfile(profile, 1), quick: true })
   }
