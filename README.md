@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-433%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-444%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -96,7 +96,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（433 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 4 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（444 个单元测试）；Playwright（4 条冒烟 + 3 条离线 + 4 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test + build）→ Pages 部署；PR 额外跑独立 `e2e` job；Supabase 每日保活 |
 
 ## 🚀 快速开始
@@ -126,7 +126,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（433 个）
+npm run test         # 单元测试（444 个）
 npm run test:e2e     # Playwright 冒烟（4 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（3 条，含故障注入）
 npm run test:visual  # 生成弹层 / 离线横幅 / UI 前后对比的 390/1440 深浅色截图留档
@@ -153,7 +153,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（36 个测试文件 / 433 例）
+│   │   ├── test/             # Vitest 单元测试（37 个测试文件 / 444 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -350,6 +350,13 @@ fitnessWeb/
 - **计划与动作替换修复**：`SORENESS_GROUP` 补齐 3 天推拉腿与 2 天全身分化映射；`listAlternatives` 新增 `SPARE_POOL` 与 `excludeNames` 确保"换一个动作"零重叠且全命中示范库；`WeeklyPlan` 支持折叠首页聚焦日卡、分离 `confirmSource` 确认状态、按 `week - 1` 反馈计算换动作组数、`ExerciseLogDialog` 加 key 重置、`rescheduleToday` 后展开目标日；`copyWeekPlanFromProfile` 按 `plan.startDate + 7d` 顺延日期
 - **新用户引导与周末体验**：`Onboarding`「先看计划」预览页主按钮设为「继续完善偏好」并明示默认画像假设、多天提示完整训练日数；`TodayHero` 周末跨周休息日文案软着陆，第 1 周零打卡周日新用户暂不弹出紧迫催交反馈横幅
 - 单测 421 → **433**（36 个测试文件）
+
+### 2026-12-12 · AI 产品审查批次 3（P1 UI/UX 与多端视觉修复）
+
+- **Tailwind v3.4 类名与细节修复**：替换全站 `aria-invalid:` / `outline-hidden` / `has-focus:` / `h-4.5` / `gap-[--spacing(...)]` / `bg-emerald-400/8` 为 Tailwind v3.4 合法语法；`Auth` 验证码 6 格补全左边框，器械隐身单选补充 `has-[:focus-visible]` 轮廓；`BodyData` 日历同日称重与反馈双圆点拆分为 `::before` 与 `::after` 互不覆盖
+- **移动端防溢出与平板对齐**：`Nutrition` 表格改 `table-fixed` + `whitespace-normal` 消除 `390px` 横向溢出，`Home` 营养与反馈弹层补充标准 `DialogHeader` 避让关闭按钮；`BodyData` `390px` 历史记录切换紧凑卡片行且输入表单改响应式栅格；`WeeklyPlan` 网格补充 `items-start` 消除 `768/1440px` 折叠卡片拉伸留白、记组末列扩至 `2.75rem`；`Feedback` 弹层改单栏排布；`Overview` 指标卡防折行断词
+- **对比度、悬浮计时器与热区提升**：加深 `--primary`（`173 82% 26%`）、`--destructive`、`TodayHero`（`teal-800`）、周日/进阶横幅与深浅色危险文本对比度达 WCAG AA；`RestTimer` 降层至 `z-40` 并适配 `safe-area-inset-bottom`、`<main>` 底部增加 `pb-24`；高频图标热区扩至 `40–44px`；`SettingsDialog` 邮箱改为只读展示文本块消除打开全选；同步刷新 `docs/e2e-screenshots/` `test:visual` 留档
+- 单测 433 → **444**（37 个测试文件）
 
 ## 🤝 参与贡献
 

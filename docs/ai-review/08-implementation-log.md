@@ -55,3 +55,30 @@
 | E2E 弱网/离线 | `cd app && npm run test:offline` | ✅ **3 / 3 通过**（25.0s） |
 | 实机交互截图复验 | Playwright 快速预览 + 聚焦折叠 + 换动作去重（390 浅色 / 1440 深色） | ✅ `先看计划` 主按钮为「继续完善偏好」并标注默认画像、聚焦日卡片可收起、换动作 3 个候选与当日零重叠，`console.error` / `pageerror` 为 0；留档 `after-batch2-onboarding-quick-preview-390-light.png`、`after-batch2-plan-swap-390-light.png`、`after-batch2-plan-swap-1440-dark.png` |
 | 约束检查 | `AGENTS.md` 硬约束 | ✅ 未新增任何 `localStorage` key、`fitupLocalKeys()` 保持完整、`loadError` 下绝不自动 upsert、README 四处单测口径同步至 433 |
+
+---
+
+## 批次 3：P1 UI/UX 修复与多端视觉重验（2026-12-12）
+
+### 纳入任务
+- `P1-4` · 修复 Tailwind v3.4 失效类（`aria-[invalid=true]:`、`outline-none`、`has-[:focus]:`、`h-[18px] w-[18px]`、`bg-emerald-400/[0.08]`、`[gap:calc(...)]`）、`Auth` OTP 6 格左边框、`Onboarding` 器械焦点环及 `BodyData` 日历同日双圆点 `::before`/`::after` 分离
+- `P1-5` · 修复 `390px` `Nutrition` 表格溢出（`356 = 356`）、`Home` 弹层顶栏 `DialogHeader` 避让关闭按钮、`BodyData` 手机紧凑历史卡片 + 响应式表单、`WeeklyPlan` `items-start` 消除 `768/1440px` 折叠拉伸（`66px`）与 `2.75rem` 末列、`Feedback` 单栏及 `Overview` 防断词
+- `P1-6` · 提升浅色 `--primary` / `--destructive`、深浅色危险区文本、`TodayHero`（`teal-800`）及双横幅对比度至 WCAG AA；`RestTimer` 改 `z-40` + 安全区 + `min-h-9`/`h-10 w-10` 热区；`<main>` 加 `pb-24`；计划/示范/顺延高频热区扩至 `40px`；`SettingsDialog` 邮箱改非选中文本块
+
+### 变更文件清单
+- 新增：`app/src/test/p1Batch3.test.tsx`
+- 修改样式与 UI 原语：`app/src/index.css`、`app/src/components/ui/{input,textarea,dialog,input-otp,toggle-group,calendar,checkbox,radio-group,button,badge,slider,toggle,select,dropdown-menu}.tsx`
+- 修改页面与业务组件：`app/src/pages/{Auth,Onboarding,Home}.tsx`、`app/src/components/{AppSplash,TodayHero,RestTimer,ExerciseDemoButton,SettingsDialog}.tsx`、`app/src/sections/{Nutrition,BodyData,Overview,Feedback,WeeklyPlan}.tsx`
+- 修改文档与视觉产物：`README.md`、`TODO.md`、`docs/ai-review/08-implementation-log.md`、Playwright 留档截图（`docs/e2e-screenshots/` 与 `docs/ai-review/screenshots/after-batch3-*.png`）
+
+### 验证结果
+| 检查项 | 命令 | 结果 |
+|---|---|---|
+| ESLint | `cd app && npm run lint` | ✅ 0 error |
+| 单元测试 | `cd app && npm run test` | ✅ **37 个文件 / 444 个用例全绿**（+11 个 Batch 3 UI/UX 回归测试） |
+| 类型检查与构建 | `cd app && npm run build` | ✅ `tsc -b && vite build` 通过，已检索 `dist/assets/index-*.css` 验证 `aria-invalid=true` 与双圆点规则编出 |
+| E2E 冒烟（连跑 3 次） | `cd app && npm run test:e2e` × 3 | ✅ 3 轮均为 **4 / 4 通过**（9.1s / 9.0s / 8.7s） |
+| E2E 弱网/离线 | `cd app && npm run test:offline` | ✅ **3 / 3 通过**（25.3s） |
+| E2E 视觉基线 | `cd app && npm run test:visual` | ✅ **4 / 4 通过**（53.2s，含刷新 `docs/e2e-screenshots/` 390/1440 深浅色留档） |
+| 实机交互截图复验 | Playwright 390 / 768 / 1440 深浅色巡检 | ✅ 非法邮箱红框 `rgb(186, 44, 44)`、OTP 6 格 `1px` 左边框、390px 营养弹层 `scrollWidth=356` 与数据页零溢出、日历同日双圆点命中、768px 折叠卡片高 `66px`、RestTimer `zIndex=40`，`console.error` / `pageerror` 为 0；留档 `after-batch3-*.png`（8 张） |
+| 约束检查 | `AGENTS.md` 硬约束 | ✅ 未新增任何 `localStorage` key、`fitupLocalKeys()` 保持完整、`loadError` 下绝不自动 upsert、README 四处单测口径同步至 444 |
