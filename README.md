@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-494%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-496%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -96,7 +96,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（494 个单元测试）；Playwright（6 条冒烟 + 4 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（496 个单元测试）；Playwright（6 条冒烟 + 4 条离线 + 6 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
@@ -126,7 +126,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（494 个）
+npm run test         # 单元测试（496 个）
 npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
 npm run test:e2e     # Playwright 冒烟（6 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（4 条，含故障注入与 503 重试）
@@ -154,7 +154,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（47 个测试文件 / 494 例）
+│   │   ├── test/             # Vitest 单元测试（47 个测试文件 / 496 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -387,6 +387,12 @@ fitnessWeb/
 - **状态健壮性、草稿与渲染性能**：`Auth` 冷却按邮箱绑定并 `try/finally` 防按钮卡死，`useAuth` 增 unmount 守卫与错误中文化，`useCountUp` 保护 `duration <= 0`，`account.deleteAccount` `signOut` 异常兜底，`Home` 重定制提示明确保留历史数据；`FeedbackDraft` 按 `(week, cycleId)` 隔离且限制 `maxLength={500}`、`WeeklyPlan` 清理过期周 `checks` 并移除未勾键；`useCloudStorage` 跳过无变化写入并稳定 setter，`AnimatedNumber`/`AnimatedProgressRing` 隔离逐帧渲染，`BodyData` 日历改 `Set` 查找，移除 `store.test.ts` 重复用例块，图表 E2E 改 SVG 路径稳定性等待
 - **Supabase 与脚手架加固**：`schema.sql` 增加 `jsonb_typeof`/512KB 上限、`updated_at` 触发器与幂等策略；`storage-exercise-demos.sql` 限定 `authenticated` 与 5MB/`video/mp4`；`mirror-demos.mjs` 增加 key 白名单、30s 超时、`.tmp` 原子落盘与 `Cache-Control`；`keepalive.yml` 与 `keepalive.mjs` 对接心跳表保活
 - 单测 461 → **464**（44 个测试文件，已去重 5 例并新增 8 例回归）；合入 `origin/main`（PR #69 / #70 共 +30 例）后全量 **494** 例（47 个测试文件），Playwright 视觉用例同步为 **6** 条
+
+### 2026-12-13 · 修复动作示范图文不符与近似替代警示
+
+- **精准匹配真实片源**：将 `demos.ts` 中 `哑铃三头臂屈伸`、`哑铃颈后臂屈伸` 从错误的「绳索下压（近似）」替换为 MuscleWiki 真实存在的 `male-Dumbbells-dumbbell-overhead-tricep-extension-front` / `-side`；将 `窄距俯卧撑` 替换为 `male-Bodyweight-diamond-push-ups-front` / `-side`，移除多余近似标签
+- **近似替代醒目提示**：`ExerciseDemoButton` 识别到 `（近似）` 标签时在媒体上方展示高对比琥珀色提示条，明确提醒「当前视频为同肌群近似替代动作，具体器械与动作轨迹请以下方文字步骤为准」
+- 单测 494 → **496**（47 个测试文件，+2 例动作对齐与近似提示条回归测试）
 
 ## 🤝 参与贡献
 

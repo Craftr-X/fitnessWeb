@@ -699,10 +699,8 @@ const DEMOS: Record<string, DemoInfo> = {
   // ===== 手臂 =====
   哑铃三头臂屈伸: {
     level: '初级',
-    // 近似：绳索下压（三头主导）；无独立颈后臂屈伸片源
-    front: [...mw('male-Cables-cable-push-down-front'), ...feda('Standing_Dumbbell_Triceps_Extension')],
-    side: [...mw('male-Cables-cable-push-down-side'), ...fed(1, 'Standing_Dumbbell_Triceps_Extension')],
-    mediaLabels: ['绳索下压（近似）', '侧面'],
+    front: [...mw('male-Dumbbells-dumbbell-overhead-tricep-extension-front'), ...feda('Standing_Dumbbell_Triceps_Extension')],
+    side: [...mw('male-Dumbbells-dumbbell-overhead-tricep-extension-side'), ...fed(1, 'Standing_Dumbbell_Triceps_Extension')],
     steps: [
       '站立或坐姿，双手托住一只哑铃顶端，举过头顶',
       '大臂贴近耳朵保持固定，手肘指向天花板',
@@ -712,10 +710,8 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   哑铃颈后臂屈伸: {
     level: '初级',
-    // 近似：绳索下压（三头主导）
-    front: [...mw('male-Cables-cable-push-down-front'), ...feda('Standing_Dumbbell_Triceps_Extension')],
-    side: [...mw('male-Cables-cable-push-down-side'), ...fed(1, 'Standing_Dumbbell_Triceps_Extension')],
-    mediaLabels: ['绳索下压（近似）', '侧面'],
+    front: [...mw('male-Dumbbells-dumbbell-overhead-tricep-extension-front'), ...feda('Standing_Dumbbell_Triceps_Extension')],
+    side: [...mw('male-Dumbbells-dumbbell-overhead-tricep-extension-side'), ...fed(1, 'Standing_Dumbbell_Triceps_Extension')],
     steps: [
       '坐姿或站立，单手或双手持哑铃举过头顶',
       '大臂贴近耳朵保持固定不动',
@@ -758,10 +754,8 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   窄距俯卧撑: {
     level: '中级',
-    // 近似：标准俯卧撑（窄距独立片源暂缺）
-    front: [...mw('male-Bodyweight-push-up-front'), ...feda('Push-Ups_-_Close_Triceps_Position'), ...fed(0, 'Pushups')],
-    side: [...mw('male-Bodyweight-push-up-side'), ...fed(1, 'Push-Ups_-_Close_Triceps_Position'), ...fed(1, 'Pushups')],
-    mediaLabels: ['俯卧撑（近似）', '侧面'],
+    front: [...mw('male-Bodyweight-diamond-push-ups-front'), ...feda('Push-Ups_-_Close_Triceps_Position'), ...fed(0, 'Pushups')],
+    side: [...mw('male-Bodyweight-diamond-push-ups-side'), ...fed(1, 'Push-Ups_-_Close_Triceps_Position'), ...fed(1, 'Pushups')],
     steps: [
       '双手撑地位于胸部正下方，比肩略窄，食指拇指相对成菱形',
       '身体从头到脚成一条直线，核心收紧',

@@ -91,3 +91,37 @@ describe('动作示范加载策略', () => {
     expect(screen.getByAltText('俯卧撑 正面示范')).toHaveAttribute('src', 'https://example.com/front.jpg')
   })
 })
+
+describe('动作与视频对齐及近似提示', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('哑铃三头臂屈伸、哑铃颈后臂屈伸与窄距俯卧撑已绑定对应哑铃/菱形俯卧撑视频且无近似标签', () => {
+    for (const name of ['哑铃三头臂屈伸', '哑铃颈后臂屈伸']) {
+      const d = getDemo(name)!
+      expect(d.mediaLabels).toBeUndefined()
+      expect(d.front.some((s) => s.url.includes('male-Dumbbells-dumbbell-overhead-tricep-extension-front.mp4'))).toBe(true)
+      expect(d.side.some((s) => s.url.includes('male-Dumbbells-dumbbell-overhead-tricep-extension-side.mp4'))).toBe(true)
+      expect(d.front.some((s) => s.url.includes('cable-push-down'))).toBe(false)
+    }
+    const diamond = getDemo('窄距俯卧撑')!
+    expect(diamond.mediaLabels).toBeUndefined()
+    expect(diamond.front.some((s) => s.url.includes('male-Bodyweight-diamond-push-ups-front.mp4'))).toBe(true)
+    expect(diamond.side.some((s) => s.url.includes('male-Bodyweight-diamond-push-ups-side.mp4'))).toBe(true)
+  })
+
+  it('近似动作弹窗展示醒目警示条，标准动作不展示', () => {
+    const approx = getDemo('毛巾飞鸟')!
+    const exact = getDemo('哑铃三头臂屈伸')!
+
+    const { rerender } = render(<ExerciseDemoButton exerciseName="毛巾飞鸟" demo={approx} />)
+    fireEvent.click(screen.getByRole('button', { name: '查看 毛巾飞鸟 标准动作示范' }))
+    expect(screen.getByRole('note')).toHaveTextContent('当前视频为同肌群近似替代动作')
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    rerender(<ExerciseDemoButton exerciseName="哑铃三头臂屈伸" demo={exact} />)
+    fireEvent.click(screen.getByRole('button', { name: '查看 哑铃三头臂屈伸 标准动作示范' }))
+    expect(screen.queryByRole('note')).toBeNull()
+  })
+})

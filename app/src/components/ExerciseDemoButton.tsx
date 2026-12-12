@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CirclePlay, ImageOff, Loader2, Pause, Play, RotateCcw } from 'lucide-react'
+import { AlertTriangle, CirclePlay, ImageOff, Loader2, Pause, Play, RotateCcw } from 'lucide-react'
 import { pickVideoPoster } from '@/lib/demos'
 import type { DemoInfo, DemoSource } from '@/lib/demos'
 
@@ -212,6 +212,7 @@ export default function ExerciseDemoButton({ exerciseName, demo }: Props) {
   const [open, setOpen] = useState(false)
   const [sideActive, setSideActive] = useState(false)
   const [frontLabel, sideLabel] = demo.mediaLabels ?? ['正面', '侧面']
+  const isApprox = frontLabel.includes('近似') || sideLabel.includes('近似')
 
   // 打开后延迟启动侧面，把首段带宽留给正面；关闭时在 onOpenChange 复位
   useEffect(() => {
@@ -254,6 +255,16 @@ export default function ExerciseDemoButton({ exerciseName, demo }: Props) {
               : '正面 + 侧面双视角示范，跟着节奏做，动作质量比数量更重要'}
           </DialogDescription>
         </DialogHeader>
+
+        {isApprox && (
+          <div
+            role="note"
+            className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+            <span>当前视频为同肌群近似替代动作，具体器械与动作轨迹请以下方文字步骤为准。</span>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <DemoMedia
