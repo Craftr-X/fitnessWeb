@@ -15,19 +15,19 @@ interface StateRow {
 
 /** 每个用例前置清理后端内存 + data.json + 故障注入，避免用例之间串数据 */
 export async function resetBackend(request: APIRequestContext) {
-  const response = await request.post(`${MOCK_URL}/__reset`)
+  const response = await request.post(`${MOCK_URL}/__reset`, { maxRetries: 1 })
   expect(response.ok()).toBeTruthy()
 }
 
 /** 注入弱网故障；mode=none 恢复。（T7a：/rest/v1/user_data 的 GET / 写请求生效） */
 export async function setFault(request: APIRequestContext, mode: FaultMode, ms = 0) {
-  const response = await request.post(`${MOCK_URL}/__fault`, { data: { mode, ms } })
+  const response = await request.post(`${MOCK_URL}/__fault`, { data: { mode, ms }, maxRetries: 1 })
   expect(response.ok()).toBeTruthy()
 }
 
 /** 读取 mock 后端的全部 user_data 行 */
 export async function cloudRows(request: APIRequestContext): Promise<Record<string, StateRow>> {
-  const response = await request.get(`${MOCK_URL}/__state`)
+  const response = await request.get(`${MOCK_URL}/__state`, { maxRetries: 1 })
   const { rows } = (await response.json()) as { rows: Record<string, StateRow> }
   return rows
 }
@@ -104,7 +104,7 @@ export async function waitForCloudSync(page: Page) {
   await expect
     .poll(
       async () => {
-        const response = await page.request.get(`${MOCK_URL}/__state`)
+        const response = await page.request.get(`${MOCK_URL}/__state`, { maxRetries: 1 })
         const { rows } = (await response.json()) as { rows: Record<string, StateRow> }
         return Object.values(rows).some((row) => row?.data?.profile?.onboarded === true)
       },

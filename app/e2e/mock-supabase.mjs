@@ -288,6 +288,12 @@ const server = createServer(async (req, res) => {
   return sendJson(res, 404, { message: 'mock-supabase: not found', method: req.method, path: pathname })
 })
 
+// Playwright APIRequestContext 使用 keepAlive Agent 且不设 timeout，
+// 空闲 socket 会一直留在池里。Node 默认 keepAliveTimeout 为 5s，
+// 单条 e2e 常超过该窗口；afterEach 复用已被服务端关掉的连接会 ECONNRESET。
+// 120s 覆盖 beforeEach 之后空闲一整条用例再 afterEach；headersTimeout 必须更大。
+server.keepAliveTimeout = 120_000
+server.headersTimeout = 125_000
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`[mock-supabase] listening on http://127.0.0.1:${PORT}`)
 })
