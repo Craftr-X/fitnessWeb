@@ -140,6 +140,7 @@ describe('P2-4 & P2-5 · Auth 邮箱绑定冷却、错误中文化、CountUp、�
     cleanup()
     sessionStorage.clear()
     vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   afterAll(async () => {
@@ -227,6 +228,12 @@ describe('P2-4 & P2-5 · Auth 邮箱绑定冷却、错误中文化、CountUp、�
   })
 
   it('WeeklyPlan 取消勾选时移除 checks 键而非保留 false', async () => {
+    // WeeklyPlan 用 new Date() 算「今天」并默认展开今天的日卡，热身又是每个训练日的第一个动作：
+    // 今天若不是周一（todayIdx ≠ 0），除 focusDayIdx={0} 展开的第 0 天外还会多展开一张今天的日卡，
+    // getByText 就会找到多个同名热身元素。必须固定到周一，让 todayIdx = 0，只展开第 0 天，消除星期依赖。
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-23T10:00:00')) // 周一：todayIdx = 0
+    expect(new Date().getDay()).toBe(1) // 守卫：不是周一会报 Found multiple elements，而不是原因不明
     const user = userEvent.setup()
     const plan = buildWeekPlanFromProfile(PROFILE, 1, null, currentMonday())
     let latestChecks: CheckMap = { '1:0:0': true }
