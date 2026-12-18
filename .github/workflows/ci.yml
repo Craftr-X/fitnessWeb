@@ -76,8 +76,7 @@ jobs:
         uses: actions/deploy-pages@v5
 
   e2e:
-    # 独立 job：PR 与 main push/dispatch 均执行，阻断失败代码部署；@smoke 连跑 3 次 + @offline
-    needs: check
+    # 独立 job：与 check 并行执行，PR 与 main push/dispatch 均运行并由 deploy 的 needs 阻断失败代码部署；@smoke 连跑 3 次 + @offline
     runs-on: ubuntu-latest
     defaults:
       run:
