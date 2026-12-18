@@ -111,7 +111,7 @@
 - [x] `.gitignore` 含 `.superpowers/`，`git status` 不再显示它
 - [x] `app/README.md`、`TODO.md` 按 §3.3 / §3.4 修改，无其他改动
 - [x] PR 的 diff 只含 5 个文件：`AGENTS.md`、本方案文档、`.gitignore`、`app/README.md`、`TODO.md`
-- [x] PR 已开、未合并；CI 结论如实回填：`check` ❌ 失败两次（run 50204764658，初跑 1m31s + 授权重跑 1 次 1m09s），同一用例 `src/test/p2Batch5.test.tsx > WeeklyPlan 取消勾选时移除 checks 键而非保留 false` 报 `TestingLibraryElementError: Found multiple elements with the text: 热身：开合跳 + 目标肌群动态拉伸`；`e2e`、`deploy` 因依赖 `check` 被跳过。本分支 `app/` 代码与 fdd35cf 逐字节一致（该 commit 2026-12-13 完整 CI ✅，run 49073506569），判定为与本 PR 无关的日期相关/偶发单测失败，待另行修复。
+- [x] PR 已开、未合并；CI 结论如实回填：首跑与授权重跑（run 50204764658）及回填提交触发的 run 50205507758 均失败，原因是与本 PR 无关的 `src/test/p2Batch5.test.tsx` 星期依赖用例（`TestingLibraryElementError: Found multiple elements with the text: 热身：开合跳 + 目标肌群动态拉伸`）。该用例已由 PR #75 修复并合入 main（`c25c7a5`），同步 main 后 CI 全绿：check ✅（1m48s）/ e2e ✅ 真跑通过（2m22s），run 50233330005。
 - [x] `git diff --check origin/main...HEAD` 无输出
 
 ## 8. 风险
