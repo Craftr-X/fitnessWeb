@@ -37,8 +37,8 @@
   3. 换另一个邮箱立即点击发送时，被全局 60s 冷却拦截并提示「请等待 X 秒后再试」；
   4. 390px 下底部「收不到验证码？点这里反馈」按钮热区仅 `144×16px`。
 - **问题截图**：
-  - [01-auth-email-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/01-auth-email-390-dark.png)
-  - [02-auth-otp-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/02-auth-otp-390-dark.png)
+  - [01-auth-email-390-dark.png](./screenshots/01-auth-email-390-dark.png)
+  - [02-auth-otp-390-dark.png](./screenshots/02-auth-otp-390-dark.png)
 - **预期结果**：非法邮箱输入框边框应明显变红；6 个 OTP 输入框四边均有完整边框；更换新邮箱应允许立即发送验证码（仅限制同邮箱重发）。
 
 ---
@@ -53,8 +53,8 @@
   1. 清空年龄后点击「先看计划」，**未弹出任何校验报错**，直接进入「你的第 1 周计划已准备好」预览卡（`quickPreviewOpenedWithEmptyAge: true`），且实心主按钮是「开始第 1 周」（默认按增肌+徒手生成）；
   2. 第 2 步在 `768×1024` 下表单整洁无横向溢出，但伤病标签 `肩` 按钮宽仅 `39×36px`，器械单选框聚焦无可见轮廓。
 - **问题截图**：
-  - [03-onboarding-step1-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/03-onboarding-step1-390-light.png)
-  - [03-onboarding-step2-768-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/03-onboarding-step2-768-light.png)
+  - [03-onboarding-step1-390-light.png](./screenshots/03-onboarding-step1-390-light.png)
+  - [03-onboarding-step2-768-light.png](./screenshots/03-onboarding-step2-768-light.png)
 - **预期结果**：「先看计划」应先校验年龄/身高/体重有效性，防止 `NaN` 流入画像，且快速预览的主 CTA 应引导完善偏好（目标/器械）。
 
 ---
@@ -71,8 +71,8 @@
   3. **Tab 栏大幅跳动**：点击 Hero 按钮切换至 `#/plan` 前，`<TabsList>` 位于 `top: 430px`，切换后随 `TodayHero` 收缩为 compact 条且页面滚动定位，`<TabsList>` 瞬移至 `top: -8px`（相对文档流上移 ~300px）；
   4. **热区偏小**：「查看全部 5 条提醒」按钮高仅 `16px`，`ThemeToggle` 与菜单按钮为 `36×36px`。
 - **问题截图**：
-  - [04-today-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/04-today-390-light.png)
-  - [04-today-1440-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/04-today-1440-dark.png)
+  - [04-today-390-light.png](./screenshots/04-today-390-light.png)
+  - [04-today-1440-dark.png](./screenshots/04-today-1440-dark.png)
 - **预期结果**：「今日」Tab 导航位置稳定不跳动；「今日任务」卡提供快捷行动；周六/周日新用户 CTA 合理引导而非回指 5 天前。
 
 ---
@@ -89,8 +89,8 @@
   2. **折叠日卡被拉出大片空白**：`768×1024` 实测同行左侧「周一（`fitup-day-0`）」展开高 **`592px`**，右侧已折叠的「周二（`fitup-day-1`）」高度也被 CSS Grid 强行拉至 **`592px`**（下端超 500px 全白空框）；
   3. **动作示范角标压挡控件**：弹窗内左下角 `正面` 标签压在 `<video controls>` 原生播放按钮上，右上角关闭 `×` 与 `初级` 徽标挨得过近。
 - **问题截图**：
-  - [05-plan-tablet-768-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/05-plan-tablet-768-light.png)
-  - [06-plan-demo-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/06-plan-demo-390-light.png)
+  - [05-plan-tablet-768-light.png](./screenshots/05-plan-tablet-768-light.png)
+  - [06-plan-demo-390-light.png](./screenshots/06-plan-demo-390-light.png)
 - **预期结果**：点击已展开的聚焦日卡应能正常折叠；两列网格应顶部对齐（`items-start`），折叠卡片保持紧凑高度；示范角标不遮挡视频播放键。
 
 ---
@@ -103,7 +103,7 @@
   1. 替换图标热区仅 `36×34px`；
   2. 弹窗列出的两个候选动作——`哑铃肩上推举` 与 `哑铃三头臂屈伸`——**全都是当天（周一）已经在练的动作**。点击替换后周一同时出现两个「哑铃肩上推举」。
 - **问题截图**：
-  - [06-plan-swap-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/06-plan-swap-390-light.png)
+  - [06-plan-swap-390-light.png](./screenshots/06-plan-swap-390-light.png)
 - **预期结果**：替换候选池应排除当日已有的所有训练动作，提供真正不同的平替动作。
 
 ---
@@ -120,8 +120,8 @@
   2. 保存后自动完成打卡并弹出悬浮 `RestTimer`（倒计时 `1:15`），但预设按钮 `60s/75s/90s/120s` 仅 **`33×20px`**；
   3. `RestTimer` 在 `390×844` 滚到页面最底端时直接压住最后一张「周日」卡片（且在之后打开全屏弹层如反馈/营养/蜕变时依然浮在最上层底部）。
 - **问题截图**：
-  - [06-plan-setlog-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/06-plan-setlog-390-light.png)
-  - [05-plan-mobile-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/05-plan-mobile-390-dark.png)
+  - [06-plan-setlog-390-light.png](./screenshots/06-plan-setlog-390-light.png)
+  - [05-plan-mobile-390-dark.png](./screenshots/05-plan-mobile-390-dark.png)
 - **预期结果**：无历史记录时输入框初始为空露出 `placeholder`；`<main>` 底部有充足留白且计时器预设按钮触控热区合理、层级低于模态 Dialog。
 
 ---
@@ -138,8 +138,8 @@
   2. **390px 历史表右半部被裁切**：`390×844` 下表格在 `体脂 (%)` 处被直接截断，右侧 `BMI` 列和 `删除` 按钮完全看不见，且被底部 `RestTimer` 遮挡末行；
   3. 趋势图在 3 视口均能正确渲染，但「近 7 天 / 近 30 天 / 全部」按钮高仅 `32px`。
 - **问题截图**：
-  - [07-data-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/07-data-390-light.png)
-  - [07-data-table-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/07-data-table-390-light.png)
+  - [07-data-390-light.png](./screenshots/07-data-390-light.png)
+  - [07-data-table-390-light.png](./screenshots/07-data-table-390-light.png)
 - **预期结果**：同一天兼有称重和反馈时应并排显示橙、蓝双点；390px 下历史记录应能无截断查看所有字段并方便点击删除。
 
 ---
@@ -156,10 +156,10 @@
   2. **营养建议（390px 严重横向溢出）**：实测 `dialog-content` `scrollW = 518px > clientW = 356px`！`常见高蛋白食物速查` 表格强制 `whitespace-nowrap` 撑爆了整个 390px 弹窗容器，连带上方 3 张 KPI 卡片向右越界裁切；`1440×900` 下关闭 `×` 压住饮水卡片右上角；
   3. **我的蜕变（第 4 周）**：仅提交过第 1 周反馈时，第 4 周界面打开蜕变报告，大标题与卡片均显示 **`已坚持 1 周`**（而非第 4 周），与顶部「第 4 周」徽标冲突。
 - **问题截图**：
-  - [08-feedback-768-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/08-feedback-768-light.png)
-  - [09-nutrition-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/09-nutrition-390-light.png)
-  - [09-nutrition-1440-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/09-nutrition-1440-dark.png)
-  - [11-transformation-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/11-transformation-390-dark.png)
+  - [08-feedback-768-light.png](./screenshots/08-feedback-768-light.png)
+  - [09-nutrition-390-light.png](./screenshots/09-nutrition-390-light.png)
+  - [09-nutrition-1440-dark.png](./screenshots/09-nutrition-1440-dark.png)
+  - [11-transformation-390-dark.png](./screenshots/11-transformation-390-dark.png)
 - **预期结果**：390px 营养建议弹层无横向溢出，所有文本清晰可见；弹层关闭按钮不压挡内容；蜕变周数口径与计划周数对齐。
 
 ---
@@ -172,5 +172,5 @@
   1. 打开瞬间焦点自动落入只读 `#settings-email` 输入框并全选整行邮箱（亮青色选区贯穿全文）；
   2. 深色模式下「危险区」标题与「删除账号与全部数据」暗红字在深墨底上对比度偏低。
 - **问题截图**：
-  - [10-settings-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/10-settings-390-dark.png)
+  - [10-settings-390-dark.png](./screenshots/10-settings-390-dark.png)
 - **预期结果**：只读邮箱不抢占焦点全选；深色模式下危险区文字保持高对比度清晰可辨。

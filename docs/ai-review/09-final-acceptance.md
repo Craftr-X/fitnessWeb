@@ -3,8 +3,8 @@
 > 验收日期：2026-12-12  
 > 验收分支：`feature/ai-product-review`（批次 1～5 共覆盖 `P0-1`～`P0-6`、`P1-1`～`P1-9`、`P2-1`～`P2-7` 全部 22 项优化任务）  
 > 测试引擎：Vitest `4.1.10` + Testing Library；Playwright（Chromium，`1440×900` / `768×1024` / `390×844` × 浅色 / 深色）  
-> 运行环境：`vite` dev server (`http://127.0.0.1:3100`) + 本地替身 [mock-supabase.mjs](file:///Users/1024/ai-coding-projects/fitnessWeb/app/e2e/mock-supabase.mjs) (`http://127.0.0.1:54321`)  
-> 约束遵守：严格核对 [AGENTS.md](file:///Users/1024/ai-coding-projects/fitnessWeb/AGENTS.md) 三条硬约束与全部发布门禁。
+> 运行环境：`vite` dev server (`http://127.0.0.1:3100`) + 本地替身 [mock-supabase.mjs](../../app/e2e/mock-supabase.mjs) (`http://127.0.0.1:54321`)
+> 约束遵守：严格核对 [AGENTS.md](../../AGENTS.md) 三条硬约束与全部发布门禁。
 
 ---
 
@@ -69,10 +69,10 @@
 
 ## 五、Supabase 数据安全与仓库硬约束核查
 
-1. **数据库与 Storage 策略代码核查**（[schema.sql](file:///Users/1024/ai-coding-projects/fitnessWeb/app/supabase/schema.sql)、[storage-exercise-demos.sql](file:///Users/1024/ai-coding-projects/fitnessWeb/app/supabase/storage-exercise-demos.sql)）：
+1. **数据库与 Storage 策略代码核查**（[schema.sql](../../app/supabase/schema.sql)、[storage-exercise-demos.sql](../../app/supabase/storage-exercise-demos.sql)）：
    - `public.user_data` 已启用 `row level security`，策略 `to authenticated` 且采用 `(select auth.uid()) = user_id` initPlan 校验；约束校验 `jsonb_typeof(data) = 'object'` 与 `pg_column_size(data) <= 524288`（512KB），并具备服务端 `updated_at` 触发器与 `drop policy if exists` 幂等写法。
    - `storage.buckets` 限制 `exercise-demos` 单文件上限 **`5242880`（5MB）** 与 `array['video/mp4']`，读写删策略均按 `authenticated` / `anon` 严格收口。
-   - [mirror-demos.mjs](file:///Users/1024/ai-coding-projects/fitnessWeb/app/scripts/mirror-demos.mjs) 已拦截 `sb_publishable_` 密钥、校验证明 key 白名单正则、强制 30s 超时与 `.tmp` 原子写入。
+   - [mirror-demos.mjs](../../app/scripts/mirror-demos.mjs) 已拦截 `sb_publishable_` 密钥、校验证明 key 白名单正则、强制 30s 超时与 `.tmp` 原子写入。
 2. **客户端同步与安全防线**：
    - `loadError` 期间禁止自动跨周标脏写云；`dirty=1` 但本机缓存缺失/损坏时主动清除 `dirty` 并拉取远端防空覆写；`sync.ts` / `account.ts` 接入 `AbortSignal` 超时中止；跨标签 `storage` 事件监听在删号后立即中止挂起防抖写请求；旧版 `fitup:*` 迁移后即刻清理防跨号串数据。
    - 未向 `localStorage` 新增任何新 key，`fitupLocalKeys()` 删除权完整保留。
@@ -94,15 +94,15 @@
 
 | 对比场景 | 优化前（Phase 3 基线截图） | 优化后（Phase 6 验收截图） | 改进要点 |
 |---|---|---|---|
-| OTP 6 格验证码（390 深色） | [02-auth-otp-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/02-auth-otp-390-dark.png) | [final-auth-otp-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-auth-otp-390-dark.png) | 补全第 2–6 格左边框、`role="status"` 与按邮箱绑定冷却 |
-| 今日首页与 Tabs 导航（390 浅色 / 1440 深色） | [04-today-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/04-today-390-light.png) / [04-today-1440-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/04-today-1440-dark.png) | [final-today-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-today-390-light.png) / [final-today-1440-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-today-1440-dark.png) | `<TabsList>` 移至 Hero 上方消除切页跳动（`deltaPx: 0`）；`teal-800` 对比度提升；口径统一 |
-| 平板计划网格与折叠（768 浅色） | [05-plan-tablet-768-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/05-plan-tablet-768-light.png) | [final-plan-tablet-768-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-plan-tablet-768-light.png) | `items-start` 消除 592px 空框拉伸（邻卡高 `66px`）；聚焦日卡支持折叠 |
-| 动作示范弹层（390 浅色） | [06-plan-demo-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/06-plan-demo-390-light.png) | [final-plan-demo-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-plan-demo-390-light.png) | 角标移至左上 `top-1.5 left-1.5` 避让视频播放控件；标题区增 `pr-8` |
-| 动作替换弹层（390 浅色） | [06-plan-swap-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/06-plan-swap-390-light.png) | [final-plan-swap-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-plan-swap-390-light.png) | 备选池补齐并过滤同日动作（3 个平替，0 重叠） |
-| 记组打卡与休息计时器（390 深色） | [05-plan-mobile-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/05-plan-mobile-390-dark.png) | [final-plan-mobile-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-plan-mobile-390-dark.png) | `RestTimer` 降层 `z-40` + `<main>` 增 `pb-24`；不遮挡模态弹窗 |
-| 数据日历与历史（390 浅色 / 768 深色） | [07-data-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/07-data-390-light.png) | [final-data-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-data-390-light.png) / [final-data-768-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-data-768-dark.png) | 同日橙点+蓝点并排展示；390px 紧凑行零裁切 |
-| 每周反馈与营养弹层（768 / 390 浅色） | [08-feedback-768-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/08-feedback-768-light.png) / [09-nutrition-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/09-nutrition-390-light.png) | [final-feedback-768-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-feedback-768-light.png) / [final-nutrition-390-light.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-nutrition-390-light.png) | 营养表格 0 横向溢出（`356 = 356`）；反馈单栏 + 标题避让关闭按钮 |
-| 设置与深色危险区（390 深色） | [10-settings-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/10-settings-390-dark.png) | [final-settings-390-dark.png](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/screenshots/final-settings-390-dark.png) | 去除只读邮箱全选高亮；提升危险区对比度 |
+| OTP 6 格验证码（390 深色） | [02-auth-otp-390-dark.png](./screenshots/02-auth-otp-390-dark.png) | [final-auth-otp-390-dark.png](./screenshots/final-auth-otp-390-dark.png) | 补全第 2–6 格左边框、`role="status"` 与按邮箱绑定冷却 |
+| 今日首页与 Tabs 导航（390 浅色 / 1440 深色） | [04-today-390-light.png](./screenshots/04-today-390-light.png) / [04-today-1440-dark.png](./screenshots/04-today-1440-dark.png) | [final-today-390-light.png](./screenshots/final-today-390-light.png) / [final-today-1440-dark.png](./screenshots/final-today-1440-dark.png) | `<TabsList>` 移至 Hero 上方消除切页跳动（`deltaPx: 0`）；`teal-800` 对比度提升；口径统一 |
+| 平板计划网格与折叠（768 浅色） | [05-plan-tablet-768-light.png](./screenshots/05-plan-tablet-768-light.png) | [final-plan-tablet-768-light.png](./screenshots/final-plan-tablet-768-light.png) | `items-start` 消除 592px 空框拉伸（邻卡高 `66px`）；聚焦日卡支持折叠 |
+| 动作示范弹层（390 浅色） | [06-plan-demo-390-light.png](./screenshots/06-plan-demo-390-light.png) | [final-plan-demo-390-light.png](./screenshots/final-plan-demo-390-light.png) | 角标移至左上 `top-1.5 left-1.5` 避让视频播放控件；标题区增 `pr-8` |
+| 动作替换弹层（390 浅色） | [06-plan-swap-390-light.png](./screenshots/06-plan-swap-390-light.png) | [final-plan-swap-390-light.png](./screenshots/final-plan-swap-390-light.png) | 备选池补齐并过滤同日动作（3 个平替，0 重叠） |
+| 记组打卡与休息计时器（390 深色） | [05-plan-mobile-390-dark.png](./screenshots/05-plan-mobile-390-dark.png) | [final-plan-mobile-390-dark.png](./screenshots/final-plan-mobile-390-dark.png) | `RestTimer` 降层 `z-40` + `<main>` 增 `pb-24`；不遮挡模态弹窗 |
+| 数据日历与历史（390 浅色 / 768 深色） | [07-data-390-light.png](./screenshots/07-data-390-light.png) | [final-data-390-light.png](./screenshots/final-data-390-light.png) / [final-data-768-dark.png](./screenshots/final-data-768-dark.png) | 同日橙点+蓝点并排展示；390px 紧凑行零裁切 |
+| 每周反馈与营养弹层（768 / 390 浅色） | [08-feedback-768-light.png](./screenshots/08-feedback-768-light.png) / [09-nutrition-390-light.png](./screenshots/09-nutrition-390-light.png) | [final-feedback-768-light.png](./screenshots/final-feedback-768-light.png) / [final-nutrition-390-light.png](./screenshots/final-nutrition-390-light.png) | 营养表格 0 横向溢出（`356 = 356`）；反馈单栏 + 标题避让关闭按钮 |
+| 设置与深色危险区（390 深色） | [10-settings-390-dark.png](./screenshots/10-settings-390-dark.png) | [final-settings-390-dark.png](./screenshots/final-settings-390-dark.png) | 去除只读邮箱全选高亮；提升危险区对比度 |
 
 ---
 
@@ -111,17 +111,17 @@
 1. **受阻说明（与 Phase 3 一致，无 `app/.env.local` 与测试 Supabase 凭据）**：
    - 未能在真实线上/测试 Supabase 项目中端到端实测：真实 6 位 OTP 邮件投递与有效期、Cloudflare Turnstile 真实 Token 校验、真实 PostgreSQL RLS 401/403 拒绝响应、真实 Supabase Storage 视频加载与 CORS 响应。
 2. **合并 / 上线操作建议**：
-   - 在 Supabase SQL Editor 中执行已加固的 [schema.sql](file:///Users/1024/ai-coding-projects/fitnessWeb/app/supabase/schema.sql) 与 [storage-exercise-demos.sql](file:///Users/1024/ai-coding-projects/fitnessWeb/app/supabase/storage-exercise-demos.sql)。
-   - 使用测试/生产 `SUPABASE_SERVICE_ROLE_KEY` 执行 `npm run mirror:demos` 同步 73 项示范视频，并通过真实测试账号完成 OTP、Turnstile 与保活工作流（[keepalive.yml](file:///Users/1024/ai-coding-projects/fitnessWeb/.github/workflows/keepalive.yml)）首轮 HTTP 200 验证。
-   - **P3 长期演进建议**（按 [07-improvement-roadmap.md](file:///Users/1024/ai-coding-projects/fitnessWeb/docs/ai-review/07-improvement-roadmap.md) 第五节排期）：按触发制与后续版本规划推进 `P3-1`（IA 微调）、`P3-2`（领域与营养模型升级 / `demos.ts` 索引拆分 / QR 图压缩）与 `P3-3`（`noUncheckedIndexedAccess` 渐进开启与 Turnstile 线上开关激活）。
+   - 在 Supabase SQL Editor 中执行已加固的 [schema.sql](../../app/supabase/schema.sql) 与 [storage-exercise-demos.sql](../../app/supabase/storage-exercise-demos.sql)。
+   - 使用测试/生产 `SUPABASE_SERVICE_ROLE_KEY` 执行 `npm run mirror:demos` 同步 73 项示范视频，并通过真实测试账号完成 OTP、Turnstile 与保活工作流（[keepalive.yml](../../.github/workflows/keepalive.yml)）首轮 HTTP 200 验证。
+   - **P3 长期演进建议**（按 [07-improvement-roadmap.md](./07-improvement-roadmap.md) 第五节排期）：按触发制与后续版本规划推进 `P3-1`（IA 微调）、`P3-2`（领域与营养模型升级 / `demos.ts` 索引拆分 / QR 图压缩）与 `P3-3`（`noUncheckedIndexedAccess` 渐进开启与 Turnstile 线上开关激活）。
 
 ---
 
 ## 九、合并 `origin/main`（PR #69 / #70）冲突消解与重验记录
 
-- **合并策略**：将 `origin/main`（`ed86dc3`）合入 `feature/ai-product-review`，保留 **PR #69**（新老用户登录文案区分 + `authHistory.ts`）与 **PR #70**（`keepalive.mjs` + `keepalive_ping` 心跳表）的同时保留本分支全部 `P0–P2` 修复与 `user_data` 约束加固；调整 [p2Batch5.test.tsx](file:///Users/1024/ai-coding-projects/fitnessWeb/app/src/test/p2Batch5.test.tsx) 对齐 `keepalive.mjs` 与 `keepalive_ping`。
+- **合并策略**：将 `origin/main`（`ed86dc3`）合入 `feature/ai-product-review`，保留 **PR #69**（新老用户登录文案区分 + `authHistory.ts`）与 **PR #70**（`keepalive.mjs` + `keepalive_ping` 心跳表）的同时保留本分支全部 `P0–P2` 修复与 `user_data` 约束加固；调整 [p2Batch5.test.tsx](../../app/src/test/p2Batch5.test.tsx) 对齐 `keepalive.mjs` 与 `keepalive_ping`。
 - **合并后重验结果**：
   - `cd app && npm run lint` / `npm run test:types`：0 error
-  - `cd app && npm run test`：**47 个测试文件 / 494 个用例全绿**（已同步至 [README.md](file:///Users/1024/ai-coding-projects/fitnessWeb/README.md) 四处及 [TODO.md](file:///Users/1024/ai-coding-projects/fitnessWeb/TODO.md)）
+  - `cd app && npm run test`：**47 个测试文件 / 494 个用例全绿**（已同步至 [README.md](../../README.md) 四处及 [TODO.md](../../TODO.md)）
   - `cd app && VITE_SUPABASE_URL=https://placeholder.supabase.co VITE_SUPABASE_ANON_KEY=placeholder npm run build`：通过（`3.68s`，`index` `77.66 kB` / gzip `25.19 kB`）
   - `cd app && npm run test:e2e` × 3（**6 / 6**）、`npm run test:offline`（**4 / 4**）、`npm run test:visual`（**6 / 6**，含 `visual-auth-copy.spec.ts` 2 条）全绿
