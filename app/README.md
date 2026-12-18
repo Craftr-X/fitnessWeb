@@ -23,7 +23,7 @@ anon key 放在前端是安全的：数据隔离由 Postgres RLS 保证，每个
 
 ## 部署（GitHub Pages）
 
-推送到 `main` 分支自动构建部署（`.github/workflows/deploy.yml`）。
+推送到 `main` 分支后自动构建部署（`.github/workflows/ci.yml` 的 `deploy` job，需 `check` 与 `e2e` 都通过）。
 需要在仓库 **Settings → Secrets and variables → Actions** 配置：
 
 - `VITE_SUPABASE_URL`
@@ -35,6 +35,9 @@ anon key 放在前端是安全的：数据隔离由 Postgres RLS 保证，每个
 npm run dev      # 开发服务器（端口 3000）
 npm run build    # 类型检查 + 生产构建
 npm run lint     # ESLint
+npm run test         # 单元测试（Vitest）
+npm run test:types   # 测试与 e2e 文件的类型检查
+npm run test:e2e     # Playwright 冒烟（@smoke，配置里会自动起本地 mock 后端）
 npm run mirror:demos   # 维护者：镜像示范视频到 Storage（需 service role）
 ```
 

@@ -14,3 +14,6 @@ app/.env.local
 
 # mirror-demos 本地下载缓存
 app/scripts/.demo-cache/
+
+# superpowers 子代理开发的过程笔记（台账、brief、审阅包），不入库
+.superpowers/
