@@ -1,7 +1,7 @@
 # 待办 / 下一步
 
-> 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/2026-11-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-12-13。功能基线已合入 PR #71，并在分支 `fix/demo-mismatch-approx-notice` 修复动作示范图文不符（单测 **496** 例 / **47** 个文件）。
+> 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/YYYY-MM-DD-*.md` 与 `AGENTS.md`，这里不重复。
+> 核对日期：2026-12-18。基线 `main` 已合入至 PR #75（单测 **496** 例 / **47** 个文件）。
 
 ---
 
@@ -19,8 +19,8 @@
 
 ## 当前状态
 
-- **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化）、登录文案区分新老用户，以及 Keep-alive 心跳加固（PR #70，防 Supabase 免费版自动暂停）都已合入 `main`。
-- 无 open PR、无 open issue、无 stash。本地与远程都只剩 `main`。
+- **主线已清空**。T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复（P0/P1/P2 + Turnstile 代码接入与 60s 冷却持久化）、登录文案区分新老用户（PR #69）、Keep-alive 心跳加固（PR #70）、AI 产品审查 P0–P2 全量落地（PR #71）、动作示范图文对齐与近似警示（PR #72）、e2e mock keep-alive 加固（PR #73）、协作协议 v2（PR #74）以及 `p2Batch5` 日期依赖修复（PR #75）均已合入 `main`。
+- 无 open PR、无 open issue、无 stash。已合入的旧分支已清理（本地与远程仅剩 `main`）。
 - 单测 **496** 例 / **47** 个文件（已随批次 4 在 `turnstile.test.tsx` 中修复 `input-otp` 定时器在 jsdom 销毁后的偶发异常）。
 - **没有必须立刻开发的编码任务。** 上方「线上待办」仅需后台点选配置；下方两项仍为触发制，条件未满足前不开工。
 
@@ -41,6 +41,11 @@
 | 全量体检修复（跨周记组 / 周日顺延 / 同步基线 / 切号隔离 / Turnstile 代码接入与冷却持久化） | [`1ecc790..37ede52`](https://github.com/Craftr-X/fitnessWeb/commit/37ede52) |
 | 登录文案区分新老用户（含两态视觉留档） | [#69](https://github.com/Craftr-X/fitnessWeb/pull/69) |
 | Keep-alive 心跳加固（防免费版自动暂停，每 6 小时真实写入） | [#70](https://github.com/Craftr-X/fitnessWeb/pull/70) |
+| AI 产品审查 P0–P2 五批次全量落地（数据安全 / 口径 / UI / 分包 / CI / 体验精修） | [#71](https://github.com/Craftr-X/fitnessWeb/pull/71) |
+| 动作示范图文对齐（三头臂屈伸 / 窄距俯卧撑）与近似替代警示条 | [#72](https://github.com/Craftr-X/fitnessWeb/pull/72) |
+| e2e mock keep-alive 加固（防 `/__reset` `ECONNRESET`） | [#73](https://github.com/Craftr-X/fitnessWeb/pull/73) |
+| 协作协议 v2（`AGENTS.md` 自包含化与 S/M/L 流程分级） | [#74](https://github.com/Craftr-X/fitnessWeb/pull/74) |
+| 修复 `p2Batch5` 用例随星期几转红（固定系统日期到周一） | [#75](https://github.com/Craftr-X/fitnessWeb/pull/75) |
 
 2026-11-20 删除已合入的 `docs/demo-supabase-storage-spec`（本地 + `origin`）。PR #60 当时是关闭未合并，其提交已随 #61 进入 `main`。
 

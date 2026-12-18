@@ -2,7 +2,7 @@
 
 > 编制时间：2026-12-12  
 > 综合依据：`01-pm-review.md`、`02-uiux-review.md`、`03-frontend-arch-review.md`、`04-backend-data-review.md`、`05-qa-review.md` 及 `06-browser-experience.md` 实测截图与 DOM 数据  
-> 约束遵守：严格遵循 [AGENTS.md](file:///Users/1024/ai-coding-projects/fitnessWeb/AGENTS.md) 三条硬约束（读失败期间禁止自动 upsert 云端；不随意新增 `localStorage` key；不破坏 `fitupLocalKeys()` 删除权），并尊重 [TODO.md](file:///Users/1024/ai-coding-projects/fitnessWeb/TODO.md) 已裁定边界（触发前不做完整历史页与 PWA；不做 T7b 分表与纯形式拆分大文件）。
+> 约束遵守：严格遵循 [AGENTS.md](../../AGENTS.md) 三条硬约束（读失败期间禁止自动 upsert 云端；不随意新增 `localStorage` key；不破坏 `fitupLocalKeys()` 删除权），并尊重 [TODO.md](../../TODO.md) 已裁定边界（触发前不做完整历史页与 PWA；不做 T7b 分表与纯形式拆分大文件）。
 
 ---
 
