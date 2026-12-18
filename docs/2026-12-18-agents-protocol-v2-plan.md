@@ -1,6 +1,6 @@
 # 方案：协作协议 v2——AGENTS.md 自包含化与流程分级
 
-> 日期：2026-12-18 · 分支：`docs/agents-protocol-v2` · 来源：对应用架构、`AGENTS.md`、Skills 与工作流的一次全面复审（基线 `origin/main@fdd35cf`） · **PR：待回填**
+> 日期：2026-12-18 · 分支：`docs/agents-protocol-v2` · 来源：对应用架构、`AGENTS.md`、Skills 与工作流的一次全面复审（基线 `origin/main@fdd35cf`） · **PR：#74（待用户确认 §5 规则变化后合并）**
 
 ## 1. 目标
 
@@ -104,15 +104,15 @@
 
 ## 7. 验收标准
 
-- [ ] `AGENTS.md` 与附录 A 逐字一致（去掉代码块围栏后 diff 为空）
-- [ ] `AGENTS.md` 中 `dev-loop`、`retro-log`、`code-review` 不再作为流程依赖出现：`dev-loop` 与 `retro-log` 各只在 2026-12-18 决策记录里出现 1 次，`code-review` 只在 §8「不使用」说明与该条决策记录里共出现 2 次
-- [ ] `AGENTS.md` 引用的路径与符号都存在：`TODO.md`、`README.md`、`docs/`、`.github/workflows/ci.yml`、`app/src/lib/store.ts`、`app/src/lib/sync.ts`、`app/supabase/schema.sql`、`fitupLocalKeys`（`app/src/lib/account.ts`）
-- [ ] 决策记录保留 2026-11-14（两条）、2026-11-28、2026-12-11 四条原文，末尾新增两条
-- [ ] `.gitignore` 含 `.superpowers/`，`git status` 不再显示它
-- [ ] `app/README.md`、`TODO.md` 按 §3.3 / §3.4 修改，无其他改动
-- [ ] PR 的 diff 只含 5 个文件：`AGENTS.md`、本方案文档、`.gitignore`、`app/README.md`、`TODO.md`
+- [x] `AGENTS.md` 与附录 A 逐字一致（去掉代码块围栏后 diff 为空）
+- [x] `AGENTS.md` 中 `dev-loop`、`retro-log`、`code-review` 不再作为流程依赖出现：`dev-loop` 与 `retro-log` 各只在 2026-12-18 决策记录里出现 1 次，`code-review` 只在 §8「不使用」说明与该条决策记录里共出现 2 次
+- [x] `AGENTS.md` 引用的路径与符号都存在：`TODO.md`、`README.md`、`docs/`、`.github/workflows/ci.yml`、`app/src/lib/store.ts`、`app/src/lib/sync.ts`、`app/supabase/schema.sql`、`fitupLocalKeys`（`app/src/lib/account.ts`）
+- [x] 决策记录保留 2026-11-14（两条）、2026-11-28、2026-12-11 四条原文，末尾新增两条
+- [x] `.gitignore` 含 `.superpowers/`，`git status` 不再显示它
+- [x] `app/README.md`、`TODO.md` 按 §3.3 / §3.4 修改，无其他改动
+- [x] PR 的 diff 只含 5 个文件：`AGENTS.md`、本方案文档、`.gitignore`、`app/README.md`、`TODO.md`
 - [ ] PR 已开、未合并；CI 两个 job 的结论如实回填于此
-- [ ] `git diff --check origin/main...HEAD` 无输出
+- [x] `git diff --check origin/main...HEAD` 无输出
 
 ## 8. 风险
 
