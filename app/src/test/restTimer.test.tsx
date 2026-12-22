@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { createRef } from 'react'
-import { act, render } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { RestTimer, type RestTimerHandle } from '@/components/RestTimer'
 
 /**
@@ -35,5 +35,24 @@ describe('组间休息计时器', () => {
 
     act(() => ref.current!.start(1))
     expect(() => act(() => void vi.advanceTimersByTime(1200))).not.toThrow()
+  })
+
+  it('raised 时上移；默认位置、z-40、safe-area 不变', () => {
+    const defaultRef = createRef<RestTimerHandle>()
+    const { unmount } = render(<RestTimer ref={defaultRef} />)
+    act(() => defaultRef.current!.start(75))
+    const defaultTimer = screen.getByRole('timer')
+    expect(defaultTimer.className).toContain('z-40')
+    expect(defaultTimer.className).toContain('safe-area-inset-bottom')
+    expect(defaultTimer.className).toContain('bottom-[max(1rem,env(safe-area-inset-bottom))]')
+    unmount()
+
+    const raisedRef = createRef<RestTimerHandle>()
+    render(<RestTimer ref={raisedRef} raised />)
+    act(() => raisedRef.current!.start(75))
+    const raisedTimer = screen.getByRole('timer')
+    expect(raisedTimer.className).toContain('z-40')
+    expect(raisedTimer.className).toContain('safe-area-inset-bottom')
+    expect(raisedTimer.className).not.toContain('bottom-[max(1rem,env(safe-area-inset-bottom))]')
   })
 })

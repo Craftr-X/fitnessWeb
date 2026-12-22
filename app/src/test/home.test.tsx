@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, useLocation } from 'react-router'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { User } from '@supabase/supabase-js'
@@ -66,10 +66,16 @@ function makeStore(overrides: Partial<CloudStore> = {}): CloudStore {
 
 const TEST_USER = { id: 'user-1', email: 'home@example.com' } as User
 
+function LocationProbe() {
+  const { pathname } = useLocation()
+  return <span data-testid="location-path">{pathname}</span>
+}
+
 describe('Home · 启动闸门、读失败守卫与退出行为', () => {
   afterEach(() => {
     mockCloudState.current = null
     mockClearUserCache.mockReset()
+    vi.useRealTimers()
   })
 
   it('ready=false 展示 AppSplash；未引导用户展示 Onboarding', async () => {
@@ -136,5 +142,54 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
     expect(flushFail).toHaveBeenCalledTimes(1)
     expect(mockClearUserCache).not.toHaveBeenCalled()
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('/train/0 显示训练页且隐藏 Tabs；/train/9、/train/abc、休息日回到 /today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-05T10:00:00'))
+
+    mockCloudState.current = makeStore()
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/train/0']}>
+        <LocationProbe />
+        <Home user={TEST_USER} signOut={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('button', { name: /退出/ })).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.getByTestId('location-path')).toHaveTextContent('/train/0')
+    unmount()
+
+    for (const badRoute of ['/train/9', '/train/abc', '/train/1']) {
+      const r = render(
+        <MemoryRouter initialEntries={[badRoute]}>
+          <LocationProbe />
+          <Home user={TEST_USER} signOut={vi.fn()} />
+        </MemoryRouter>,
+      )
+      expect(await screen.findByRole('tablist')).toBeInTheDocument()
+      expect(screen.getByTestId('location-path')).toHaveTextContent('/today')
+      r.unmount()
+    }
+  })
+
+  it('训练日点「开始今日训练」进入当天训练页；loadError 时训练页仍显示读取失败横幅', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-05T10:00:00'))
+    const user = userEvent.setup()
+
+    mockCloudState.current = makeStore({ loadError: 'timeout' })
+    render(
+      <MemoryRouter initialEntries={['/today']}>
+        <LocationProbe />
+        <Home user={TEST_USER} signOut={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: /开始今日训练/ }))
+    expect(await screen.findByRole('button', { name: /退出/ })).toBeInTheDocument()
+    expect(screen.getByTestId('location-path')).toHaveTextContent('/train/0')
+    expect(screen.getByText(/云端数据没加载出来/)).toBeInTheDocument()
   })
 })
