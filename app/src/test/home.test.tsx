@@ -147,6 +147,7 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
   it('/train/0 显示训练页且隐藏 Tabs；/train/9、/train/abc、休息日回到 /today', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-05T10:00:00'))
+    const user = userEvent.setup()
 
     mockCloudState.current = makeStore()
     const { unmount } = render(
@@ -158,10 +159,14 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
 
     expect(await screen.findByRole('button', { name: /退出/ })).toBeInTheDocument()
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'FitUp 健身计划' })).not.toBeInTheDocument()
     expect(screen.getByTestId('location-path')).toHaveTextContent('/train/0')
+    await user.click(screen.getByRole('button', { name: /退出/ }))
+    expect(await screen.findByRole('tablist')).toBeInTheDocument()
+    expect(screen.getByTestId('location-path')).toHaveTextContent('/today')
     unmount()
 
-    for (const badRoute of ['/train/9', '/train/abc', '/train/1']) {
+    for (const badRoute of ['/train/9', '/train/abc', '/train/-1', '/train/0/extra', '/train/1']) {
       const r = render(
         <MemoryRouter initialEntries={[badRoute]}>
           <LocationProbe />
@@ -191,5 +196,35 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
     expect(await screen.findByRole('button', { name: /退出/ })).toBeInTheDocument()
     expect(screen.getByTestId('location-path')).toHaveTextContent('/train/0')
     expect(screen.getByText(/云端数据没加载出来/)).toBeInTheDocument()
+  })
+
+  it('紧凑卡「去训练」进入训练页；待同步失败横幅在训练页保留，完成记组时挂载 raised 计时器', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-05T10:00:00'))
+    const user = userEvent.setup()
+
+    mockCloudState.current = makeStore({
+      pendingCount: 2,
+      syncError: true,
+      checks: [{ '1:0:0': true }, vi.fn()],
+    })
+    render(
+      <MemoryRouter initialEntries={['/plan']}>
+        <LocationProbe />
+        <Home user={TEST_USER} signOut={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    await user.click(screen.getByRole('button', { name: '去训练' }))
+    expect(await screen.findByRole('button', { name: /退出/ })).toBeInTheDocument()
+    expect(screen.getByTestId('location-path')).toHaveTextContent('/train/0')
+    expect(screen.getByText(/本机有 2 项改动尚未同步到云端/)).toBeInTheDocument()
+
+    // 在训练页完成第 1 组触发休息计时器，确认 RestTimer 使用 raised 定位
+    await user.type(screen.getByLabelText('第 1 组重量（kg）'), '20')
+    await user.type(screen.getByLabelText('第 1 组次数'), '10')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+    const timer = await screen.findByRole('timer')
+    expect(timer.className).toContain('bottom-[calc(5.5rem+env(safe-area-inset-bottom))]')
   })
 })

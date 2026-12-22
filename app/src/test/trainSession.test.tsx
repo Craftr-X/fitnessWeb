@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import TrainSession from '@/sections/TrainSession'
 import type { ActivityMap, CheckMap, ExerciseLogMap, Profile, WeekPlan } from '@/types'
@@ -585,5 +586,253 @@ describe('TrainSession · 审阅回归（双击、删组错位与零打卡提前
     await user.click(within(dialog).getByRole('button', { name: '确认结束' }))
     expect(screen.getAllByText('0/5').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('200 kg')).toBeInTheDocument()
+  })
+})
+
+describe('TrainSession · 补测缺口（跨零点、剥离旧重、同天再破纪录、加组目标、编辑校验、记录面板）', () => {
+  it('跨零点训练时，新增组数、自动打卡、activity 与小结日期均固定为进入时的日期', async () => {
+    vi.setSystemTime(new Date(`${TODAY}T23:55:00`))
+    const user = userEvent.setup()
+    const { getLogs, getActivity } = renderSession({
+      initialChecks: { '1:0:0': true, '1:0:2': true, '1:0:3': true },
+    })
+
+    // 进入时是 2026-12-21 23:55，推进时间跨过零点到 2026-12-22 00:05
+    vi.setSystemTime(new Date('2026-12-22T00:05:00'))
+
+    await user.type(screen.getByLabelText('第 1 组重量（kg）'), '20')
+    await user.type(screen.getByLabelText('第 1 组次数'), '10')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+    await user.click(screen.getByRole('button', { name: '完成第 2 组' }))
+    await user.click(screen.getByRole('button', { name: '完成第 3 组' }))
+
+    expect(getLogs()['哑铃卧推']).toEqual([
+      {
+        date: TODAY,
+        week: 1,
+        sets: [
+          { weightKg: 20, reps: 10 },
+          { weightKg: 20, reps: 10 },
+          { weightKg: 20, reps: 10 },
+        ],
+      },
+    ])
+
+    await user.click(screen.getByRole('button', { name: '完成这一项' }))
+
+    expect(getActivity()[TODAY]).toBe(2)
+    expect(getActivity()['2026-12-22']).toBeUndefined()
+    expect(screen.getByText(new RegExp(`^${TODAY}\\s*·`))).toBeInTheDocument()
+  })
+
+  it('旧自重与计时记录带 weightKg 时不展示重量、不预填重量，并在写入后剥离为 null', async () => {
+    const user = userEvent.setup()
+    const { getLogs } = renderSession({
+      initialChecks: { '1:0:0': true, '1:0:1': true },
+      initialLogs: {
+        '俯卧撑（跪姿可退阶）': [
+          { date: LAST, week: 1, sets: [{ weightKg: 10, reps: 12 }] },
+          { date: TODAY, week: 1, sets: [{ weightKg: 15, reps: 10 }] },
+        ],
+        平板支撑: [{ date: TODAY, week: 1, sets: [{ weightKg: 20, reps: 45 }] }],
+      },
+    })
+
+    // 自重动作不展示旧重量 10kg / 15kg，也不渲染重量输入框
+    expect(screen.getByRole('heading', { name: '俯卧撑（跪姿可退阶）' })).toBeInTheDocument()
+    expect(screen.getByText('上次：12 次 · 1组')).toBeInTheDocument()
+    expect(screen.getByText('10 次')).toBeInTheDocument()
+    expect(screen.queryByText(/15\s*kg/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/重量/)).not.toBeInTheDocument()
+    expect((screen.getByLabelText('第 2 组次数') as HTMLInputElement).value).toBe('10')
+
+    // 编辑第 1 组只显示次数框，保存后把旧 weightKg 一并剥离成 null
+    await user.click(screen.getByRole('button', { name: '编辑第 1 组' }))
+    expect(screen.queryByLabelText(/第 1 组重量/)).not.toBeInTheDocument()
+    const editReps = screen.getByLabelText('第 1 组次数')
+    await user.clear(editReps)
+    await user.type(editReps, '14')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+
+    expect(getLogs()['俯卧撑（跪姿可退阶）'][1].sets).toEqual([{ weightKg: null, reps: 14 }])
+
+    // 第 2 组优先预填今天上一组（14 次），写入后 weightKg 也是 null
+    await user.click(screen.getByRole('button', { name: '完成第 2 组' }))
+    expect(getLogs()['俯卧撑（跪姿可退阶）'][1].sets).toEqual([
+      { weightKg: null, reps: 14 },
+      { weightKg: null, reps: 14 },
+    ])
+
+    // 自动进入平板支撑：同样不展示旧 20kg，完成第 2 组后旧记录的重量也被剥离
+    expect(screen.getByRole('heading', { name: '平板支撑' })).toBeInTheDocument()
+    expect(screen.queryByText(/20\s*kg/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '完成第 2 组' }))
+    expect(getLogs()['平板支撑'][0].sets).toEqual([
+      { weightKg: null, reps: 45 },
+      { weightKg: null, reps: 45 },
+    ])
+  })
+
+  it('同一天再次刷新纪录才再次提示，持平当天最高不重复提示；编辑刷新纪录也会提示', async () => {
+    const user = userEvent.setup()
+    const successSpy = vi.spyOn(toast, 'success')
+    try {
+      renderSession({
+        initialChecks: { '1:0:0': true },
+        initialLogs: {
+          哑铃卧推: [{ date: LAST, week: 1, sets: [{ weightKg: 20, reps: 10 }] }],
+        },
+      })
+
+      // 第 1 组 20kg 持平历史 -> 不提示
+      await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+      expect(successSpy).not.toHaveBeenCalledWith(expect.stringContaining('新纪录'))
+
+      // 第 2 组 22.5kg 首次刷新 -> 提示第 1 次
+      const w2 = screen.getByLabelText('第 2 组重量（kg）')
+      await user.clear(w2)
+      await user.type(w2, '22.5')
+      await user.click(screen.getByRole('button', { name: '完成第 2 组' }))
+      expect(successSpy).toHaveBeenCalledTimes(1)
+      expect(successSpy).toHaveBeenLastCalledWith(expect.stringContaining('新纪录'))
+
+      // 先加一组，使目标变为 4 组，再测第 3 组持平 22.5kg 不提示
+      await user.click(screen.getByRole('button', { name: '加一组' }))
+      await user.click(screen.getByRole('button', { name: '完成第 3 组' }))
+      expect(successSpy).toHaveBeenCalledTimes(1)
+
+      // 第 4 组 25kg 同一天再次刷新 -> 再次提示（第 2 次）
+      const w4 = screen.getByLabelText('第 4 组重量（kg）')
+      await user.clear(w4)
+      await user.type(w4, '25')
+      await user.click(screen.getByRole('button', { name: '完成第 4 组' }))
+      expect(successSpy).toHaveBeenCalledTimes(2)
+
+      // 切回哑铃卧推，编辑第 1 组改为 27.5kg 再次刷新 -> 第 3 次提示
+      await user.click(screen.getAllByRole('button', { name: /哑铃卧推/ })[0])
+      await user.click(screen.getByRole('button', { name: '编辑第 1 组' }))
+      const editW = screen.getByLabelText('第 1 组重量（kg）')
+      await user.clear(editW)
+      await user.type(editW, '27.5')
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      expect(successSpy).toHaveBeenCalledTimes(3)
+    } finally {
+      successSpy.mockRestore()
+    }
+  })
+
+  it('未打卡动作点「加一组」后目标组数 +1，第 3 组不自动打卡且继续休息，第 4 组才打卡推进', async () => {
+    const user = userEvent.setup()
+    const onRestStart = vi.fn()
+    const { getChecks, getActivity } = renderSession({
+      initialChecks: { '1:0:0': true },
+      onRestStart,
+    })
+
+    expect(screen.getByText(/目标 3 组/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '加一组' }))
+    expect(screen.getByText(/目标 4 组/)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('第 1 组重量（kg）'), '20')
+    await user.type(screen.getByLabelText('第 1 组次数'), '10')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+    await user.click(screen.getByRole('button', { name: '完成第 2 组' }))
+    // 原目标是 3 组，加一组后完成第 3 组仍不得自动打卡，且应继续启动休息计时
+    await user.click(screen.getByRole('button', { name: '完成第 3 组' }))
+    expect(getChecks()['1:0:1']).toBeUndefined()
+    expect(getActivity()[TODAY]).toBeUndefined()
+    expect(onRestStart).toHaveBeenCalledTimes(3)
+    expect(screen.getByRole('heading', { name: '哑铃卧推' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '完成第 4 组' })).toBeInTheDocument()
+
+    // 第 4 组才自动打卡并推进到俯卧撑
+    await user.click(screen.getByRole('button', { name: '完成第 4 组' }))
+    expect(getChecks()['1:0:1']).toBe(true)
+    expect(getActivity()[TODAY]).toBe(1)
+    expect(onRestStart).toHaveBeenCalledTimes(3)
+    expect(screen.getByRole('heading', { name: '俯卧撑（跪姿可退阶）' })).toBeInTheDocument()
+  })
+
+  it('编辑已记录组点保存时执行三种负荷校验，不合法时报错且不修改数据', async () => {
+    const user = userEvent.setup()
+    const errorSpy = vi.spyOn(toast, 'error')
+    try {
+      const { getLogs } = renderSession({
+        initialChecks: { '1:0:0': true },
+        initialLogs: {
+          哑铃卧推: [{ date: TODAY, week: 1, sets: [{ weightKg: 20, reps: 10 }] }],
+          '俯卧撑（跪姿可退阶）': [{ date: TODAY, week: 1, sets: [{ weightKg: null, reps: 12 }] }],
+          平板支撑: [{ date: TODAY, week: 1, sets: [{ weightKg: null, reps: 45 }] }],
+        },
+      })
+
+      // 负重：重量改为 0 -> 拦截；次数改为 0 -> 拦截
+      await user.click(screen.getByRole('button', { name: '编辑第 1 组' }))
+      const wInput = screen.getByLabelText('第 1 组重量（kg）')
+      await user.clear(wInput)
+      await user.type(wInput, '0')
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      expect(errorSpy).toHaveBeenLastCalledWith('请填写大于 0 的重量', { id: 'train-validation' })
+      expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
+      expect(getLogs()['哑铃卧推'][0].sets[0]).toEqual({ weightKg: 20, reps: 10 })
+
+      await user.clear(wInput)
+      await user.type(wInput, '20')
+      const rInput = screen.getByLabelText('第 1 组次数')
+      await user.clear(rInput)
+      await user.type(rInput, '0')
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      expect(errorSpy).toHaveBeenLastCalledWith('请填写大于 0 的次数', { id: 'train-validation' })
+      expect(getLogs()['哑铃卧推'][0].sets[0]).toEqual({ weightKg: 20, reps: 10 })
+
+      // 自重：次数清空 -> 拦截
+      await user.click(screen.getAllByRole('button', { name: /俯卧撑/ })[0])
+      await user.click(screen.getByRole('button', { name: '编辑第 1 组' }))
+      await user.clear(screen.getByLabelText('第 1 组次数'))
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      expect(errorSpy).toHaveBeenLastCalledWith('请填写大于 0 的次数', { id: 'train-validation' })
+      expect(getLogs()['俯卧撑（跪姿可退阶）'][0].sets[0]).toEqual({ weightKg: null, reps: 12 })
+
+      // 计时：秒数改为 0 -> 拦截
+      await user.click(screen.getAllByRole('button', { name: /平板支撑/ })[0])
+      await user.click(screen.getByRole('button', { name: '编辑第 1 组' }))
+      const tInput = screen.getByLabelText('第 1 组秒数')
+      await user.clear(tInput)
+      await user.type(tInput, '0')
+      await user.click(screen.getByRole('button', { name: '保存' }))
+      expect(errorSpy).toHaveBeenLastCalledWith('请填写大于 0 的秒数', { id: 'train-validation' })
+      expect(getLogs()['平板支撑'][0].sets[0]).toEqual({ weightKg: null, reps: 45 })
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
+
+  it('展开「这个动作的记录」按负荷类型显示本周统计数据', async () => {
+    const user = userEvent.setup()
+    renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        哑铃卧推: [{ date: TODAY, week: 1, sets: [{ weightKg: 20, reps: 10 }] }],
+        平板支撑: [{ date: TODAY, week: 1, sets: [{ weightKg: null, reps: 45 }, { weightKg: null, reps: 60 }] }],
+      },
+    })
+
+    // 负重：本周容量 / 重量纪录 / 1RM 预测
+    await user.click(screen.getByRole('button', { name: /这个动作的记录/ }))
+    const panel1 = document.getElementById('exercise-history-panel')!
+    expect(within(panel1).getByText('本周容量')).toBeInTheDocument()
+    expect(within(panel1).getByText('200 kg')).toBeInTheDocument()
+    expect(within(panel1).getByText('重量纪录')).toBeInTheDocument()
+    expect(within(panel1).getByText('20 kg')).toBeInTheDocument()
+    expect(within(panel1).getByText('1RM 预测')).toBeInTheDocument()
+
+    // 计时：本周总时长 / 单组最长
+    await user.click(screen.getAllByRole('button', { name: /平板支撑/ })[0])
+    await user.click(screen.getByRole('button', { name: /这个动作的记录/ }))
+    const panel2 = document.getElementById('exercise-history-panel')!
+    expect(within(panel2).getByText('本周总时长')).toBeInTheDocument()
+    expect(within(panel2).getByText('105 秒')).toBeInTheDocument()
+    expect(within(panel2).getByText('单组最长')).toBeInTheDocument()
+    expect(within(panel2).getByText('60 秒')).toBeInTheDocument()
   })
 })
