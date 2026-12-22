@@ -1,0 +1,156 @@
+# 训练页：逐组记录（任务 1）
+
+- 级别：L（视觉）。不动数据层。
+- 分支：`feat/train-session`
+- 状态：方案已由用户确认（2026-12-22），开发中
+- 所属轮次目标：打开 App 后两次点击内开始练今天这节课，练完当场看到比上次强在哪。
+
+## 1. 目标
+
+用户从今日页进入 `#/train/:dayIdx`（0 = 周一），按顺序逐组完成当天的课，最后看到小结。
+
+现在的问题：训练挤在计划页折叠卡里，要做完所有组再开弹窗补填；记组只自动勾选记组动作，热身和拉伸要另外打勾，认真练完的人完成度也可能只有 60%。
+
+## 2. 改动点
+
+### 2.1 路由与外壳（`app/src/pages/Home.tsx`）
+
+- 路径首段为 `train` 时渲染 `TrainSession`，隐藏页头和 Tabs；保留云端读取失败 / 待同步横幅和 `RestTimer`。`Home` 不能卸载。
+- `dayIdx` 不是 0–6 的整数，或当天 `type === 'rest'`：`replace` 到 `/today`。
+- 训练日的「开始今日训练」（含紧凑卡「去训练」）进入 `/train/<今天>`；休息日行为不变。
+
+### 2.2 训练页（新增 `app/src/sections/TrainSession.tsx`）
+
+**步骤**：每个动作一步。`parseSetTarget` 有值的是记组步骤，其余（热身、拉伸、专项运动）是单击完成步骤。
+
+**进入时停在哪一步**：优先「未打卡、当天已有记录但未达目标组数」的步骤，否则第一个未打卡步骤。可从动作列表跳转。
+
+**记组步骤**：
+
+- 每次只填当前组。预填顺序：今天上一组 > 上次训练的同序号组（没有则取上次最后一组）> 空。
+- 负重：重量和次数都 > 0。自重：只填次数。时间类：只填秒数。后两者 `weightKg` 存 `null`，旧记录里的重量也要剥离。
+- 「完成第 N 组」立即写入当天已完成的全部组，不等整个动作做完。
+- 未达目标组数时启动休息计时：`weightGoal === 'lose'` 45 秒，其余 75 秒。
+- 达到目标组数时自动打卡并进入下一个未打卡步骤。已打卡的不重复打卡、不重复加 `activity`。
+- 已完成的组可点开修改或删除；删到 0 组时移除当天记录，但不自动取消打卡。
+- 提供「加一组」「跳过」「不记录，直接完成」。
+- 可折叠区「这个动作的记录」：`SetLogMiniTrend` + 本周容量 / 重量 / 1RM；自重和时间类显示总量 / 单组最佳。
+
+**跳过**：不打卡，去下一个未打卡步骤（到末尾后从头找）；没有其他未打卡步骤时，打开「提前结束」确认。
+
+**新纪录提示**：基线是训练日期之前的历史最大重量。基线为 0（首次练）不提示；同一场内只有再次刷新时才提示，避免首次训练逐组加重时误报。
+
+**日期**：进入训练页时固定当天日期，记录和 `activity` 都用它，跨零点不拆成两天。
+
+**小结**：全部打卡，或确认「提前结束」后显示。内容：完成动作数、总组数、总容量、新纪录、每个记组动作与上次的对比。主按钮「回到今日」用 `replace`。当天已全部打卡时，再次进入直接显示小结，可返回修改记录。
+
+**下周的课**：`weekPlan.startDate` 晚于今天时，顶部提示「这是下周的课，记录会算在今天」。
+
+### 2.3 休息计时（`app/src/components/RestTimer.tsx`）
+
+增加可选的 `raised` 属性，训练页使用，避开底部主按钮。默认位置、`z-40`、safe-area 不变。
+
+### 2.4 纯函数（新增 `app/src/lib/workout.ts`）
+
+以下签名是三个子会话之间的约定，要改须先回报 PM。
+
+```ts
+export interface WorkoutStep {
+  index: number               // 在 day.exercises 中的序号
+  exercise: Exercise
+  kind: 'sets' | 'single'
+  target: SetTarget | null    // kind='sets' 时有值
+  loadType: LoadType | null   // kind='sets' 时有值
+  checked: boolean
+  loggedSets: WorkoutSet[]    // 训练日期当天已记录的组；single 恒为 []
+}
+
+export function checkKey(week: number, dayIdx: number, exIdx: number): string
+export function buildWorkoutSteps(plan: WeekPlan, dayIdx: number, checks: CheckMap, logs: ExerciseLogMap, date: string): WorkoutStep[]
+/** 进入时的步骤；全部打卡返回 null */
+export function initialStepIndex(steps: WorkoutStep[]): number | null
+/** from 之后的下一个未打卡步骤，到末尾后从头找，不含 from；没有返回 null */
+export function nextOpenStepIndex(steps: WorkoutStep[], from: number): number | null
+/** 当前组预填；无来源时两个字段都是 null */
+export function prefillSet(logs: ExerciseLogMap, name: string, date: string, loadType: LoadType, setIndex: number): WorkoutSet
+/** 返回错误文案；通过返回 null */
+export function validateSet(set: WorkoutSet, loadType: LoadType): string | null
+export function appendSet(logs: ExerciseLogMap, name: string, date: string, week: number, set: WorkoutSet, loadType: LoadType): ExerciseLogMap
+export function updateSetAt(logs: ExerciseLogMap, name: string, date: string, index: number, set: WorkoutSet, loadType: LoadType): ExerciseLogMap
+/** 删到 0 组时移除当天记录 */
+export function removeSetAt(logs: ExerciseLogMap, name: string, date: string, index: number): ExerciseLogMap
+/** 打卡；changed=false 表示原本已打卡，调用方不得再加 activity */
+export function markChecked(checks: CheckMap, key: string): { checks: CheckMap; changed: boolean }
+export function restSeconds(goal: WeightGoal | undefined): number
+/** 加入 weightKg 之前判断是否刷新纪录，规则见 2.2 */
+export function isSessionPr(records: ExerciseLogRecord[], date: string, weightKg: number | null): boolean
+
+export interface ExerciseSummary {
+  name: string
+  loadType: LoadType
+  sets: WorkoutSet[]
+  /** 负重=最大重量 kg；自重=单组最多次数；时间类=单组最长秒数 */
+  best: number
+  /** 上一次训练的同口径数值；没有历史为 null */
+  previousBest: number | null
+  isPr: boolean
+}
+export interface WorkoutSummary {
+  doneCount: number
+  totalCount: number
+  setCount: number
+  volumeKg: number            // 只计负重动作
+  exercises: ExerciseSummary[] // 只含当天有记录的记组动作
+}
+export function summarizeWorkout(steps: WorkoutStep[], logs: ExerciseLogMap, date: string): WorkoutSummary
+```
+
+复用 `store.ts` 的 `parseSetTarget`、`inferLoadType`、`upsertExerciseLog`、`removeExerciseLog`、`getLogForDate`、`getLastLogBefore` 和 `setLogTrend.ts`，不重写同类逻辑。全部函数不修改入参。
+
+### 2.5 UI
+
+- 390：顶部为退出、课名、进度；中部为动作名、目标、示范按钮、上次成绩、组列表；底部固定唯一的实心主按钮。当前动作、组列表、主按钮同屏。
+- 重量和次数字号 ≥ 24px（`tabular-nums`），触控高度 ≥ 44px，文字不小于 12px。
+- 1440：左 320px 吸顶动作列表，右侧内容最宽 640px。
+- 卡片用主题变量，不用渐变。主色 = 当前，绿 = 完成，琥珀 = 提醒，红 = 删除。
+- 没有历史时提示「选一个能标准做完、还剩 2–3 次余力的重量」（仅负重动作）。
+- 「提前结束」和删除某组需要二次确认。
+
+## 3. 边界（明确不做）
+
+- 不删计划页现有记组入口（任务 3 处理），不改今日页布局（任务 2 处理）。
+- 不做建议重量、训练总时长、训练中换动作。
+- 不新增依赖或 localStorage key；不改 `store.ts` 的 `CloudState` / `useCloudStorage`、`sync.ts`、`schema.sql`、RLS。
+- 不借机拆 `Home.tsx` / `WeeklyPlan.tsx`。
+
+## 4. 验收标准
+
+1. 完成一组后刷新，该组仍在，并停在同一动作。
+2. 做满目标组数自动打卡；热身、拉伸各点一次即完成。
+3. 一个 5 项的力量日全部完成后，当天计入 5/5。
+4. 重复完成或修改已打卡动作，`activity` 不重复增加。
+5. 计时器不遮挡主按钮；减脂用户默认 45 秒，其余 75 秒。
+6. 断网记录后刷新不丢，恢复网络后同步到云端。
+7. 首次练某动作时逐组加重，不误报新纪录。
+8. 非法地址和休息日地址回到今日页。
+
+验证步骤：
+
+- 单测：`workout.ts` 全部函数；`TrainSession` 逐组写入、恢复、自动打卡、`activity`、三种负荷校验、小结；`Home` 路由。
+- `@smoke`：引导选哑铃 → `#/train/0` → 完成一组 → 刷新仍在。
+- `@offline`：断网完成一组 → 刷新仍在 → 恢复后同步。
+- `@visual`：训练中、小结两态，390 / 1440 × 深浅色，存 `docs/e2e-screenshots/2026-12-22-train-session/`。
+- `lint`、`test:types`、`test`、`build`、`test:e2e`、`test:offline` 全绿。
+
+## 5. 分工
+
+| 子任务 | 内容 | 执行者 |
+|---|---|---|
+| 1a | `lib/workout.ts` + 单测 | 研发子会话 |
+| 1b | `TrainSession`、`Home` 路由、`RestTimer` + 组件测试 | 研发子会话 |
+| 1c | e2e、截图、补测、变异验证 | 独立测试子会话 |
+| 审阅 | 按 `AGENTS.md` §3 双轴 | 未参与实现的子会话 |
+
+## 6. 验收结果
+
+（完成后回填）
