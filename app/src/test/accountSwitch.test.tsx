@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { ThemeProvider } from 'next-themes'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { User } from '@supabase/supabase-js'
 import App from '@/App'
 import { buildWeekPlanFromProfile } from '@/lib/planEngine'
@@ -58,6 +58,11 @@ function renderApp() {
     </ThemeProvider>,
   )
 }
+
+beforeAll(async () => {
+  // 预加载懒加载模块 Home，避免首条用例在全量并行时因首次动态 import 超出 findByText 默认 1s 超时
+  await import('@/pages/Home')
+}, 30_000)
 
 beforeEach(() => {
   localStorage.clear()
