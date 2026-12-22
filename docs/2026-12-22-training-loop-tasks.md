@@ -1,6 +1,6 @@
 # 训练闭环后续任务清单（任务 2–7）
 
-任务 1 见 docs/2026-12-22-train-session-plan.md：1a 计算逻辑已完成，1b 界面已中断、尚无代码，1c 测试与审阅未开始。
+任务 1 已完成，PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)（方案与验收见 `docs/2026-12-22-train-session-plan.md`），下一个是任务 2。
 
 执行顺序：1 → 2 → 3 → 5 → 4 → 6 → 7，逐个合并后再开下一个。任务 3 移除计划页原地记组、任务 7 新增 Profile.trainWeekdays，均已获用户同意。每段 Prompt 自包含，开工时另写各自的方案文档。
 

@@ -2,7 +2,7 @@
 
 - 级别：L（视觉）。不动数据层。
 - 分支：`feat/train-session`
-- 状态：方案已由用户确认（2026-12-22），开发中
+- 状态：已完成，PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)（2026-12-22），待合并
 - 所属轮次目标：打开 App 后两次点击内开始练今天这节课，练完当场看到比上次强在哪。
 
 ## 1. 目标
@@ -165,4 +165,48 @@ export function summarizeWorkout(steps: WorkoutStep[], logs: ExerciseLogMap, dat
 
 ## 6. 验收结果
 
-（完成后回填）
+- **PR**：[#77](https://github.com/Craftr-X/fitnessWeb/pull/77)（分支 `feat/train-session` → `main`）
+
+### §4 验收标准逐条结果
+
+1. **完成一组后刷新，该组仍在，并停在同一动作**：通过（`trainSession.test.tsx` 半完成恢复用例；`@smoke` `e2e/train-session.spec.ts` 完成「哑铃卧推」第 1 组并等待同步落盘后刷新，停在同动作第 2 组且预填第 1 组数据）。
+2. **做满目标组数自动打卡；热身、拉伸各点一次即完成**：通过（`workout.test.ts` + `trainSession.test.tsx` 全链路用例 + `@smoke` `e2e/train-session.spec.ts`）。
+3. **一个 5 项的力量日全部完成后，当天计入 5/5**：通过（`trainSession.test.tsx` 5 项完成后 `checks=5`、`activity=+5`；`@smoke` `e2e/train-session.spec.ts` 校验云端与刷新后均为 `5`；小结 4 张截图均显示 `5/5`）。
+4. **重复完成或修改已打卡动作，`activity` 不重复增加**：通过（`workout.test.ts` `markChecked` + `trainSession.test.tsx`「已打卡动作再加组或改组，activity 不变」）。
+5. **计时器不遮挡主按钮；减脂用户默认 45 秒，其余 75 秒**：通过（`workout.test.ts` `restSeconds`；`restTimer.test.tsx` `raised` 定位与 `stop()`；`trainSession.test.tsx` 与 `home.test.tsx` 验证进入小结停止并隐藏计时器；`visual-train-session.spec.ts` 校验无遮挡并生成 8 张截图）。
+6. **断网记录后刷新不丢，恢复网络后同步到云端**：通过（`@offline` `e2e/train-session.spec.ts`「断网完成一组 → 刷新仍在 → 恢复网络后云端有该组」，且全套 5 条离线用例全过）。
+7. **首次练某动作时逐组加重，不误报新纪录**：通过（`workout.test.ts` `isSessionPr` + `trainSession.test.tsx`「首次训练逐组加重不提示新纪录，超过历史才提示」「同一天再次刷新纪录才再次提示…」）。
+8. **非法地址和休息日地址回到今日页**：通过（`home.test.tsx` 覆盖 `/train/9`、`/train/abc`、`/train/-1`、`/train/0/extra`、休息日 `/train/1` 以及空训练日 `exercises: []`，均自动 `replace` 回 `/today`）。
+
+### 命令与用例统计
+
+- `npm run lint`：通过（0 报错）
+- `npm run test:types`：通过（0 报错）
+- `npm run test`：连续运行 3 次全部通过，每次 **49 个测试文件 / 576 条用例**（含 `workout.test.ts` 47 条、`trainSession.test.tsx` 26 条、`home.test.tsx` 8 条、`restTimer.test.tsx` 4 条、`accountSwitch.test.tsx` 3 条）
+- `npm run build`：通过（3482 个模块，产物构建完成）
+- `npm run test:e2e`（`@smoke`）：**8 条通过**
+- `npm run test:offline`（`@offline`）：**5 条通过**
+- `npx playwright test --grep-invert "@visual"`：**13 条通过**
+- `@visual`（`e2e/visual-train-session.spec.ts`）：**1 条通过**；390 / 1440 × 深浅色训练中与小结共 8 张截图留档于 `docs/e2e-screenshots/2026-12-22-train-session/`
+
+### 变异验证结果
+
+8 项变异（预填顺序、重复计入 activity、减脂休息时长、首练误报纪录、达标自动打卡、删到 0 组移除记录、双击保护、固定训练日期）逐项执行，相关测试均失败，随后已还原产品代码。各变异对应的具体用例未留档。
+
+### 审阅裁定
+
+- 独立双轴审阅通过，**P0 / P1：无**。
+- 已修 3 项小问题（`3a447b3` + `117e370`）：
+  1. `TrainSession` 提前练下周课时，「这个动作的记录」统计起点改从 `sessionDate` 起算，其余情况仍从 `weekPlan.startDate` 起算。
+  2. `Home` 的 `isValidTrain` 增加 `exercises.length > 0`，当天无动作时回到 `/today`。
+  3. `TrainSession` 已打卡动作处于加组输入态时隐藏「加一组」、只留「取消加组」，取消后重新显示。
+- 裁定不改：
+  1. `nextOpenStepIndex` 负数校验（现有调用入口均传有效索引，不会触发）。
+  2. 截图用例 `afterEach` 复位（`beforeEach` 已重置 mock 后端状态）。
+  3. 加组后动作列表的目标组数显示（仅在当前动作主区体现差异，不改列表展示）。
+
+### 偏离项与未做项
+
+- **未做真机实测**：全部端到端与视觉检查均在本地 Chromium + mock Supabase 后端完成，未在真实移动设备或真后端上做人工点检。
+- **测试超时修复偏离**：全量并行时出现过测试超时，已通过预加载和放宽单文件超时修稳，没有改断言（含 `accountSwitch.test.tsx` `beforeAll` 预加载 `Home`、`home.test.tsx` `beforeAll` 预加载 `Onboarding`/`Overview`/`WeeklyPlan`/`TrainSession`，以及 `trainSession.test.tsx` 设 `vi.setConfig({ testTimeout: 15_000 })`）。
+- **实现补充**：按实际交互审查补充了「进入小结（含全部完成、提前结束、查看小结）时调用 `RestTimerHandle.stop()` 停止并隐藏计时器，返回修改不自动恢复」与「空训练日跳转拦截」；上述补充已写入本方案 §2.3 与对应测试。
