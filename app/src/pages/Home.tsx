@@ -81,7 +81,11 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
       : null
   const trainDayPlan = parsedTrainDayIdx !== null ? weekPlan.days[parsedTrainDayIdx] : undefined
   const isValidTrain =
-    isTrainRoute && parsedTrainDayIdx !== null && !!trainDayPlan && trainDayPlan.type !== 'rest'
+    isTrainRoute &&
+    parsedTrainDayIdx !== null &&
+    !!trainDayPlan &&
+    trainDayPlan.type !== 'rest' &&
+    trainDayPlan.exercises.length > 0
   const tab = tabFromPath(location.pathname)
   const setTab = useCallback((next: TabKey) => void navigate(`/${next}`), [navigate])
   // 「开始今日训练」：每次点击 +1，计划区据此把今天那张日卡滚进视口

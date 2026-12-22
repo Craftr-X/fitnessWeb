@@ -240,7 +240,8 @@ export default function TrainSession({
   const lastRec =
     step.kind === 'sets' ? getLastLogBefore(setLogs, step.exercise.name, sessionDate) : undefined
   const records = setLogs[step.exercise.name] ?? []
-  const weekRecords = records.filter((r) => r.date >= weekPlan.startDate)
+  const statsStartDate = isFutureWeek ? sessionDate : weekPlan.startDate
+  const weekRecords = records.filter((r) => r.date >= statsStartDate)
   const trendPoints =
     loadType === 'weighted' ? recentMaxWeightPoints(records, sessionDate, 5) : []
   const allTimeMax = loadType === 'weighted' ? allTimeMaxWeight(records) : 0
@@ -797,7 +798,7 @@ export default function TrainSession({
 
               {/* 次要操作区 */}
               <div className="flex flex-wrap items-center gap-2">
-                {step.kind === 'sets' && (
+                {step.kind === 'sets' && !(step.checked && addingExtra[step.index]) && (
                   <Button
                     type="button"
                     variant="outline"
