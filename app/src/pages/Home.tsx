@@ -45,6 +45,7 @@ const WeeklyPlan = lazy(() => import('@/sections/WeeklyPlan'))
 const BodyData = lazy(() => import('@/sections/BodyData'))
 const Feedback = lazy(() => import('@/sections/Feedback'))
 const Nutrition = lazy(() => import('@/sections/Nutrition'))
+const TrainSession = lazy(() => import('@/sections/TrainSession'))
 
 /** 一级 Tab 与 URL 的对应关系（HashRouter：#/today、#/plan、#/data） */
 const TAB_KEYS = ['today', 'plan', 'data'] as const
@@ -72,6 +73,19 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
   // 导航状态放进 URL（#/today、#/plan、#/data）：刷新能保持，返回键回上一个 Tab 而不是退出应用
   const location = useLocation()
   const navigate = useNavigate()
+  const pathParts = location.pathname.split('/').filter(Boolean)
+  const isTrainRoute = pathParts[0] === 'train'
+  const parsedTrainDayIdx =
+    isTrainRoute && pathParts.length === 2 && /^[0-6]$/.test(pathParts[1])
+      ? Number(pathParts[1])
+      : null
+  const trainDayPlan = parsedTrainDayIdx !== null ? weekPlan.days[parsedTrainDayIdx] : undefined
+  const isValidTrain =
+    isTrainRoute &&
+    parsedTrainDayIdx !== null &&
+    !!trainDayPlan &&
+    trainDayPlan.type !== 'rest' &&
+    trainDayPlan.exercises.length > 0
   const tab = tabFromPath(location.pathname)
   const setTab = useCallback((next: TabKey) => void navigate(`/${next}`), [navigate])
   // 「开始今日训练」：每次点击 +1，计划区据此把今天那张日卡滚进视口
@@ -152,6 +166,14 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     window.addEventListener('online', handleOnline)
     return () => window.removeEventListener('online', handleOnline)
   }, [loadError, syncError, pendingCount, retry])
+
+  // 非法或休息日训练地址自动退回今日页
+  useEffect(() => {
+    if (!ready || needsOnboardingVal || !isTrainRoute) return
+    if (!isValidTrain) {
+      void navigate('/today', { replace: true })
+    }
+  }, [ready, needsOnboardingVal, isTrainRoute, isValidTrain, navigate])
 
   // 把 onboarding 采集的体重落到 weights（逻辑见 store.mergeOnboardingWeight，已单测覆盖）
   const syncWeightFromProfile = (weightKg: number) => {
@@ -292,7 +314,8 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
         />
       </div>
 
-      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
+      {!isTrainRoute && (
+        <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-500 text-white shadow-md shadow-teal-500/30">
             <Dumbbell className="h-5 w-5" />
@@ -338,6 +361,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
           </DropdownMenu>
         </div>
       </header>
+      )}
 
       {/* 退出登录二次确认：防止误触；确认后才走 flush + signOut */}
       <AlertDialog open={signOutOpen} onOpenChange={setSignOutOpen}>
@@ -421,7 +445,33 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
           </div>
         )}
 
-        {/* 导航置于作战卡上方：切换 3 个一级 Tab 时导航栏 Y 轴位置恒定，不再跳动 */}
+        {isTrainRoute ? (
+          isValidTrain && parsedTrainDayIdx !== null ? (
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-20">
+                  <Spinner className="h-6 w-6" />
+                </div>
+              }
+            >
+              <TrainSession
+                key={`${weekPlan.week}:${parsedTrainDayIdx}`}
+                weekPlan={weekPlan}
+                dayIdx={parsedTrainDayIdx}
+                checks={checks}
+                setChecks={setChecks}
+                setLogs={setLogs}
+                setSetLogs={setSetLogs}
+                setActivity={setActivity}
+                profile={profile}
+                onRestStart={(seconds) => restTimerRef.current?.start(seconds)}
+                onRestStop={() => restTimerRef.current?.stop()}
+                onExit={() => void navigate('/today', { replace: true })}
+              />
+            </Suspense>
+          ) : null
+        ) : (
+        /* 导航置于作战卡上方：切换 3 个一级 Tab 时导航栏 Y 轴位置恒定，不再跳动 */
         <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
           {/* 一级导航 5 → 3：总览并入「今日」，每周反馈 / 营养建议降级为弹层 */}
           <TabsList className="mb-4 grid h-11 w-full grid-cols-3 rounded-full bg-card p-1 shadow-sm">
@@ -443,10 +493,12 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
             weeksPersisted={weekPlan.week}
             compact={tab !== 'today'}
             onStart={() => {
+              if (todayPlan.type !== 'rest') {
+                void navigate(`/train/${todayIdx}`)
+                return
+              }
               const target =
-                todayPlan.type === 'rest'
-                  ? (nextTrainDayIndex(weekPlan.days, todayIdx + 1) ?? todayIdx)
-                  : todayIdx
+                nextTrainDayIndex(weekPlan.days, todayIdx + 1) ?? todayIdx
               setTab('plan')
               setPlanFocus((p) => ({ token: p.token + 1, dayIdx: target }))
             }}
@@ -504,6 +556,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
             </TabsContent>
           </Suspense>
         </Tabs>
+        )}
       </main>
 
       {/* 每周反馈（原第 4 个 Tab）：周日的收尾流程，从「今日」或计划页进入即可 */}
@@ -568,7 +621,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
       </Dialog>
 
       {/* 组间休息悬浮计时器（无计时时不渲染） */}
-      <RestTimer ref={restTimerRef} />
+      <RestTimer ref={restTimerRef} raised={isValidTrain} />
     </div>
   )
 }

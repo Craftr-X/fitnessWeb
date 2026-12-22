@@ -227,6 +227,7 @@ describe('可读性约定（防止低对比度类名回流）', () => {
     'src/sections/Overview.tsx',
     'src/sections/BodyData.tsx',
     'src/sections/WeeklyPlan.tsx',
+    'src/sections/TrainSession.tsx',
   ]
   const sourceOf = (f: string) => readFileSync(resolve(process.cwd(), f), 'utf-8')
 
