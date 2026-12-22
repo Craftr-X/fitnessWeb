@@ -48,7 +48,7 @@
 
 ### 2.3 休息计时（`app/src/components/RestTimer.tsx`）
 
-增加可选的 `raised` 属性，训练页使用，避开底部主按钮。默认位置、`z-40`、safe-area 不变。
+增加可选的 `raised` 属性，训练页使用，避开底部主按钮。默认位置、`z-40`、safe-area 不变。进入小结时停止计时。
 
 ### 2.4 纯函数（新增 `app/src/lib/workout.ts`）
 
