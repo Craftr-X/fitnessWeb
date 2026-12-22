@@ -910,3 +910,62 @@ describe('TrainSession · 小结停止休息计时', () => {
     expect(onRestStart).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('TrainSession · 审阅意见修复', () => {
+  it('提前练下周的课时，「这个动作的记录」从今天起算，记一组后展开可见本次统计', async () => {
+    const user = userEvent.setup()
+    const nextWeekPlan: WeekPlan = {
+      ...PLAN_5_ITEMS,
+      week: 2,
+      startDate: '2026-12-28',
+    }
+    renderSession({
+      plan: nextWeekPlan,
+      initialChecks: { '2:0:0': true },
+      initialLogs: {
+        哑铃卧推: [{ date: LAST, week: 1, sets: [{ weightKg: 40, reps: 10 }] }],
+      },
+    })
+
+    expect(screen.getByText(/这是下周的课，记录会算在今天/)).toBeInTheDocument()
+    const wInput = screen.getByLabelText('第 1 组重量（kg）')
+    const rInput = screen.getByLabelText('第 1 组次数')
+    await user.clear(wInput)
+    await user.type(wInput, '20')
+    await user.clear(rInput)
+    await user.type(rInput, '10')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+
+    await user.click(screen.getByRole('button', { name: /这个动作的记录/ }))
+    const panel = document.getElementById('exercise-history-panel')!
+    expect(within(panel).getByText('本周容量')).toBeInTheDocument()
+    expect(within(panel).getByText('200 kg')).toBeInTheDocument()
+    expect(within(panel).getByText('重量纪录')).toBeInTheDocument()
+    expect(within(panel).getByText('20 kg')).toBeInTheDocument()
+  })
+
+  it('已打卡动作正在加组时隐藏「加一组」，仅留「取消加组」；取消后重新显示', async () => {
+    const user = userEvent.setup()
+    renderSession({
+      initialChecks: { '1:0:0': true, '1:0:1': true },
+      initialLogs: {
+        哑铃卧推: [{ date: TODAY, week: 1, sets: [{ weightKg: 20, reps: 10 }] }],
+      },
+    })
+
+    // 切回已打卡的哑铃卧推
+    await user.click(screen.getAllByRole('button', { name: /哑铃卧推/ })[0])
+    expect(screen.getByRole('button', { name: '加一组' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '取消加组' })).not.toBeInTheDocument()
+
+    // 点「加一组」进入加组输入状态：隐藏「加一组」，保留「取消加组」
+    await user.click(screen.getByRole('button', { name: '加一组' }))
+    expect(screen.queryByRole('button', { name: '加一组' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '取消加组' })).toBeInTheDocument()
+
+    // 取消加组后恢复显示「加一组」
+    await user.click(screen.getByRole('button', { name: '取消加组' }))
+    expect(screen.getByRole('button', { name: '加一组' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '取消加组' })).not.toBeInTheDocument()
+  })
+})

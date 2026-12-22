@@ -299,4 +299,23 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
     await user.click(screen.getByRole('button', { name: '完成第 2 组' }))
     expect(await screen.findByRole('timer')).toBeInTheDocument()
   }, 15_000)
+
+  it('当天 exercises 为空的非休息日路由 /train/:dayIdx 回到 /today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-05T10:00:00'))
+
+    const emptyDayPlan = buildWeekPlanFromProfile(BASE_PROFILE, 1, null, '2026-10-05')
+    emptyDayPlan.days[0] = { ...emptyDayPlan.days[0], type: 'strength', exercises: [] }
+    mockCloudState.current = makeStore({ weekPlan: [emptyDayPlan, vi.fn()] })
+
+    render(
+      <MemoryRouter initialEntries={['/train/0']}>
+        <LocationProbe />
+        <Home user={TEST_USER} signOut={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByRole('tablist')).toBeInTheDocument()
+    expect(screen.getByTestId('location-path')).toHaveTextContent('/today')
+  })
 })
