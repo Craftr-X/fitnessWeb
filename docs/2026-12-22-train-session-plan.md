@@ -107,7 +107,17 @@ export function summarizeWorkout(steps: WorkoutStep[], logs: ExerciseLogMap, dat
 
 复用 `store.ts` 的 `parseSetTarget`、`inferLoadType`、`upsertExerciseLog`、`removeExerciseLog`、`getLogForDate`、`getLastLogBefore` 和 `setLogTrend.ts`，不重写同类逻辑。全部函数不修改入参。
 
+1a 完成后确认的口径：
+
+- 新纪录只算负重动作；`previousBest` 只看最近一次训练，不再往前找。
+- `setIndex` 从 0 开始。
+- `loggedSets` 和小结的 `sets` 按原样返回，界面按 `loadType` 决定是否显示重量。
+- 调用 `appendSet` / `updateSetAt` 前必须先过 `validateSet`；`isSessionPr` 传写入本组之前的记录。
+- 同一天同名动作共用一份记录，小结只汇总一次。
+
 ### 2.5 UI
+
+- 「完成第 N 组」忽略双击的第二下（`event.detail > 1`），避免误记一组。
 
 - 390：顶部为退出、课名、进度；中部为动作名、目标、示范按钮、上次成绩、组列表；底部固定唯一的实心主按钮。当前动作、组列表、主按钮同屏。
 - 重量和次数字号 ≥ 24px（`tabular-nums`），触控高度 ≥ 44px，文字不小于 12px。
@@ -141,6 +151,8 @@ export function summarizeWorkout(steps: WorkoutStep[], logs: ExerciseLogMap, dat
 - `@offline`：断网完成一组 → 刷新仍在 → 恢复后同步。
 - `@visual`：训练中、小结两态，390 / 1440 × 深浅色，存 `docs/e2e-screenshots/2026-12-22-train-session/`。
 - `lint`、`test:types`、`test`、`build`、`test:e2e`、`test:offline` 全绿。
+
+附带修复：`accountSwitch.test.tsx` 首条用例在全量并行时偶发超时。单独跑也要约 0.9 秒，接近 `findByText` 默认的 1 秒上限。只改测试，单独提交，不改产品代码。
 
 ## 5. 分工
 
