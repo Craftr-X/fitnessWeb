@@ -461,6 +461,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
                 setActivity={setActivity}
                 profile={profile}
                 onRestStart={(seconds) => restTimerRef.current?.start(seconds)}
+                onRestStop={() => restTimerRef.current?.stop()}
                 onExit={() => void navigate('/today', { replace: true })}
               />
             </Suspense>

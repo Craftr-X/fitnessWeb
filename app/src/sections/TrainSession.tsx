@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { format } from 'date-fns'
 import { toast } from 'sonner'
 import {
@@ -70,6 +70,7 @@ interface Props {
   setActivity: (v: ActivityMap | ((p: ActivityMap) => ActivityMap)) => void
   profile: Profile
   onRestStart?: (seconds?: number) => void
+  onRestStop?: () => void
   onExit: () => void
 }
 
@@ -170,6 +171,7 @@ export default function TrainSession({
   setActivity,
   profile,
   onRestStart,
+  onRestStop,
   onExit,
 }: Props) {
   // 进入训练页时固定当天日期，跨零点不拆成两天
@@ -183,6 +185,13 @@ export default function TrainSession({
 
   const [activeIdx, setActiveIdx] = useState<number>(() => initialStepIndex(steps) ?? 0)
   const [showSummary, setShowSummary] = useState<boolean>(() => initialStepIndex(steps) === null)
+  const prevSummaryRef = useRef(false)
+  useEffect(() => {
+    if (showSummary && !prevSummaryRef.current) {
+      onRestStop?.()
+    }
+    prevSummaryRef.current = showSummary
+  }, [showSummary, onRestStop])
   const [extraTargets, setExtraTargets] = useState<Record<number, number>>({})
   const [addingExtra, setAddingExtra] = useState<Record<number, boolean>>({})
   const [showHistory, setShowHistory] = useState(false)

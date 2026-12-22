@@ -50,6 +50,8 @@ function vibrateFinish(): void {
 export interface RestTimerHandle {
   /** 开始/重置休息倒计时，缺省用默认时长 */
   start: (seconds?: number) => void
+  /** 立即停止并隐藏休息倒计时 */
+  stop: () => void
 }
 
 /**
@@ -72,8 +74,9 @@ export const RestTimer = forwardRef<RestTimerHandle, { raised?: boolean }>(funct
     ref,
     () => ({
       start: (seconds?: number) => start(seconds ?? DEFAULT_REST_SECONDS),
+      stop,
     }),
-    [start],
+    [start, stop],
   )
 
   if (!running) return null
