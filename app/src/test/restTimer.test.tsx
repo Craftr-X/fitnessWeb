@@ -55,4 +55,21 @@ describe('组间休息计时器', () => {
     expect(raisedTimer.className).toContain('safe-area-inset-bottom')
     expect(raisedTimer.className).not.toContain('bottom-[max(1rem,env(safe-area-inset-bottom))]')
   })
+
+  it('stop() 立即停止并隐藏运行中的计时器，不再触发结束振动', () => {
+    vi.useFakeTimers()
+    const vibrate = vi.fn()
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
+
+    const ref = createRef<RestTimerHandle>()
+    render(<RestTimer ref={ref} />)
+    act(() => ref.current!.start(10))
+    expect(screen.getByRole('timer')).toBeInTheDocument()
+
+    act(() => ref.current!.stop())
+    expect(screen.queryByRole('timer')).not.toBeInTheDocument()
+
+    act(() => void vi.advanceTimersByTime(15_000))
+    expect(vibrate).not.toHaveBeenCalled()
+  })
 })

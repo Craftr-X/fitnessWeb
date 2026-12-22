@@ -62,6 +62,7 @@ interface HarnessOptions {
   initialLogs?: ExerciseLogMap
   initialActivity?: ActivityMap
   onRestStart?: (seconds?: number) => void
+  onRestStop?: () => void
   onExit?: () => void
 }
 
@@ -70,6 +71,7 @@ function renderSession(opts: HarnessOptions = {}) {
   let latestLogs: ExerciseLogMap = opts.initialLogs ?? {}
   let latestActivity: ActivityMap = opts.initialActivity ?? {}
   const onRestStart = opts.onRestStart ?? vi.fn()
+  const onRestStop = opts.onRestStop ?? vi.fn()
   const onExit = opts.onExit ?? vi.fn()
 
   const Harness = () => {
@@ -106,6 +108,7 @@ function renderSession(opts: HarnessOptions = {}) {
           }}
           profile={opts.profile ?? BASE_PROFILE}
           onRestStart={onRestStart}
+          onRestStop={onRestStop}
           onExit={onExit}
         />
         {/* 读取最新 activity 防止未使用变量报错 */}
@@ -121,6 +124,7 @@ function renderSession(opts: HarnessOptions = {}) {
   return {
     ...utils,
     onRestStart,
+    onRestStop,
     onExit,
     getChecks: () => latestChecks,
     getLogs: () => latestLogs,
@@ -834,5 +838,75 @@ describe('TrainSession · 补测缺口（跨零点、剥离旧重、同天再破
     expect(within(panel2).getByText('105 秒')).toBeInTheDocument()
     expect(within(panel2).getByText('单组最长')).toBeInTheDocument()
     expect(within(panel2).getByText('60 秒')).toBeInTheDocument()
+  })
+})
+
+describe('TrainSession · 小结停止休息计时', () => {
+  it('全部完成进小结时调用 onRestStop，动作之间不停止；返回修改加组后进「查看小结」再停止', async () => {
+    const user = userEvent.setup()
+    const onRestStart = vi.fn()
+    const onRestStop = vi.fn()
+    renderSession({
+      initialChecks: { '1:0:0': true, '1:0:1': true, '1:0:2': true },
+      initialLogs: {
+        平板支撑: [{ date: TODAY, week: 1, sets: [{ weightKg: null, reps: 45 }] }],
+      },
+      onRestStart,
+      onRestStop,
+    })
+
+    // 未完成动作之间（或加组过程）不调用 onRestStop
+    await user.click(screen.getByRole('button', { name: '加一组' }))
+    await user.click(screen.getByRole('button', { name: '完成第 2 组' }))
+    expect(onRestStart).toHaveBeenCalledTimes(1)
+    expect(onRestStop).not.toHaveBeenCalled()
+
+    // 跳过平板支撑进入拉伸，仍不停止计时
+    await user.click(screen.getByRole('button', { name: '跳过' }))
+    expect(onRestStop).not.toHaveBeenCalled()
+
+    // 切回平板支撑完成第 3 组自动打卡进入拉伸，仍未全部完成，不调用 onRestStop
+    await user.click(screen.getAllByRole('button', { name: /平板支撑/ })[0])
+    await user.click(screen.getByRole('button', { name: '完成第 3 组' }))
+    expect(onRestStop).not.toHaveBeenCalled()
+
+    // 完成最后一项拉伸进入小结 -> 调用 onRestStop
+    await user.click(screen.getByRole('button', { name: '完成这一项' }))
+    expect(screen.getByRole('heading', { name: '今日训练完成' })).toBeInTheDocument()
+    expect(onRestStop).toHaveBeenCalledTimes(1)
+
+    // 返回修改后不自动启动计时，点「查看小结」再次调用 onRestStop
+    await user.click(screen.getByRole('button', { name: '返回修改' }))
+    expect(onRestStart).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: '查看小结' }))
+    expect(onRestStop).toHaveBeenCalledTimes(2)
+  }, 15_000)
+
+  it('提前结束进入小结时调用 onRestStop；返回修改后再完成一组照常启动 onRestStart', async () => {
+    const user = userEvent.setup()
+    const onRestStart = vi.fn()
+    const onRestStop = vi.fn()
+    renderSession({
+      initialChecks: { '1:0:0': true },
+      onRestStart,
+      onRestStop,
+    })
+
+    await user.type(screen.getByLabelText('第 1 组重量（kg）'), '20')
+    await user.type(screen.getByLabelText('第 1 组次数'), '10')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+    expect(onRestStart).toHaveBeenCalledTimes(1)
+    expect(onRestStop).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: '提前结束' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: '确认结束' }))
+    expect(onRestStop).toHaveBeenCalledTimes(1)
+
+    // 返回修改不恢复计时，再完成第 2 组时照常启动
+    await user.click(screen.getByRole('button', { name: '返回修改' }))
+    expect(onRestStart).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: '完成第 2 组' }))
+    expect(onRestStart).toHaveBeenCalledTimes(2)
   })
 })
