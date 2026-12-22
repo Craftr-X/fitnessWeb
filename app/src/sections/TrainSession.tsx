@@ -200,6 +200,7 @@ export default function TrainSession({
   const doneCount = steps.filter((s) => s.checked).length
   const totalCount = steps.length
   const allDone = totalCount > 0 && doneCount === totalCount
+  const hasAnyLoggedSets = steps.some((s) => s.loggedSets.length > 0)
 
   const summary = useMemo(
     () => summarizeWorkout(steps, setLogs, sessionDate),
@@ -376,9 +377,7 @@ export default function TrainSession({
     const idx = deleteSetIdx
     setSetLogs((prev) => removeSetAt(prev, step.exercise.name, sessionDate, idx))
     setDeleteSetIdx(null)
-    if (editing?.stepIdx === step.index && editing.setIdx === idx) {
-      setEditing(null)
-    }
+    setEditing(null)
   }
 
   const repsLabel = loadType === 'timed' ? '秒数' : '次数'
@@ -683,7 +682,10 @@ export default function TrainSession({
                                 type="button"
                                 variant="secondary"
                                 className="min-h-11"
-                                onClick={() => handleSaveEdit(idx)}
+                                onClick={(e) => {
+                                  if (e.detail > 1) return
+                                  handleSaveEdit(idx)
+                                }}
                               >
                                 保存
                               </Button>
@@ -812,7 +814,10 @@ export default function TrainSession({
                   <Button
                     type="button"
                     variant="ghost"
-                    onClick={handleCompleteSingle}
+                    onClick={(e) => {
+                      if (e.detail > 1) return
+                      handleCompleteSingle()
+                    }}
                     className="min-h-11"
                   >
                     不记录，直接完成
@@ -830,7 +835,7 @@ export default function TrainSession({
                     取消加组
                   </Button>
                 )}
-                {doneCount > 0 && !allDone && (
+                {!allDone && (doneCount > 0 || hasAnyLoggedSets) && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -939,7 +944,10 @@ export default function TrainSession({
           ) : !step.checked ? (
             <Button
               type="button"
-              onClick={handleCompleteSingle}
+              onClick={(e) => {
+                if (e.detail > 1) return
+                handleCompleteSingle()
+              }}
               className="min-h-12 w-full text-base font-semibold"
             >
               完成这一项
@@ -982,7 +990,10 @@ export default function TrainSession({
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-11">取消</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleConfirmDeleteSet}
+              onClick={(e) => {
+                if (e.detail > 1) return
+                handleConfirmDeleteSet()
+              }}
               className="min-h-11 bg-destructive text-white hover:bg-destructive/90"
             >
               确认删除
