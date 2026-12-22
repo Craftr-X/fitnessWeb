@@ -493,3 +493,97 @@ describe('TrainSession · 跳过、提前结束、小结、返回修改与下周
     expect(screen.getByText('这是下周的课，记录会算在今天')).toBeInTheDocument()
   })
 })
+
+describe('TrainSession · 审阅回归（双击、删组错位与零打卡提前结束）', () => {
+  it('双击最后一组不误打卡下一项；「完成这一项」「不记录，直接完成」「保存」均忽略 detail > 1', () => {
+    const s1 = renderSession({
+      initialChecks: { '1:0:0': true, '1:0:1': true, '1:0:2': true },
+      initialLogs: {
+        平板支撑: [{ date: TODAY, week: 1, sets: [{ weightKg: null, reps: 45 }] }],
+      },
+    })
+
+    // 平板支撑最后第 2 组：先 detail=1 完成第 2 组（进入胸部静态拉伸），紧接着 detail=2 落在「完成这一项」上
+    fireEvent.change(screen.getByLabelText('第 2 组秒数'), { target: { value: '45' } })
+    fireEvent.click(screen.getByRole('button', { name: '完成第 2 组' }), { detail: 1 })
+    expect(screen.getByRole('heading', { name: '胸部静态拉伸' })).toBeInTheDocument()
+
+    // 双击的第二下（detail: 2）落在「完成这一项」上：不得误打卡胸部静态拉伸
+    fireEvent.click(screen.getByRole('button', { name: '完成这一项' }), { detail: 2 })
+    expect(s1.getChecks()['1:0:4']).toBeUndefined()
+    expect(screen.getByRole('heading', { name: '胸部静态拉伸' })).toBeInTheDocument()
+    s1.unmount()
+
+    // 测试「不记录，直接完成」与「保存」的 detail > 1 守卫
+    const s2 = renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        哑铃卧推: [{ date: TODAY, week: 1, sets: [{ weightKg: 20, reps: 10 }] }],
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '不记录，直接完成' }), { detail: 2 })
+    expect(s2.getChecks()['1:0:1']).toBeUndefined()
+
+    fireEvent.click(screen.getByRole('button', { name: '编辑第 1 组' }))
+    fireEvent.change(screen.getByLabelText('第 1 组重量（kg）'), { target: { value: '99' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存' }), { detail: 2 })
+    expect(s2.getLogs()['哑铃卧推'][0].sets[0].weightKg).toBe(20)
+    s2.unmount()
+  })
+
+  it('编辑第 2 组时删除第 1 组，立即关闭编辑状态，避免误改原第 3 组', async () => {
+    const user = userEvent.setup()
+    const { getLogs } = renderSession({
+      initialChecks: { '1:0:0': true, '1:0:1': true },
+      initialLogs: {
+        哑铃卧推: [
+          {
+            date: TODAY,
+            week: 1,
+            sets: [
+              { weightKg: 20, reps: 10 },
+              { weightKg: 25, reps: 8 },
+              { weightKg: 30, reps: 6 },
+            ],
+          },
+        ],
+      },
+    })
+
+    await user.click(screen.getAllByRole('button', { name: /哑铃卧推/ })[0])
+    await user.click(screen.getByRole('button', { name: '编辑第 2 组' }))
+    expect(screen.getByRole('button', { name: '保存' })).toBeInTheDocument()
+
+    // 删除第 1 组
+    await user.click(screen.getByRole('button', { name: '删除第 1 组' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: '确认删除' }))
+
+    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
+    expect(getLogs()['哑铃卧推'][0].sets).toEqual([
+      { weightKg: 25, reps: 8 },
+      { weightKg: 30, reps: 6 },
+    ])
+  })
+
+  it('有组记录但打卡数为 0 时也显示「提前结束」，且可正常进入小结', async () => {
+    const user = userEvent.setup()
+    renderSession()
+
+    // 跳过热身 -> 哑铃卧推（此时 doneCount === 0）
+    await user.click(screen.getByRole('button', { name: '跳过' }))
+    expect(screen.queryByRole('button', { name: '提前结束' })).not.toBeInTheDocument()
+
+    // 完成第 1 组（有组记录，但未达 3 组，doneCount 仍为 0）
+    await user.type(screen.getByLabelText('第 1 组重量（kg）'), '20')
+    await user.type(screen.getByLabelText('第 1 组次数'), '10')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+
+    // 应出现「提前结束」并可进小结
+    await user.click(screen.getByRole('button', { name: '提前结束' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: '确认结束' }))
+    expect(screen.getAllByText('0/5').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('200 kg')).toBeInTheDocument()
+  })
+})
