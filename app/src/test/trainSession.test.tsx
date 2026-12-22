@@ -16,6 +16,8 @@ vi.mock('@/lib/celebrate', async (importOriginal) => ({
   celebrateDayDone: celebrateDayDoneMock,
 }))
 
+vi.setConfig({ testTimeout: 15_000 })
+
 const TODAY = '2026-12-21' // 周一
 const LAST = '2026-12-14'
 
@@ -247,7 +249,7 @@ describe('TrainSession · 自动打卡、5 项闭环与 activity 计数', () => 
     expect(getActivity()[TODAY]).toBe(5)
     expect(celebrateDayDoneMock).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: '回到今日' })).toBeInTheDocument()
-  }, 15_000)
+  })
 
   it('已打卡动作再加组或改组，activity 不变', async () => {
     const user = userEvent.setup()
@@ -880,7 +882,7 @@ describe('TrainSession · 小结停止休息计时', () => {
     expect(onRestStart).toHaveBeenCalledTimes(1)
     await user.click(screen.getByRole('button', { name: '查看小结' }))
     expect(onRestStop).toHaveBeenCalledTimes(2)
-  }, 15_000)
+  })
 
   it('提前结束进入小结时调用 onRestStop；返回修改后再完成一组照常启动 onRestStart', async () => {
     const user = userEvent.setup()

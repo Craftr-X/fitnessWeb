@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, useLocation } from 'react-router'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -73,6 +73,16 @@ function LocationProbe() {
 }
 
 describe('Home · 启动闸门、读失败守卫与退出行为', () => {
+  beforeAll(async () => {
+    // 预加载用例会渲染的懒加载模块，避免全量并行时首次动态 import 超出 findBy 默认 1s 超时
+    await Promise.all([
+      import('@/pages/Onboarding'),
+      import('@/sections/Overview'),
+      import('@/sections/WeeklyPlan'),
+      import('@/sections/TrainSession'),
+    ])
+  }, 30_000)
+
   afterEach(() => {
     mockCloudState.current = null
     mockClearUserCache.mockReset()
