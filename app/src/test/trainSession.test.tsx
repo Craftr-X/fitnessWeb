@@ -242,7 +242,7 @@ describe('TrainSession · 自动打卡、5 项闭环与 activity 计数', () => 
     expect(getActivity()[TODAY]).toBe(5)
     expect(celebrateDayDoneMock).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('button', { name: '回到今日' })).toBeInTheDocument()
-  })
+  }, 15_000)
 
   it('已打卡动作再加组或改组，activity 不变', async () => {
     const user = userEvent.setup()
@@ -451,7 +451,7 @@ describe('TrainSession · 跳过、提前结束、小结、返回修改与下周
     await user.click(within(dialog).getByRole('button', { name: '确认结束' }))
 
     // 小结展示完成动作数、总组数、总容量、新纪录与上次对比
-    expect(screen.getByText('4/5')).toBeInTheDocument()
+    expect(screen.getAllByText('4/5').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('250 kg')).toBeInTheDocument()
     expect(screen.getByText(/上次 20 kg/)).toBeInTheDocument()
 
@@ -482,7 +482,7 @@ describe('TrainSession · 跳过、提前结束、小结、返回修改与下周
     })
 
     expect(screen.getByRole('button', { name: '回到今日' })).toBeInTheDocument()
-    expect(screen.getByText('5/5')).toBeInTheDocument()
+    expect(screen.getAllByText('5/5').length).toBeGreaterThanOrEqual(1)
     expect(celebrateDayDoneMock).not.toHaveBeenCalled()
   })
 

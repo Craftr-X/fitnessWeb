@@ -57,7 +57,10 @@ export interface RestTimerHandle {
  * 挂载在 Home 层（而非 WeeklyPlan 内）——Radix Tabs 切走会卸载子树，
  * 挂在 Home 才能保证切 tab 查数据时计时不中断。
  */
-export const RestTimer = forwardRef<RestTimerHandle>(function RestTimer(_props, ref) {
+export const RestTimer = forwardRef<RestTimerHandle, { raised?: boolean }>(function RestTimer(
+  { raised = false },
+  ref,
+) {
   const countdown = useCountdown(() => {
     playFinishBeep()
     vibrateFinish()
@@ -77,7 +80,11 @@ export const RestTimer = forwardRef<RestTimerHandle>(function RestTimer(_props, 
 
   return (
     <div
-      className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 z-40 max-w-[calc(100vw-1.5rem)] -translate-x-1/2"
+      className={`fixed left-1/2 z-40 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 ${
+        raised
+          ? 'bottom-[calc(5.5rem+env(safe-area-inset-bottom))]'
+          : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+      }`}
       role="timer"
       aria-label={`组间休息剩余 ${formatSeconds(remaining)}`}
     >
