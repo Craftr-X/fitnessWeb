@@ -87,7 +87,10 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     trainDayPlan.type !== 'rest' &&
     trainDayPlan.exercises.length > 0
   const tab = tabFromPath(location.pathname)
-  const setTab = useCallback((next: TabKey) => void navigate(`/${next}`), [navigate])
+  const setTab = useCallback((next: TabKey) => {
+    if (next !== 'data') setFocusWeightToken(0)
+    void navigate(`/${next}`)
+  }, [navigate])
   // 「开始今日训练」：每次点击 +1，计划区据此把今天那张日卡滚进视口
   // token 递增触发滚动；dayIdx 指向要展开/滚到的日（休息日会导向下次训练）
   const [planFocus, setPlanFocus] = useState({ token: 0, dayIdx: 0 })
@@ -584,6 +587,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
                 weekPlan={weekPlan}
                 checks={checks}
                 focusWeightToken={focusWeightToken}
+                onWeightFocused={() => setFocusWeightToken(0)}
               />
             </TabsContent>
           </Suspense>

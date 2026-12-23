@@ -111,7 +111,7 @@ export default function Overview({
                 !isRest && d.exercises.every((_, ei) => !!checks[checkKey(weekPlan.week, di, ei)])
               const anyDone =
                 !isRest && d.exercises.some((_, ei) => !!checks[checkKey(weekPlan.week, di, ei)])
-              const isToday = di === resolvedTodayIdx
+              const isToday = resolvedState.kind !== 'future' && di === resolvedTodayIdx
               const statusText = allDone ? '已完成' : isRest ? '休息' : anyDone ? '进行中' : '待练'
 
               return (
@@ -224,7 +224,7 @@ export default function Overview({
           <Button
             variant="outline"
             size="sm"
-            className="min-h-9 shrink-0"
+            className="min-h-10 shrink-0"
             onClick={() => onLogWeight?.()}
           >
             记一笔

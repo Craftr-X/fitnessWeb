@@ -47,6 +47,7 @@ interface Props {
   checks?: CheckMap
   /** 从今日页「记一笔」进入时递增，触发自动聚焦 #bd-weight */
   focusWeightToken?: number
+  onWeightFocused?: () => void
 }
 
 /**
@@ -143,6 +144,7 @@ export default function BodyData({
   weekPlan,
   checks,
   focusWeightToken,
+  onWeightFocused,
 }: Props) {
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [time, setTime] = useState(format(new Date(), 'HH:mm'))
@@ -157,7 +159,8 @@ export default function BodyData({
     if (!el) return
     el.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
     el.focus()
-  }, [focusWeightToken])
+    onWeightFocused?.()
+  }, [focusWeightToken, onWeightFocused])
 
   const sorted = useMemo(
     () => [...weights].sort(compareWeightEntries),
