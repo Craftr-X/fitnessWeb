@@ -971,3 +971,144 @@ describe('TrainSession · 审阅意见修复', () => {
     expect(screen.queryByRole('button', { name: '取消加组' })).not.toBeInTheDocument()
   })
 })
+
+describe('TrainSession · 补齐旧弹窗迁移对照缺口（趋势、自重统计、跨周、编辑取消、删至0组保留历史）', () => {
+  it('「这个动作的记录」展示迷你趋势：1 次历史带 PR 徽标，≥2 次展示最近场次折线且非最高无 PR', async () => {
+    const user = userEvent.setup()
+    const s1 = renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        哑铃卧推: [{ date: LAST, week: 1, sets: [{ weightKg: 20, reps: 10 }] }],
+      },
+    })
+    await user.click(screen.getByRole('button', { name: /这个动作的记录/ }))
+    const panel1 = document.getElementById('exercise-history-panel')!
+    expect(within(panel1).getByTestId('setlog-mini-trend')).toBeInTheDocument()
+    expect(within(panel1).getByText('仅 1 次记录')).toBeInTheDocument()
+    expect(within(panel1).getByTestId('setlog-pr-badge')).toBeInTheDocument()
+    s1.unmount()
+
+    renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        哑铃卧推: [
+          { date: '2026-12-07', week: 1, sets: [{ weightKg: 25, reps: 8 }] },
+          { date: LAST, week: 2, sets: [{ weightKg: 20, reps: 10 }] },
+        ],
+      },
+    })
+    await user.click(screen.getByRole('button', { name: /这个动作的记录/ }))
+    const panel2 = document.getElementById('exercise-history-panel')!
+    expect(within(panel2).getByTestId('setlog-mini-trend')).toBeInTheDocument()
+    expect(within(panel2).getByText('最近 2 次')).toBeInTheDocument()
+    expect(within(panel2).queryByTestId('setlog-pr-badge')).not.toBeInTheDocument()
+  })
+
+  it('自重动作「这个动作的记录」显示本周总次数与单组最多，记组保存后统计实时更新', async () => {
+    const user = userEvent.setup()
+    renderSession({
+      initialChecks: { '1:0:0': true, '1:0:1': true },
+      initialLogs: {
+        '俯卧撑（跪姿可退阶）': [
+          {
+            date: '2026-12-22',
+            week: 1,
+            sets: [
+              { weightKg: null, reps: 10 },
+              { weightKg: null, reps: 12 },
+            ],
+          },
+        ],
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: /这个动作的记录/ }))
+    const panelBefore = document.getElementById('exercise-history-panel')!
+    expect(within(panelBefore).getByText('本周总次数')).toBeInTheDocument()
+    expect(within(panelBefore).getByText('22 次')).toBeInTheDocument()
+    expect(within(panelBefore).getByText('单组最多')).toBeInTheDocument()
+    expect(within(panelBefore).getByText('12 次')).toBeInTheDocument()
+    expect(within(panelBefore).queryByText('本周容量')).not.toBeInTheDocument()
+
+    // 今天再记第 1 组 15 次，统计更新为总 37 次 / 单组最多 15 次
+    const repsInput = screen.getByLabelText('第 1 组次数')
+    await user.clear(repsInput)
+    await user.type(repsInput, '15')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+
+    const panelAfter = document.getElementById('exercise-history-panel')!
+    expect(within(panelAfter).getByText('37 次')).toBeInTheDocument()
+    expect(within(panelAfter).getByText('15 次')).toBeInTheDocument()
+  })
+
+  it('跨周保存新记录不清空第 1 周记录，两条不同日期记录共存', async () => {
+    const user = userEvent.setup()
+    const { getLogs } = renderSession({
+      plan: { ...PLAN_5_ITEMS, week: 2, startDate: TODAY },
+      initialChecks: { '2:0:0': true },
+      initialLogs: {
+        哑铃卧推: [{ date: LAST, week: 1, sets: [{ weightKg: 60, reps: 8 }] }],
+      },
+    })
+
+    const w1 = screen.getByLabelText('第 1 组重量（kg）')
+    const r1 = screen.getByLabelText('第 1 组次数')
+    await user.clear(w1)
+    await user.type(w1, '62.5')
+    await user.clear(r1)
+    await user.type(r1, '8')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+
+    expect(getLogs()['哑铃卧推']).toEqual([
+      { date: LAST, week: 1, sets: [{ weightKg: 60, reps: 8 }] },
+      { date: TODAY, week: 2, sets: [{ weightKg: 62.5, reps: 8 }] },
+    ])
+  })
+
+  it('编辑某组修改数值后点「取消」丢弃草稿，保留原值', async () => {
+    const user = userEvent.setup()
+    const { getLogs } = renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        哑铃卧推: [{ date: TODAY, week: 1, sets: [{ weightKg: 20, reps: 10 }] }],
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: '编辑第 1 组' }))
+    const wInput = screen.getByLabelText('第 1 组重量（kg）')
+    const rInput = screen.getByLabelText('第 1 组次数')
+    await user.clear(wInput)
+    await user.type(wInput, '35')
+    await user.clear(rInput)
+    await user.type(rInput, '15')
+    await user.click(screen.getByRole('button', { name: '取消' }))
+
+    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument()
+    expect(screen.getByText('20 kg × 10 次')).toBeInTheDocument()
+    expect(getLogs()['哑铃卧推'][0].sets).toEqual([{ weightKg: 20, reps: 10 }])
+  })
+
+  it('有历史记录时删到 0 组仅移除今天记录、保留历史并恢复「上次」预填提示', async () => {
+    const user = userEvent.setup()
+    const { getLogs } = renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        哑铃卧推: [
+          { date: LAST, week: 1, sets: [{ weightKg: 15, reps: 8 }] },
+          { date: TODAY, week: 1, sets: [{ weightKg: 20, reps: 10 }] },
+        ],
+      },
+    })
+
+    expect(screen.getByText('已完成 1 组')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '删除第 1 组' }))
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: '确认删除' }))
+
+    expect(getLogs()['哑铃卧推']).toEqual([{ date: LAST, week: 1, sets: [{ weightKg: 15, reps: 8 }] }])
+    expect(screen.queryByText(/已完成 \d+ 组/)).not.toBeInTheDocument()
+    expect(screen.getByText('上次：15kg×8 · 1组')).toBeInTheDocument()
+    expect((screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement).value).toBe('15')
+    expect((screen.getByLabelText('第 1 组次数') as HTMLInputElement).value).toBe('8')
+  })
+})
