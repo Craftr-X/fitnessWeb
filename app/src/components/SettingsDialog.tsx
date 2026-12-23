@@ -93,7 +93,7 @@ export default function SettingsDialog({
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto sm:max-w-sm"
         onEscapeKeyDown={(e) => {
-          if (document.activeElement?.id === 'settings-height') {
+          if (document.activeElement?.id === 'settings-height' && heightDraft !== null) {
             e.preventDefault()
           }
         }}
@@ -132,7 +132,7 @@ export default function SettingsDialog({
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.currentTarget.blur()
-                    } else if (e.key === 'Escape') {
+                    } else if (e.key === 'Escape' && heightDraft !== null) {
                       e.stopPropagation()
                       cancelingHeightRef.current = true
                       setHeightDraft(null)
