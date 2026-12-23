@@ -338,6 +338,7 @@ describe('Overview · 7 天条、体重唯一性、反馈入口与互动入口',
       />,
     )
     expect(screen.queryByRole('button', { name: /本周反馈/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /今天/ })).not.toBeInTheDocument()
 
     const w1 = makePlan({ week: 1 })
     rerender(

@@ -273,6 +273,12 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
     expect(await screen.findByText('本周 vs 上周', {}, { timeout: 5000 })).toBeInTheDocument()
     expect(screen.getByTestId('location-path')).toHaveTextContent('/data')
     expect(document.activeElement?.id).toBe('bd-weight')
+
+    // 切回今日再手动点「数据」Tab 时，不应再次自动聚焦 #bd-weight
+    await user.click(screen.getByRole('tab', { name: '今日' }))
+    await user.click(screen.getByRole('tab', { name: '数据' }))
+    expect(await screen.findByText('本周 vs 上周', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(document.activeElement?.id).not.toBe('bd-weight')
   })
 
   it('训练页进入小结时停止并隐藏 RestTimer，返回修改不恢复，再完成一组照常启动', async () => {
