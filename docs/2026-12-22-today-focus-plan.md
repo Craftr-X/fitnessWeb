@@ -3,7 +3,7 @@
 - **级别**：L（视觉）。不动数据层。
 - **分支**：`feat/today-focus`
 - **前置**：任务 1（`#/train/:dayIdx`、`TrainSession.tsx`、`lib/workout.ts`）已随 PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) 合入 `main`（`6bcc401`）。
-- **状态**：已确认，进行中（2026-12-22）。
+- **状态**：已完成开发、独立测试、变异验证、独立双轴审阅与全量本地门禁，待用户合并（2026-12-23）。
 
 ---
 
@@ -175,3 +175,47 @@
 2. **第 1 周周日零打卡新用户的反馈入口**：延续 `p1Batch2`「不对第 1 周周日零打卡新用户展示紧迫型周日催交卡片」原则，此场景不渲染周日反馈卡片，但仍保留与其他日子一致的低调「填写本周反馈」次按钮——确保 `feedback-preview.spec.ts` 在周日执行时也能找到入口且不催新用户。
 3. **「体重只出现一次」与蛋白质计算回退**：今日页的「一行最近体重」仅展示 `weights` 实际记录（无记录显示「暂无体重记录」，不回退展示 `profile.weightKg`）；「一行蛋白质目标」沿用 `latest?.weight ?? profile.weightKg ?? 0` 计算克数（若两者皆无才提示先记录体重），页面上仅在「一行最近体重」展示体重数值。
 4. **7 天状态条位置与「下周已就绪」点击行为**：7 天状态条置于今日课卡下方（桌面端同在左栏 `7/12`），避免撑高今日课卡影响 390×844 首屏；`weekPlan.startDate > today` 时 7 天状态条仍可点击跳到计划页预览下周，仅隐藏全部反馈入口。
+
+---
+
+## 8. 验收结果
+
+- **分支 / PR**：`feat/today-focus`（待发起 PR 并由用户合并）
+
+### §5.1 验收标准逐条结果
+
+1. **训练日两次点击内进入训练**：通过（`TodayHero` `ready`/`in_progress` 态单次点击「开始训练」或「继续训练 x/y」进入 `#/train/:dayIdx`，`todayFocus.test.tsx` + `home.test.tsx` + `visual-today-focus.spec.ts` 验证）。
+2. **进行中显示「继续训练 x/y」，完成后无主按钮**：通过（`workout.test.ts` + `todayFocus.test.tsx` 校验 `done` 态显示「今天练完了」、摘要与次按钮「查看记录」，`data-variant="default"` 为 0；`visual-today-focus.spec.ts` 浏览器几何校验 `expectPrimary: false`）。
+3. **普通休息日无「去练」主按钮，首周零打卡休息日显示「现在就练第一课」**：通过（`workout.test.ts`、`uiPolish.test.tsx`、`p1Batch2.test.tsx`、`todayFocus.test.tsx`、`home.test.tsx`、`visual-today-focus.spec.ts`）。
+4. **下周计划（`weekPlan.startDate > today`）不显示今日课且隐藏反馈入口**：通过（`workout.test.ts`、`todayFocus.test.tsx`、`home.test.tsx`、`e2e/feedback-preview.spec.ts`、`visual-today-focus.spec.ts`）。
+5. **体重在今日页只出现一次，「记一笔」聚焦 `#bd-weight`**：通过（`todayFocus.test.tsx` 验证空体重不回退展示 `profile.weightKg` 且单页面仅一处体重数值；`home.test.tsx` 验证点击「记一笔」跳 `/data` 聚焦 `#bd-weight`，切回再手动切回 `/data` 不再误聚焦）。
+6. **功能迁移与进行中提示条**：通过（`SettingsDialog` 身高校验与 Esc 行为在 `p2Batch5.test.tsx` 验证；页头菜单「重新定制计划」在 `home.test.tsx` 与 `core-flows.spec.ts` 验证；`WeekCompareCard` 置顶 `BodyData` 且无反馈按钮在 `uiPolish.test.tsx` 与 `todayFocus.test.tsx` 验证；计划/数据页进行中条在 `home.test.tsx` 验证）。
+7. **多端响应式与几何验收**：通过（`visual-today-focus.spec.ts` 在真实 Chromium 下校验 5 态 `390×844` 今日课卡与主按钮完整在首屏 `bottom <= 844`，且 `390` / `768` / `1440` 均无横向滚动）。
+
+### 命令与用例统计（最终修改后全部重跑通过）
+
+- `npm run lint`：通过（0 error）
+- `npm run test:types`：通过（0 error）
+- `npm run test`：通过（**50 个测试文件 / 616 条用例**，含 `workout.test.ts` 73 条、`todayFocus.test.tsx` 13 条、`home.test.tsx` 13 条、`uiPolish.test.tsx` 13 条、`p1Batch2.test.tsx` 12 条、`p1Batch3.test.tsx` 11 条、`p2Batch5.test.tsx` 8 条、`overview.transformation.test.tsx` 3 条）
+- `npm run build`：通过（3482 个模块，构建耗时 14.66s）
+- `npm run test:e2e`（`@smoke`）：**8 条通过**（48.7s）
+- `npm run test:offline`（`@offline`）：**5 条通过**（59.7s）
+- `npm run test:visual`（`@visual`）：**8 条通过**（1.7m）；5 态 × 390/1440 × 深浅色共 **20 张截图** 留档于 `docs/e2e-screenshots/2026-12-22-today/`（无关既有截图已 `git checkout` 还原）。
+
+### 独立测试与变异验证
+
+- 独立测试代理完成 9 条边界/集成补测，并对 7 项核心逻辑做单点变异（`startDate > today` 优先级、忽略 `loggedSets`、`first_week_rest` 漏判 `weekDone === 0`、`findNextIncompleteDay` 漏回绕、`getFeedbackEntryState` `future` 返回、第 1 周周日零打卡误返回大卡、`Home` 进行中条误显示），对应单测全部失败捕获，随后完整还原产品代码。
+
+### 独立审阅裁定
+
+- 独立高档审阅代理按 Standards + Spec 双轴审阅通过，**P0 / P1：无**。
+- 裁定并已修复 1 项 P2 与 2 项 P3：
+  1. **P2**：离开或完成聚焦后重置 `focusWeightToken`（`Home.tsx` + `BodyData.tsx` `onWeightFocused`），避免后续手动切回「数据」Tab 时再次误聚焦滚动。
+  2. **P3**：`future` 态下 7 天状态条不标注 `（今天）`；「记一笔」按钮触控高度统一为 `min-h-10`。
+- 另外在 `test:visual` 实测中发现并修复 `SettingsDialog` 打开自动聚焦身高输入框导致未编辑草稿时按 `Esc` 无法关闭弹层的问题（仅当 `heightDraft !== null` 时拦截 `Esc` 撤销草稿）。
+
+### 偏离项与未做项
+
+- **未做真机实测**：端到端与视觉验证均在本地 Chromium + mock Supabase 后端完成，未在真实移动设备或真后端做人工点检。
+- **沙盒环境执行方式**：本地验证中 `npm` 与 Playwright 拉起服务在 Windows 沙盒受 `readlink` 权限限制，改为直接调用 `node ./node_modules/...` 或在沙盒外执行 `npm run test:e2e` / `test:offline` / `test:visual`，不影响 CI 标准脚本。
+
