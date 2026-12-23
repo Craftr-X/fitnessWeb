@@ -79,6 +79,7 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
       import('@/pages/Onboarding'),
       import('@/sections/Overview'),
       import('@/sections/WeeklyPlan'),
+      import('@/sections/BodyData'),
       import('@/sections/TrainSession'),
     ])
   }, 30_000)
@@ -190,7 +191,7 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
     }
   })
 
-  it('训练日点「开始今日训练」进入当天训练页；loadError 时训练页仍显示读取失败横幅', async () => {
+  it('训练日点「开始训练」进入当天训练页；loadError 时训练页仍显示读取失败横幅', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-05T10:00:00'))
     const user = userEvent.setup()
@@ -203,16 +204,26 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: /开始今日训练/ }))
+    await user.click(await screen.findByRole('button', { name: /开始训练/ }))
     expect(await screen.findByRole('button', { name: /退出/ })).toBeInTheDocument()
     expect(screen.getByTestId('location-path')).toHaveTextContent('/train/0')
     expect(screen.getByText(/云端数据没加载出来/)).toBeInTheDocument()
   })
 
-  it('紧凑卡「去训练」进入训练页；待同步失败横幅在训练页保留，完成记组时挂载 raised 计时器', async () => {
+  it('计划页顶部进行中条进入训练页；非进行中时不显示提示条，完成记组时挂载 raised 计时器', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-10-05T10:00:00'))
     const user = userEvent.setup()
+
+    mockCloudState.current = makeStore({ checks: [{}, vi.fn()] })
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/plan']}>
+        <Home user={TEST_USER} signOut={vi.fn()} />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('tablist')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /训练进行中/ })).not.toBeInTheDocument()
+    unmount()
 
     mockCloudState.current = makeStore({
       pendingCount: 2,
@@ -226,7 +237,7 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: '去训练' }))
+    await user.click(await screen.findByRole('button', { name: /训练进行中 1\/\d+ · 继续/ }))
     expect(await screen.findByRole('button', { name: /退出/ })).toBeInTheDocument()
     expect(screen.getByTestId('location-path')).toHaveTextContent('/train/0')
     expect(screen.getByText(/本机有 2 项改动尚未同步到云端/)).toBeInTheDocument()
@@ -237,6 +248,31 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
     await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
     const timer = await screen.findByRole('timer')
     expect(timer.className).toContain('bottom-[calc(5.5rem+env(safe-area-inset-bottom))]')
+  })
+
+  it('页头菜单「重新定制计划」打开重定制弹层；今日页点「记一笔」跳到数据页并聚焦 #bd-weight', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-05T10:00:00'))
+    const user = userEvent.setup()
+    mockCloudState.current = makeStore()
+
+    render(
+      <MemoryRouter initialEntries={['/today']}>
+        <LocationProbe />
+        <Home user={TEST_USER} signOut={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: '菜单' }))
+    await user.click(screen.getByRole('menuitem', { name: '重新定制计划' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('heading', { name: '重新定制计划' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    await user.click(screen.getByRole('button', { name: '记一笔' }))
+    expect(await screen.findByText('本周 vs 上周', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByTestId('location-path')).toHaveTextContent('/data')
+    expect(document.activeElement?.id).toBe('bd-weight')
   })
 
   it('训练页进入小结时停止并隐藏 RestTimer，返回修改不恢复，再完成一组照常启动', async () => {

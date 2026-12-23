@@ -51,16 +51,6 @@ test('生成 T8 UI 打磨的 390/1440 深浅色首屏截图 @visual', async ({ p
         path: join(OUT_DIR, `t8-today-${suffix}`),
         animations: 'disabled',
       })
-
-      // 「查看全部提醒」是 T8 新增控件，只在 after 阶段留档展开态
-      if (PHASE === 'after') {
-        await page.getByRole('button', { name: /查看全部/ }).click()
-        await page.screenshot({
-          path: join(OUT_DIR, `t8-today-expanded-${suffix}`),
-          animations: 'disabled',
-        })
-        await page.getByRole('button', { name: /收起提醒/ }).click()
-      }
     }
   }
 })

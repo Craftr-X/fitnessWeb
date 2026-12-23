@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import Overview from '@/sections/Overview'
+import SettingsDialog from '@/components/SettingsDialog'
 import BodyData from '@/sections/BodyData'
 import Nutrition from '@/sections/Nutrition'
 import Feedback from '@/sections/Feedback'
@@ -46,35 +46,65 @@ const PROFILE: Profile = {
 }
 
 describe('P2-1 & P2-2 · 表单打磨、目标一致与可访问性', () => {
-  it('Overview 身高输入缓冲草稿并在合法失焦时提交，非法失焦回退原值', async () => {
+  it('SettingsDialog 身高输入缓冲草稿：失焦与 Enter 合法提交、非法回退原值、Esc 撤销不关弹层且关弹层清草稿', async () => {
     const user = userEvent.setup()
-    const setProfile = vi.fn()
-    const plan = buildWeekPlanFromProfile(PROFILE, 1, null, currentMonday())
-    render(
-      <Overview
-        profile={PROFILE}
-        setProfile={setProfile}
-        weekPlan={plan}
-        weights={[]}
-        checks={{}}
-        feedbacks={[]}
-        setLogs={{}}
-        activity={{}}
+    const onHeightChange = vi.fn()
+    const onOpenChange = vi.fn()
+    const { rerender } = render(
+      <SettingsDialog
+        open
+        onOpenChange={onOpenChange}
+        email="u@example.com"
+        heightCm={175}
+        onHeightChange={onHeightChange}
+        deleting={false}
+        onExportJson={vi.fn()}
+        onExportCsv={vi.fn()}
+        onDeleteAccount={vi.fn()}
       />,
     )
 
     const input = screen.getByLabelText('身高') as HTMLInputElement
     await user.clear(input)
     await user.type(input, '50')
-    expect(setProfile).not.toHaveBeenCalled()
+    expect(onHeightChange).not.toHaveBeenCalled()
     fireEvent.blur(input)
-    expect(setProfile).not.toHaveBeenCalled()
+    expect(onHeightChange).not.toHaveBeenCalled()
     expect(input.value).toBe('175')
 
     await user.clear(input)
     await user.type(input, '182')
-    fireEvent.blur(input)
-    expect(setProfile).toHaveBeenCalledTimes(1)
+    await user.keyboard('{Enter}')
+    expect(onHeightChange).toHaveBeenCalledWith(182)
+
+    // Esc 撤销草稿且不触发关闭设置弹层
+    await user.clear(input)
+    await user.type(input, '190')
+    await user.keyboard('{Escape}')
+    expect(onHeightChange).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+    expect(input.value).toBe('175')
+
+    // 关闭弹层再重开时清草稿
+    await user.clear(input)
+    await user.type(input, '188')
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+
+    rerender(
+      <SettingsDialog
+        open
+        onOpenChange={onOpenChange}
+        email="u@example.com"
+        heightCm={175}
+        onHeightChange={onHeightChange}
+        deleting={false}
+        onExportJson={vi.fn()}
+        onExportCsv={vi.fn()}
+        onDeleteAccount={vi.fn()}
+      />,
+    )
+    expect((screen.getByLabelText('身高') as HTMLInputElement).value).toBe('175')
   })
 
   it('BodyData 支持表单回车提交、保存提示与减脂期节奏说明；Nutrition 支持回退体重', async () => {

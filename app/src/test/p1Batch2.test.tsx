@@ -10,6 +10,7 @@ vi.mock('@/lib/celebrate', () => ({
 }))
 import WeeklyPlan from '@/sections/WeeklyPlan'
 import TodayHero from '@/components/TodayHero'
+import { classifyTodayCard } from '@/lib/workout'
 import Onboarding from '@/pages/Onboarding'
 import { compareWeeks } from '@/lib/weekCompare'
 import { computeTransformation } from '@/lib/transformation'
@@ -284,24 +285,43 @@ describe('P1-3 · 新手快速预览层级与周末软着陆', () => {
     expect(screen.getByRole('button', { name: '生成我的计划' })).toBeInTheDocument()
   })
 
-  it('TodayHero 周末休息且下次训练回到下周一时提示软着陆文案', () => {
-    const plan = buildWeekPlanFromProfile(GAIN_PROFILE_3DAY, 1, null, '2026-11-23')
-    render(
-      <TodayHero
-        weekPlan={plan}
-        todayPlan={plan.days[6]}
-        todayIdx={6}
-        dayChecked={new Array<boolean>(7).fill(false)}
-        daysTrained={0}
-        done={0}
-        total={10}
-        latestWeight={null}
-        weeksPersisted={1}
-        onStart={() => {}}
-      />,
+  it('TodayHero 普通休息日有未完成课时仅提供「提前练」文字按钮，全完成时提示「本周的课都练完了」', () => {
+    const plan = buildWeekPlanFromProfile(GAIN_PROFILE_3DAY, 2, null, '2026-11-23')
+    const restState = classifyTodayCard({
+      weekPlan: plan,
+      todayIdx: 6,
+      today: '2026-11-29',
+      checks: {},
+      setLogs: {},
+    })
+    const { unmount } = render(
+      <TodayHero weekPlan={plan} state={restState} onStartTrain={() => {}} onGoPlan={() => {}} />,
     )
-    expect(screen.getByText(/本周训练已暂告一段落/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /去练周一/ })).toBeInTheDocument()
+    const linkBtn = screen.getByRole('button', { name: '提前练' })
+    expect(linkBtn).toBeInTheDocument()
+    expect(linkBtn.className).not.toContain('bg-primary')
+    unmount()
+
+    const allDone: CheckMap = {}
+    plan.days.forEach((d, di) => {
+      if (d.type !== 'rest') {
+        d.exercises.forEach((_, ei) => {
+          allDone[`2:${di}:${ei}`] = true
+        })
+      }
+    })
+    const doneRestState = classifyTodayCard({
+      weekPlan: plan,
+      todayIdx: 6,
+      today: '2026-11-29',
+      checks: allDone,
+      setLogs: {},
+    })
+    render(
+      <TodayHero weekPlan={plan} state={doneRestState} onStartTrain={() => {}} onGoPlan={() => {}} />,
+    )
+    expect(screen.getByText('本周的课都练完了')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '提前练' })).not.toBeInTheDocument()
   })
 
   it('第 1 周周日零打卡新用户不展示紧迫型周日催交反馈卡片', () => {
