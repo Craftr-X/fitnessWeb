@@ -11,6 +11,7 @@ import BodyData from '@/sections/BodyData'
 import Feedback from '@/sections/Feedback'
 import WeeklyPlan from '@/sections/WeeklyPlan'
 import TodayHero from '@/components/TodayHero'
+import { classifyTodayCard } from '@/lib/workout'
 import { RestTimer, type RestTimerHandle } from '@/components/RestTimer'
 import SettingsDialog from '@/components/SettingsDialog'
 import { buildWeekPlanFromProfile, currentMonday } from '@/lib/planEngine'
@@ -153,25 +154,23 @@ describe('P1-5 · 移动端防溢出、表格卡片化与网格对齐', () => {
 })
 
 describe('P1-6 · 对比度阶梯、RestTimer 避让、触控热区与 SettingsDialog', () => {
-  it('TodayHero 紧凑态与完整态使用深梯次渐变且紧凑按钮高度 >= 40px（min-h-10）', () => {
-    const plan = buildWeekPlanFromProfile(PROFILE, 1, null, currentMonday())
+  it('TodayHero 使用 bg-card 边框无渐变，且主按钮触控高度 >= 40px（min-h-10）', () => {
+    const monday = currentMonday()
+    const plan = buildWeekPlanFromProfile(PROFILE, 1, null, monday)
+    const state = classifyTodayCard({
+      weekPlan: plan,
+      todayIdx: 0,
+      today: monday,
+      checks: {},
+      setLogs: {},
+    })
     const { container } = render(
-      <TodayHero
-        weekPlan={plan}
-        todayPlan={plan.days[0]}
-        todayIdx={0}
-        dayChecked={new Array<boolean>(7).fill(false)}
-        daysTrained={0}
-        done={0}
-        total={10}
-        latestWeight={null}
-        weeksPersisted={1}
-        compact
-        onStart={() => {}}
-      />,
+      <TodayHero weekPlan={plan} state={state} onStartTrain={() => {}} onGoPlan={() => {}} />,
     )
-    expect(container.firstElementChild!.className).toContain('from-teal-800')
-    expect(screen.getByRole('button', { name: '去训练' }).className).toContain('min-h-10')
+    const card = container.firstElementChild!
+    expect(card.className).toContain('bg-card')
+    expect(card.className).not.toContain('bg-gradient')
+    expect(screen.getByRole('button', { name: /开始训练/ }).className).toContain('min-h-10')
   })
 
   it('RestTimer 使用 z-40 避让弹窗、带安全区留白且关闭与预设键热区达标', () => {

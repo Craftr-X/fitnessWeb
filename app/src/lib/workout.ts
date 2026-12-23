@@ -1,15 +1,19 @@
 import type {
   CheckMap,
+  DayPlan,
   Exercise,
   ExerciseLogMap,
   ExerciseLogRecord,
   LoadType,
+  WeekFeedback,
   WeekPlan,
   WeightGoal,
   WorkoutSet,
 } from '@/types'
 import {
+  calcWeekProgress,
   exerciseWeekStats,
+  findWeekFeedback,
   getLastLogBefore,
   getLogForDate,
   inferLoadType,
@@ -230,4 +234,122 @@ export function summarizeWorkout(
     volumeKg,
     exercises,
   }
+}
+
+/** 找下一节未完成训练日：先找 todayIdx+1..6，再回绕 0..todayIdx-1；全练完返回 null */
+export function findNextIncompleteDay(
+  weekPlan: WeekPlan,
+  todayIdx: number,
+  checks: CheckMap,
+): number | null {
+  const { days, week } = weekPlan
+  if (days.length === 0) return null
+  const isIncomplete = (di: number) => {
+    const day = days[di]
+    if (!day || day.type === 'rest' || day.exercises.length === 0) return false
+    return day.exercises.some((_, ei) => !checks[checkKey(week, di, ei)])
+  }
+  const start = Math.min(Math.max(todayIdx, 0), days.length - 1)
+  for (let di = start + 1; di < days.length; di++) {
+    if (isIncomplete(di)) return di
+  }
+  for (let di = 0; di < start; di++) {
+    if (isIncomplete(di)) return di
+  }
+  return null
+}
+
+export type TodayCardState =
+  | { kind: 'future'; week: number; startDate: string }
+  | { kind: 'done'; dayIdx: number; day: DayPlan; focus: string; summary: WorkoutSummary }
+  | {
+      kind: 'in_progress'
+      dayIdx: number
+      day: DayPlan
+      focus: string
+      doneCount: number
+      totalCount: number
+      steps: WorkoutStep[]
+    }
+  | { kind: 'ready'; dayIdx: number; day: DayPlan; focus: string; steps: WorkoutStep[] }
+  | { kind: 'first_week_rest'; dayIdx: number; day: DayPlan | undefined; nextDayIdx: number | null }
+  | { kind: 'rest'; dayIdx: number; day: DayPlan | undefined; tip?: string; nextDayIdx: number | null }
+
+/** 今日课卡 6 态判定（优先级：future > done > in_progress > ready > first_week_rest > rest） */
+export function classifyTodayCard(input: {
+  weekPlan: WeekPlan
+  todayIdx: number
+  today: string
+  checks: CheckMap
+  setLogs: ExerciseLogMap
+}): TodayCardState {
+  const { weekPlan, todayIdx, today, checks, setLogs } = input
+  if (weekPlan.startDate > today) {
+    return { kind: 'future', week: weekPlan.week, startDate: weekPlan.startDate }
+  }
+  const day = weekPlan.days[todayIdx]
+  if (day && day.type !== 'rest' && day.exercises.length > 0) {
+    const steps = buildWorkoutSteps(weekPlan, todayIdx, checks, setLogs, today)
+    const doneCount = steps.filter((s) => s.checked).length
+    if (doneCount === steps.length) {
+      return {
+        kind: 'done',
+        dayIdx: todayIdx,
+        day,
+        focus: day.focus,
+        summary: summarizeWorkout(steps, setLogs, today),
+      }
+    }
+    if (steps.some((s) => s.checked || s.loggedSets.length > 0)) {
+      return {
+        kind: 'in_progress',
+        dayIdx: todayIdx,
+        day,
+        focus: day.focus,
+        doneCount,
+        totalCount: steps.length,
+        steps,
+      }
+    }
+    return {
+      kind: 'ready',
+      dayIdx: todayIdx,
+      day,
+      focus: day.focus,
+      steps,
+    }
+  }
+  const nextDayIdx = findNextIncompleteDay(weekPlan, todayIdx, checks)
+  const { done: weekDone } = calcWeekProgress(weekPlan, checks)
+  if (weekPlan.week === 1 && weekDone === 0) {
+    return { kind: 'first_week_rest', dayIdx: todayIdx, day, nextDayIdx }
+  }
+  return { kind: 'rest', dayIdx: todayIdx, day, tip: day?.tip, nextDayIdx }
+}
+
+export type FeedbackEntryState =
+  | { kind: 'none' }
+  | { kind: 'sunday_card'; filled: boolean; primary: boolean }
+  | { kind: 'subtle'; filled: boolean }
+
+/** 今日页周反馈入口判定 */
+export function getFeedbackEntryState(input: {
+  weekPlan: WeekPlan
+  todayIdx: number
+  today: string
+  checks: CheckMap
+  feedbacks: WeekFeedback[]
+  todayStateKind: TodayCardState['kind']
+}): FeedbackEntryState {
+  const { weekPlan, todayIdx, today, checks, feedbacks, todayStateKind } = input
+  if (weekPlan.startDate > today) return { kind: 'none' }
+  const filled = Boolean(findWeekFeedback(feedbacks, weekPlan.week, weekPlan.cycleId))
+  const { done: weekDone } = calcWeekProgress(weekPlan, checks)
+  if (todayIdx === 6 && (weekPlan.week > 1 || weekDone > 0)) {
+    const primary =
+      !filled &&
+      (todayStateKind === 'rest' || todayStateKind === 'first_week_rest' || todayStateKind === 'done')
+    return { kind: 'sunday_card', filled, primary }
+  }
+  return { kind: 'subtle', filled }
 }

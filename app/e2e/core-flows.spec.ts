@@ -68,7 +68,8 @@ test('768px 平板：动作替换（零重叠）+ 负重记组 + 体重增删 + 
 
 test('老用户重新定制计划：切换健身房后生成新周期计划 @smoke', async ({ page }) => {
   await loginAndOnboard(page)
-  await page.getByRole('button', { name: '重新定制我的计划' }).click()
+  await page.getByRole('button', { name: '菜单' }).click()
+  await page.getByRole('menuitem', { name: '重新定制计划' }).click()
   const dlg = page.getByRole('dialog')
   await dlg.getByRole('button', { name: '下一步' }).click()
   await dlg.getByText('健身房', { exact: true }).click()

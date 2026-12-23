@@ -4,10 +4,12 @@ import { describe, it, expect } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import Overview from '@/sections/Overview'
 import TodayHero from '@/components/TodayHero'
+import WeekCompareCard from '@/components/WeekCompareCard'
 import BodyData from '@/sections/BodyData'
 import ExerciseDemoButton from '@/components/ExerciseDemoButton'
 import { pickVideoPoster } from '@/lib/demos'
 import { buildWeekPlanFromProfile } from '@/lib/planEngine'
+import { classifyTodayCard } from '@/lib/workout'
 import type { DemoInfo } from '@/lib/demos'
 import type { Profile } from '@/types'
 
@@ -32,133 +34,115 @@ const PROFILE: Profile = {
   injuries: [],
 }
 
-const WEEK_PLAN = buildWeekPlanFromProfile(PROFILE, 1)
+const WEEK_PLAN = buildWeekPlanFromProfile(PROFILE, 1, null, '2026-11-02')
 
 function renderOverview() {
   return render(
     <Overview
       profile={PROFILE}
-      setProfile={() => {}}
       weekPlan={WEEK_PLAN}
       weights={[{ date: '2026-11-02', weight: 72.4 }]}
       checks={{}}
       feedbacks={[]}
       setLogs={{}}
-      activity={{}}
-      onRebuild={() => {}}
+      todayIdx={0}
+      today="2026-11-02"
+      onStartTrain={() => {}}
+      onGoPlan={() => {}}
+      onFocusPlanDay={() => {}}
+      onLogWeight={() => {}}
+      onOpenRebuild={() => {}}
       onOpenFeedback={() => {}}
       onOpenNutrition={() => {}}
     />,
   )
 }
 
-const tipsIn = (container: HTMLElement) =>
-  container.querySelector('#key-tips')?.querySelectorAll('li').length ?? -1
-
-describe('关键提醒折叠', () => {
-  it('默认只显示 2 条，按钮标记未展开', () => {
+describe('今日页精简要素', () => {
+  it('展示 7 天状态条、一行最近体重与一行蛋白质目标，不再渲染旧 5 条提醒与 #key-tips', () => {
     const { container } = renderOverview()
-    expect(tipsIn(container)).toBe(2)
-    expect(screen.getByRole('button', { name: '查看全部 5 条提醒' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('button', { name: '查看全部 5 条提醒' })).toHaveAttribute('aria-controls', 'key-tips')
-  })
-
-  it('展开后 5 条齐全，且标记已展开', () => {
-    const { container } = renderOverview()
-    fireEvent.click(screen.getByRole('button', { name: '查看全部 5 条提醒' }))
-    expect(tipsIn(container)).toBe(5)
-    expect(screen.getByRole('button', { name: '收起提醒' })).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText(/睡够 7-9 小时/)).toBeInTheDocument()
-  })
-
-  it('再点一次收起，回到 2 条（内容不丢，只是收起）', () => {
-    const { container } = renderOverview()
-    fireEvent.click(screen.getByRole('button', { name: '查看全部 5 条提醒' }))
-    fireEvent.click(screen.getByRole('button', { name: '收起提醒' }))
-    expect(tipsIn(container)).toBe(2)
-    expect(screen.queryByText(/睡够 7-9 小时/)).not.toBeInTheDocument()
+    expect(container.querySelector('#key-tips')).toBeNull()
+    expect(screen.queryByRole('button', { name: /查看全部/ })).not.toBeInTheDocument()
+    for (const d of ['周一', '周二', '周三', '周四', '周五', '周六', '周日']) {
+      expect(screen.getByRole('button', { name: new RegExp(`^${d}`) })).toBeInTheDocument()
+    }
+    expect(screen.getByText('最近体重')).toBeInTheDocument()
+    expect(screen.getByText('72.40 kg')).toBeInTheDocument()
+    expect(screen.getByText('每日蛋白质目标')).toBeInTheDocument()
   })
 })
 
-describe('完成度数字去重', () => {
-  it('Overview 不再出现「已打卡 x / y」', () => {
+describe('完成度数字去重与本周 vs 上周迁移', () => {
+  it('Overview 不再出现「已打卡 x / y」与旧周对比卡，但保留反馈入口', () => {
     renderOverview()
     expect(screen.queryByText(/已打卡/)).not.toBeInTheDocument()
+    expect(screen.queryByText('本周 vs 上周')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /填写本周反馈/ })).toBeInTheDocument()
   })
 
-  it('卡片标题改为「本周 vs 上周」，不再重复「第 N 周进度」', () => {
-    renderOverview()
+  it('WeekCompareCard 渲染三行对比且无「已打卡」「周进度」与反馈按钮', () => {
+    render(
+      <WeekCompareCard
+        weekPlan={WEEK_PLAN}
+        checks={{}}
+        feedbacks={[]}
+        weights={[{ date: '2026-11-02', weight: 72.4 }]}
+        activity={{}}
+      />,
+    )
     expect(screen.getByText('本周 vs 上周')).toBeInTheDocument()
     expect(screen.queryByText(/周进度/)).not.toBeInTheDocument()
-  })
-
-  it('T1 的三行对比与填写反馈按钮仍在', () => {
-    renderOverview()
+    expect(screen.queryByText(/已打卡/)).not.toBeInTheDocument()
     expect(screen.getByText('完成度')).toBeInTheDocument()
     expect(screen.getByText('训练天数')).toBeInTheDocument()
     expect(screen.getByText('体重', { exact: true })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /填写本周反馈/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /填写本周反馈/ })).not.toBeInTheDocument()
   })
 })
 
-describe('英雄卡与周数口径', () => {
-  const heroT = () =>
-    render(
-      <TodayHero
-        weekPlan={WEEK_PLAN}
-        todayPlan={WEEK_PLAN.days[0]}
-        todayIdx={0}
-        dayChecked={new Array<boolean>(7).fill(false)}
-        daysTrained={0}
-        done={0}
-        total={WEEK_PLAN.days.reduce((n, d) => n + d.exercises.length, 0)}
-        latestWeight={null}
-        weeksPersisted={1}
-        onStart={() => {}}
-      />,
+describe('今日课卡去环去周数与休息日区分', () => {
+  it('新 TodayHero 不再包含进度环和「计划周数」', () => {
+    const state = classifyTodayCard({
+      weekPlan: WEEK_PLAN,
+      todayIdx: 0,
+      today: '2026-11-02',
+      checks: {},
+      setLogs: {},
+    })
+    const { container } = render(
+      <TodayHero weekPlan={WEEK_PLAN} state={state} onStartTrain={() => {}} onGoPlan={() => {}} />,
     )
-
-  it('进度环仍是唯一的完成度锚点', () => {
-    const { container } = heroT()
-    expect(container.querySelector('svg circle')).toBeInTheDocument()
-    expect(container.querySelector('[title*="已打卡"]')).toBeInTheDocument()
+    expect(container.querySelector('svg circle')).toBeNull()
+    expect(screen.queryByText('计划周数')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /开始训练/ })).toBeInTheDocument()
   })
 
-  it('周数文案改为「计划周数」，不再用「已坚持周数」', () => {
-    heroT()
-    expect(screen.getByText('计划周数')).toBeInTheDocument()
-    expect(screen.queryByText('已坚持周数')).not.toBeInTheDocument()
-  })
-
-  it('休息日导向下次训练日，不再只说「查看本周计划」', () => {
-    const restPlan = {
-      ...WEEK_PLAN,
-      days: WEEK_PLAN.days.map((d, i) =>
-        i === 5
-          ? { ...d, type: 'rest' as const, focus: '休息 / 主动恢复', exercises: [{ name: '拉伸', sets: '10 分钟' }] }
-          : d,
-      ),
-    }
-    // 找一个 strength 日作为「下次」
-    const nextIdx = restPlan.days.findIndex((d, i) => i > 5 && (d.type === 'strength' || d.type === 'sport'))
-    const wrapIdx = restPlan.days.findIndex((d) => d.type === 'strength' || d.type === 'sport')
-    const next = restPlan.days[nextIdx >= 0 ? nextIdx : wrapIdx]
-    render(
-      <TodayHero
-        weekPlan={restPlan}
-        todayPlan={restPlan.days[5]}
-        todayIdx={5}
-        dayChecked={new Array<boolean>(7).fill(false)}
-        daysTrained={0}
-        done={0}
-        total={10}
-        latestWeight={null}
-        weeksPersisted={1}
-        onStart={() => {}}
-      />,
+  it('第 1 周零打卡休息日展示「现在就练第一课」，普通休息日仅展示「提前练」文字按钮', () => {
+    const restDayIdx = WEEK_PLAN.days.findIndex((d) => d.type === 'rest')
+    const w1State = classifyTodayCard({
+      weekPlan: WEEK_PLAN,
+      todayIdx: restDayIdx,
+      today: '2026-11-02',
+      checks: {},
+      setLogs: {},
+    })
+    const { unmount } = render(
+      <TodayHero weekPlan={WEEK_PLAN} state={w1State} onStartTrain={() => {}} onGoPlan={() => {}} />,
     )
-    expect(screen.getByRole('button', { name: new RegExp(`去练${next.day}`) })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '查看本周计划' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /现在就练第一课/ })).toBeInTheDocument()
+    unmount()
+
+    const week2 = { ...WEEK_PLAN, week: 2 }
+    const w2State = classifyTodayCard({
+      weekPlan: week2,
+      todayIdx: restDayIdx,
+      today: '2026-11-02',
+      checks: {},
+      setLogs: {},
+    })
+    render(<TodayHero weekPlan={week2} state={w2State} onStartTrain={() => {}} onGoPlan={() => {}} />)
+    expect(screen.getByRole('button', { name: '提前练' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /现在就练第一课/ })).not.toBeInTheDocument()
   })
 })
 
@@ -221,6 +205,7 @@ describe('动作示范首帧', () => {
 describe('可读性约定（防止低对比度类名回流）', () => {
   const files = [
     'src/components/TodayHero.tsx',
+    'src/components/WeekCompareCard.tsx',
     'src/components/TransformationDialog.tsx',
     'src/components/RestTimer.tsx',
     'src/components/ExerciseDemoButton.tsx',

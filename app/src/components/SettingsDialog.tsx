@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Download, FileSpreadsheet, ShieldAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,6 +15,8 @@ interface Props {
   open: boolean
   onOpenChange: (v: boolean) => void
   email?: string
+  heightCm?: number
+  onHeightChange?: (heightCm: number) => void
   /** 删除进行中：按钮显示「正在删除…」并禁用，避免重复提交 */
   deleting: boolean
   onExportJson: () => void
@@ -32,6 +34,8 @@ export default function SettingsDialog({
   open,
   onOpenChange,
   email,
+  heightCm,
+  onHeightChange,
   deleting,
   onExportJson,
   onExportCsv,
@@ -39,14 +43,33 @@ export default function SettingsDialog({
 }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [typed, setTyped] = useState('')
+  const [heightDraft, setHeightDraft] = useState<string | null>(null)
+  const cancelingHeightRef = useRef(false)
 
-  // 关闭时清空第二步输入，下次打开回到第一步。
+  const commitHeight = () => {
+    if (cancelingHeightRef.current) {
+      cancelingHeightRef.current = false
+      setHeightDraft(null)
+      return
+    }
+    if (heightDraft == null || !onHeightChange) return
+    const n = Number(heightDraft.trim())
+    setHeightDraft(null)
+    if (!Number.isFinite(n) || n < 100 || n > 250) return
+    const rounded = Math.round(n)
+    if (rounded !== heightCm) {
+      onHeightChange(rounded)
+    }
+  }
+
+  // 关闭时清空第二步输入与身高草稿，下次打开回到初始状态。
   // 所有关闭路径（X / 遮罩 / ESC / 导出 CSV）都走 onOpenChange，
   // 因此在关闭事件里重置即可，不必在 effect 里同步 setState。
   const handleOpenChange = (next: boolean) => {
     if (!next) {
       setConfirming(false)
       setTyped('')
+      setHeightDraft(null)
     }
     onOpenChange(next)
   }
@@ -67,7 +90,14 @@ export default function SettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-sm">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto sm:max-w-sm"
+        onEscapeKeyDown={(e) => {
+          if (document.activeElement?.id === 'settings-height' && heightDraft !== null) {
+            e.preventDefault()
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>设置</DialogTitle>
           <DialogDescription>账号信息、数据导出与危险操作。</DialogDescription>
@@ -86,6 +116,34 @@ export default function SettingsDialog({
               {email || '—'}
             </div>
           </div>
+          {heightCm != null && onHeightChange && (
+            <div className="flex items-center justify-between pt-1 text-sm">
+              <Label htmlFor="settings-height">身高</Label>
+              <span className="flex items-center gap-2">
+                <Input
+                  id="settings-height"
+                  type="number"
+                  min={100}
+                  max={250}
+                  className="h-9 w-20 text-right"
+                  value={heightDraft ?? String(heightCm)}
+                  onChange={(e) => setHeightDraft(e.target.value)}
+                  onBlur={commitHeight}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur()
+                    } else if (e.key === 'Escape' && heightDraft !== null) {
+                      e.stopPropagation()
+                      cancelingHeightRef.current = true
+                      setHeightDraft(null)
+                      e.currentTarget.blur()
+                    }
+                  }}
+                />
+                <span className="text-muted-foreground">cm</span>
+              </span>
+            </div>
+          )}
         </section>
 
         <section className="space-y-2">

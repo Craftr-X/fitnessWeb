@@ -33,14 +33,16 @@ function renderOverview(week: number, weights: WeightEntry[]) {
   return render(
     <Overview
       profile={PROFILE}
-      setProfile={() => {}}
       weekPlan={buildWeekPlanFromProfile(PROFILE, week)}
       weights={weights}
       checks={{}}
       feedbacks={[]}
       setLogs={{}}
-      activity={{}}
-      onRebuild={() => {}}
+      onStartTrain={() => {}}
+      onGoPlan={() => {}}
+      onFocusPlanDay={() => {}}
+      onLogWeight={() => {}}
+      onOpenRebuild={() => {}}
       onOpenFeedback={() => {}}
       onOpenNutrition={() => {}}
     />,
@@ -48,11 +50,11 @@ function renderOverview(week: number, weights: WeightEntry[]) {
 }
 
 describe('「我的蜕变」入口按数据量收起', () => {
-  it('第 1 周新用户：看不到入口，卡片底部只剩「重新定制我的计划」', () => {
+  it('第 1 周新用户：看不到蜕变入口，但保留最近体重与蛋白质入口', () => {
     renderOverview(1, [{ date: '2026-11-02', weight: 72.4 }])
     expect(screen.queryByRole('button', { name: /我的蜕变/ })).not.toBeInTheDocument()
-    // 无布局空洞：上一个按钮仍在
-    expect(screen.getByRole('button', { name: /重新定制我的计划/ })).toBeInTheDocument()
+    expect(screen.getByText('最近体重')).toBeInTheDocument()
+    expect(screen.getByText('每日蛋白质目标')).toBeInTheDocument()
   })
 
   it('边界：第 4 周但只有 1 条体重、或第 3 周有 2 条体重，都收起', () => {

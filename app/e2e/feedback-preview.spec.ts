@@ -19,4 +19,9 @@ test('今日页反馈 → 下周预览 → 应用第 2 周计划 @smoke', async 
   await expect(page).toHaveURL(/#\/plan$/)
   await expect(page.getByRole('tab', { name: '计划' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('第 2 周', { exact: true }).first()).toBeVisible()
+
+  await page.getByRole('tab', { name: '今日' }).click()
+  await expect(page).toHaveURL(/#\/today$/)
+  await expect(page.getByText(/第 2 周从 .* 开始/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /填写本周反馈/ })).toHaveCount(0)
 })
