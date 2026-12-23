@@ -77,6 +77,12 @@ describe('P2-1 & P2-2 · 表单打磨、目标一致与可访问性', () => {
     await user.keyboard('{Enter}')
     expect(onHeightChange).toHaveBeenCalledWith(182)
 
+    // 未编辑身高草稿时按 Esc 应正常关闭弹层（即使焦点在身高框）
+    input.focus()
+    await user.keyboard('{Escape}')
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    onOpenChange.mockClear()
+
     // Esc 撤销草稿且不触发关闭设置弹层
     await user.clear(input)
     await user.type(input, '190')

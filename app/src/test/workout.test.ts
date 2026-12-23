@@ -528,6 +528,15 @@ describe('findNextIncompleteDay', () => {
     })
     expect(findNextIncompleteDay(allRest, 0, {})).toBeNull()
   })
+
+  it('days 为空返回 null；todayIdx 越界时钳制到合法范围不崩溃', () => {
+    expect(findNextIncompleteDay(fullWeekPlan({ days: [] }), 0, {})).toBeNull()
+    const wp = fullWeekPlan()
+    // -1 钳制到 0，向后找到第 2 天（周三）
+    expect(findNextIncompleteDay(wp, -1, {})).toBe(2)
+    // 99 钳制到 6，向后无，回绕从 0 找到第 0 天（周一）
+    expect(findNextIncompleteDay(wp, 99, {})).toBe(0)
+  })
 })
 
 describe('classifyTodayCard', () => {
@@ -715,6 +724,29 @@ describe('classifyTodayCard', () => {
       classifyTodayCard({ weekPlan: wp, todayIdx: 6, today: '2026-12-27', checks: allDone, setLogs: {} }),
     ).toMatchObject({ kind: 'rest', nextDayIdx: null })
   })
+
+  it('todayIdx 越界或带动作的休息日按休息日降级，不崩溃', () => {
+    const wp = fullWeekPlan({ week: 1 })
+    expect(
+      classifyTodayCard({ weekPlan: wp, todayIdx: 9, today: '2026-12-22', checks: {}, setLogs: {} }),
+    ).toMatchObject({ kind: 'first_week_rest', nextDayIdx: 0 })
+
+    const restWithExercises = fullWeekPlan({
+      week: 2,
+      days: fullWeekPlan().days.map((d, i) =>
+        i === 1 ? { ...d, exercises: [{ name: '泡沫轴放松', sets: '10 分钟' }] } : d,
+      ),
+    })
+    expect(
+      classifyTodayCard({
+        weekPlan: restWithExercises,
+        todayIdx: 1,
+        today: '2026-12-22',
+        checks: {},
+        setLogs: {},
+      }),
+    ).toMatchObject({ kind: 'rest', nextDayIdx: 2 })
+  })
 })
 
 describe('getFeedbackEntryState', () => {
@@ -758,6 +790,17 @@ describe('getFeedbackEntryState', () => {
         todayStateKind: 'rest',
       }),
     ).toEqual({ kind: 'sunday_card', filled: false, primary: true })
+
+    expect(
+      getFeedbackEntryState({
+        weekPlan: wp,
+        todayIdx: 6,
+        today: '2026-12-27',
+        checks: { [checkKey(1, 0, 0)]: true },
+        feedbacks: [],
+        todayStateKind: 'ready',
+      }),
+    ).toEqual({ kind: 'sunday_card', filled: false, primary: false })
   })
 
   it('周日 week>1：休息日或当天训练已完成为主按钮，训练未完成为次按钮', () => {

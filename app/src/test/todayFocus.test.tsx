@@ -92,9 +92,30 @@ describe('TodayHero · 6 态渲染与按钮规范', () => {
     expect(screen.getByText('200 kg')).toBeInTheDocument()
 
     const btn = screen.getByRole('button', { name: '查看记录' })
+    expect(btn).toHaveAttribute('data-variant', 'outline')
     expect(btn.className).not.toContain('bg-primary')
     await user.click(btn)
     expect(onStartTrain).toHaveBeenCalledWith(0)
+  })
+
+  it('done 态无负重容量时显示「—」且不含实心主按钮', () => {
+    const wp = makePlan()
+    const checks: CheckMap = {
+      [checkKey(2, 0, 0)]: true,
+      [checkKey(2, 0, 1)]: true,
+    }
+    const state = classifyTodayCard({
+      weekPlan: wp,
+      todayIdx: 0,
+      today: '2026-12-21',
+      checks,
+      setLogs: {},
+    })
+    const { container } = render(
+      <TodayHero weekPlan={wp} state={state} onStartTrain={vi.fn()} onGoPlan={vi.fn()} />,
+    )
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-variant="default"]')).toHaveLength(0)
   })
 
   it('in_progress 态：标出已完成项与已记组数，点击「继续训练 x/y」进入当天训练', async () => {
@@ -186,9 +207,38 @@ describe('TodayHero · 6 态渲染与按钮规范', () => {
     render(<TodayHero weekPlan={wp} state={state} onStartTrain={onStartTrain} onGoPlan={vi.fn()} />)
     expect(screen.getByText('补充睡眠与水分')).toBeInTheDocument()
     const btn = screen.getByRole('button', { name: '提前练' })
+    expect(btn).toHaveAttribute('data-variant', 'link')
     expect(btn.className).not.toContain('bg-primary')
     await user.click(btn)
     expect(onStartTrain).toHaveBeenCalledWith(2)
+  })
+
+  it('rest 态带恢复动作时展示恢复列表；全周练完显示「本周的课都练完了」且无实心主按钮', () => {
+    const wp = makePlan({
+      days: makePlan().days.map((d, i) =>
+        i === 6 ? { ...d, exercises: [{ name: '泡沫轴放松', sets: '10 分钟' }] } : d,
+      ),
+    })
+    const allDone: CheckMap = {
+      [checkKey(2, 0, 0)]: true,
+      [checkKey(2, 0, 1)]: true,
+      [checkKey(2, 2, 0)]: true,
+      [checkKey(2, 4, 0)]: true,
+    }
+    const state = classifyTodayCard({
+      weekPlan: wp,
+      todayIdx: 6,
+      today: '2026-12-27',
+      checks: allDone,
+      setLogs: {},
+    })
+    const { container } = render(
+      <TodayHero weekPlan={wp} state={state} onStartTrain={vi.fn()} onGoPlan={vi.fn()} />,
+    )
+    expect(screen.getByText('泡沫轴放松')).toBeInTheDocument()
+    expect(screen.getByText('本周的课都练完了')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '提前练' })).not.toBeInTheDocument()
+    expect(container.querySelectorAll('[data-variant="default"]')).toHaveLength(0)
   })
 })
 
@@ -333,6 +383,70 @@ describe('Overview · 7 天条、体重唯一性、反馈入口与互动入口',
     )
     expect(screen.getByText('第 2 周反馈')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '本周反馈已填 · 修改' })).toBeInTheDocument()
+  })
+
+  it('布局关键类：1440 为 lg:grid-cols-12（7/12 + 5/12），7 天条等分无横向滚动，每屏最多一个实心主色按钮', () => {
+    const sundayTrainPlan = makePlan({
+      week: 2,
+      days: makePlan().days.map((d, i) =>
+        i === 6
+          ? {
+              day: '周日',
+              focus: '核心巩固',
+              type: 'strength',
+              exercises: [{ name: '平板支撑', sets: '3 组 × 45 秒' }],
+            }
+          : d,
+      ),
+    })
+
+    // 1. 周日有课未完成：TodayHero 主按钮「开始训练」，周日反馈卡为次按钮（outline）
+    const { container, rerender } = render(
+      <Overview
+        profile={PROFILE}
+        weekPlan={sundayTrainPlan}
+        weights={[]}
+        checks={{ [checkKey(2, 0, 0)]: true }}
+        feedbacks={[]}
+        setLogs={{}}
+        todayIdx={6}
+        today="2026-12-27"
+        onOpenFeedback={vi.fn()}
+      />,
+    )
+    const grid = container.firstElementChild!
+    expect(grid.className).toContain('lg:grid-cols-12')
+    expect(grid.children[0].className).toContain('lg:col-span-7')
+    expect(grid.children[1].className).toContain('lg:col-span-5')
+
+    const stripGrid = screen.getByRole('button', { name: /周一/ }).parentElement!
+    expect(stripGrid.className).toContain('grid-cols-7')
+    expect(stripGrid.className).not.toContain('overflow-x-auto')
+    expect(screen.getByRole('button', { name: /周一 进行中/ }).className).toContain('min-h-11')
+    expect(screen.getByRole('button', { name: /周二 休息/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /周三 待练/ })).toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: /开始训练/ })).toHaveAttribute('data-variant', 'default')
+    expect(screen.getByRole('button', { name: '填写本周反馈' })).toHaveAttribute('data-variant', 'outline')
+    expect(container.querySelectorAll('[data-variant="default"]')).toHaveLength(1)
+
+    // 2. 周日有课已完成：TodayHero 仅次按钮「查看记录」，周日反馈卡为主按钮（default）
+    rerender(
+      <Overview
+        profile={PROFILE}
+        weekPlan={sundayTrainPlan}
+        weights={[]}
+        checks={{ [checkKey(2, 6, 0)]: true }}
+        feedbacks={[]}
+        setLogs={{}}
+        todayIdx={6}
+        today="2026-12-27"
+        onOpenFeedback={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '查看记录' })).toHaveAttribute('data-variant', 'outline')
+    expect(screen.getByRole('button', { name: '填写本周反馈' })).toHaveAttribute('data-variant', 'default')
+    expect(container.querySelectorAll('[data-variant="default"]')).toHaveLength(1)
   })
 })
 
