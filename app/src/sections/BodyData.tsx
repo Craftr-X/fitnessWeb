@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { format, subDays } from 'date-fns'
 import { zhCN } from 'date-fns/locale'
 import {
@@ -27,10 +27,11 @@ import {
 } from '@/components/ui/table'
 import { CalendarCheck, LineChart as LineChartIcon, Plus, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import WeekCompareCard from '@/components/WeekCompareCard'
 import { bmi, weightDeltaTone, weightToneClass } from '@/lib/store'
 import { formatLocalDate } from '@/lib/date'
 import { compareWeightEntries, dailyChartData, weightEntryKey } from '@/lib/weightChart'
-import type { ActivityMap, WeekFeedback, WeightEntry, WeightGoal } from '@/types'
+import type { ActivityMap, CheckMap, WeekFeedback, WeekPlan, WeightEntry, WeightGoal } from '@/types'
 
 interface Props {
   weights: WeightEntry[]
@@ -41,6 +42,11 @@ interface Props {
   feedbacks: WeekFeedback[]
   /** 体重目标，用于近 7 天变化的方向着色（减脂降为绿、增肌涨为绿） */
   weightGoal?: WeightGoal
+  /** 周对比数据源（可选，兼容独立单测） */
+  weekPlan?: WeekPlan
+  checks?: CheckMap
+  /** 从今日页「记一笔」进入时递增，触发自动聚焦 #bd-weight */
+  focusWeightToken?: number
 }
 
 /**
@@ -127,12 +133,31 @@ function TrainingCalendarCard({
   )
 }
 
-export default function BodyData({ weights, setWeights, heightCm, activity, feedbacks, weightGoal }: Props) {
+export default function BodyData({
+  weights,
+  setWeights,
+  heightCm,
+  activity,
+  feedbacks,
+  weightGoal,
+  weekPlan,
+  checks,
+  focusWeightToken,
+}: Props) {
   const [date, setDate] = useState(format(new Date(), 'yyyy-MM-dd'))
   const [time, setTime] = useState(format(new Date(), 'HH:mm'))
   const [weight, setWeight] = useState('')
   const [bodyFat, setBodyFat] = useState('')
   const [range, setRange] = useState<'7' | '30' | 'all'>('30')
+  const weightInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!focusWeightToken) return
+    const el = weightInputRef.current
+    if (!el) return
+    el.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    el.focus()
+  }, [focusWeightToken])
 
   const sorted = useMemo(
     () => [...weights].sort(compareWeightEntries),
@@ -187,6 +212,18 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
 
   return (
     <div className="space-y-4">
+      {/* 本周 vs 上周（从今日页迁入，不含反馈按钮） */}
+      {weekPlan && checks && (
+        <WeekCompareCard
+          weekPlan={weekPlan}
+          checks={checks}
+          feedbacks={feedbacks}
+          weights={weights}
+          activity={activity}
+          weightGoal={weightGoal}
+        />
+      )}
+
       {/* 训练日历：打卡/称重/反馈的月度回看 */}
       <TrainingCalendarCard activity={activity} weights={weights} feedbacks={feedbacks} />
 
@@ -219,6 +256,7 @@ export default function BodyData({ weights, setWeights, heightCm, activity, feed
             <div className="space-y-1">
               <Label htmlFor="bd-weight">体重 (kg)</Label>
               <Input
+                ref={weightInputRef}
                 id="bd-weight"
                 type="number"
                 step="0.01"

@@ -25,8 +25,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Dumbbell, EllipsisVertical, FileSpreadsheet, LogOut, MessageCircle, Settings } from 'lucide-react'
-import { calcWeekProgress, currentMonday, findWeekFeedback, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, nextTrainDayIndex, pruneChecksBeforeWeek, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
+import { ArrowRight, Dumbbell, EllipsisVertical, FileSpreadsheet, LogOut, MessageCircle, Settings, Sparkles } from 'lucide-react'
+import { currentMonday, findWeekFeedback, hasUsageTrace, mergeOnboardingWeight, needsOnboarding, pruneChecksBeforeWeek, useCloudStorage, WEIGHT_GOAL_LABEL, weeksBetween } from '@/lib/store'
+import { classifyTodayCard } from '@/lib/workout'
 import { buildExportPayload, clearLocalData, clearUserCache, deleteAccount, deleteCloudRow, downloadExport } from '@/lib/account'
 import { checksCsv, csvFileName, downloadCsv, trainingCsv, weightsCsv } from '@/lib/exportCsv'
 import { buildNextWeekPlan } from '@/lib/planEngine'
@@ -34,7 +35,6 @@ import ThemeToggle from '@/components/ThemeToggle'
 import AppSplash from '@/components/AppSplash'
 import FeedbackDialog from '@/components/FeedbackDialog'
 import SettingsDialog from '@/components/SettingsDialog'
-import TodayHero from '@/components/TodayHero'
 import { RestTimer, type RestTimerHandle } from '@/components/RestTimer'
 import type { FeedbackDraft, Profile, WeekPlan } from '@/types'
 
@@ -91,10 +91,12 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
   // 「开始今日训练」：每次点击 +1，计划区据此把今天那张日卡滚进视口
   // token 递增触发滚动；dayIdx 指向要展开/滚到的日（休息日会导向下次训练）
   const [planFocus, setPlanFocus] = useState({ token: 0, dayIdx: 0 })
-  // 二级弹层：每周反馈 / 营养建议
+  const [focusWeightToken, setFocusWeightToken] = useState(0)
+  // 二级弹层：每周反馈 / 营养建议 / 重新定制计划
   const [weekFeedbackOpen, setWeekFeedbackOpen] = useState(false)
   const [nutritionOpen, setNutritionOpen] = useState(false)
-  // 页头菜单只留 3 项：意见反馈 / 设置 / 退出登录；导出与删除都收进设置弹层
+  const [rebuildOpen, setRebuildOpen] = useState(false)
+  // 页头菜单：重新定制计划 / 意见反馈 / 设置 / 退出登录；导出、身高与删除都收进设置弹层
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [signOutOpen, setSignOutOpen] = useState(false)
@@ -267,21 +269,15 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
     }
   }
 
-  const todayIdx = (new Date().getDay() + 6) % 7
-  const todayPlan = weekPlan.days[todayIdx] ?? {
-    day: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][todayIdx] ?? '今天',
-    focus: '休息',
-    type: 'rest' as const,
-    exercises: [],
-  }
+  const now = new Date()
+  const today = format(now, 'yyyy-MM-dd')
+  const todayIdx = (now.getDay() + 6) % 7
   const latestWeight = weights[weights.length - 1]?.weight
 
-  // 本周打卡统计：完成项数 + 每天是否打过卡（作战卡进度环 / 打卡点用）
-  const { done, total, dayChecked } = useMemo(
-    () => calcWeekProgress(weekPlan, checks),
-    [weekPlan, checks],
+  const todayCard = useMemo(
+    () => classifyTodayCard({ weekPlan, todayIdx, today, checks, setLogs }),
+    [weekPlan, todayIdx, today, checks, setLogs],
   )
-  const daysTrained = dayChecked.filter(Boolean).length
 
   // 新用户首次进入 / 老用户软迁移：走 onboarding 引导（老用户带画像预填）
   if (needsOnboardingVal) {
@@ -341,6 +337,10 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem onSelect={() => setRebuildOpen(true)}>
+                <Sparkles />
+                重新定制计划
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setFeedbackOpen(true)}>
                 <MessageCircle />
                 意见反馈
@@ -381,16 +381,44 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
 
       <FeedbackDialog open={feedbackOpen} onOpenChange={setFeedbackOpen} />
 
-      {/* 设置（T4）：账号信息 / 两个导出 / 危险区输入邮箱确认删除 */}
+      {/* 设置（T4）：账号信息 / 身高 / 两个导出 / 危险区输入邮箱确认删除 */}
       <SettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         email={user.email}
+        heightCm={profile.heightCm}
+        onHeightChange={(heightCm) => setProfile((p) => ({ ...p, heightCm }))}
         deleting={deleting}
         onExportJson={handleExport}
         onExportCsv={() => setCsvOpen(true)}
         onDeleteAccount={handleDeleteAccount}
       />
+
+      {/* 重新定制计划：由页头菜单或今日页缺失目标提示触发 */}
+      <Dialog open={rebuildOpen} onOpenChange={setRebuildOpen}>
+        <DialogContent
+          className="max-h-[90dvh] gap-0 overflow-y-auto p-0 sm:max-w-lg"
+          aria-describedby={undefined}
+        >
+          <DialogTitle className="sr-only">重新定制计划</DialogTitle>
+          <Suspense
+            fallback={
+              <div className="flex items-center justify-center py-12">
+                <Spinner className="h-6 w-6" />
+              </div>
+            }
+          >
+            <Onboarding
+              embedded
+              existing={profile.onboarded ? profile : undefined}
+              onComplete={(p, plan) => {
+                handleRebuild(p, plan)
+                setRebuildOpen(false)
+              }}
+            />
+          </Suspense>
+        </DialogContent>
+      </Dialog>
 
       {/* 导出 CSV（T5）：三个 Excel 可直接打开的表；训练记录只保留当前周，需标注 */}
       <Dialog open={csvOpen} onOpenChange={setCsvOpen}>
@@ -480,29 +508,19 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
             <TabsTrigger value="data" className="rounded-full">数据</TabsTrigger>
           </TabsList>
 
-          {/* 今日作战卡：完整版只在「今日」Tab，计划/数据 Tab 压成一行（首屏 322px → 64px） */}
-          <TodayHero
-            weekPlan={weekPlan}
-            todayPlan={todayPlan}
-            todayIdx={todayIdx}
-            dayChecked={dayChecked}
-            daysTrained={daysTrained}
-            done={done}
-            total={total}
-            latestWeight={latestWeight ?? null}
-            weeksPersisted={weekPlan.week}
-            compact={tab !== 'today'}
-            onStart={() => {
-              if (todayPlan.type !== 'rest') {
-                void navigate(`/train/${todayIdx}`)
-                return
-              }
-              const target =
-                nextTrainDayIndex(weekPlan.days, todayIdx + 1) ?? todayIdx
-              setTab('plan')
-              setPlanFocus((p) => ({ token: p.token + 1, dayIdx: target }))
-            }}
-          />
+          {/* 计划 / 数据页顶部进行中条：仅当今天训练进行中时显示 */}
+          {tab !== 'today' && todayCard.kind === 'in_progress' && (
+            <button
+              type="button"
+              onClick={() => void navigate(`/train/${todayCard.dayIdx}`)}
+              className="mb-4 flex min-h-10 w-full items-center justify-between rounded-xl border bg-card px-3.5 py-2 text-sm font-medium shadow-sm transition-colors hover:border-primary/50"
+            >
+              <span>
+                训练进行中 {todayCard.doneCount}/{todayCard.totalCount} · 继续
+              </span>
+              <ArrowRight className="h-4 w-4 text-primary" />
+            </button>
+          )}
 
           {/* Suspense 包整个 Tabs：Radix Tabs 默认只挂载当前 Tab，切 Tab 时触发对应 section 的懒加载 */}
           <Suspense
@@ -515,14 +533,25 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
             <TabsContent value="today" className="fade-enter">
               <Overview
                 profile={profile}
-                setProfile={setProfile}
                 weekPlan={weekPlan}
                 weights={weights}
                 checks={checks}
                 feedbacks={feedbacks}
                 setLogs={setLogs}
-                activity={activity}
-                onRebuild={handleRebuild}
+                todayIdx={todayIdx}
+                today={today}
+                todayState={todayCard}
+                onStartTrain={(di) => void navigate(`/train/${di}`)}
+                onGoPlan={() => setTab('plan')}
+                onFocusPlanDay={(di) => {
+                  setTab('plan')
+                  setPlanFocus((p) => ({ token: p.token + 1, dayIdx: di }))
+                }}
+                onLogWeight={() => {
+                  setTab('data')
+                  setFocusWeightToken((t) => t + 1)
+                }}
+                onOpenRebuild={() => setRebuildOpen(true)}
                 onOpenFeedback={() => setWeekFeedbackOpen(true)}
                 onOpenNutrition={() => setNutritionOpen(true)}
               />
@@ -552,6 +581,9 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
                 activity={activity}
                 feedbacks={feedbacks}
                 weightGoal={profile.weightGoal}
+                weekPlan={weekPlan}
+                checks={checks}
+                focusWeightToken={focusWeightToken}
               />
             </TabsContent>
           </Suspense>
