@@ -105,7 +105,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
   const [signOutOpen, setSignOutOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [csvOpen, setCsvOpen] = useState(false)
-  // 组间休息计时器：挂 Home 层，切 tab 不中断；WeeklyPlan 经回调触发
+  // 组间休息计时器：挂 Home 层，切 tab 不中断；TrainSession 经回调触发
   const restTimerRef = useRef<RestTimerHandle>(null)
 
   // 未 onboarded 一律走引导：真·新用户首次配置；老用户（账号体系上线前已有数据）
@@ -566,14 +566,13 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
                 checks={checks}
                 setChecks={setChecks}
                 setLogs={setLogs}
-                setSetLogs={setSetLogs}
                 feedbacks={feedbacks}
                 onGoFeedback={() => setWeekFeedbackOpen(true)}
                 profile={profile}
-                onRestStart={(seconds) => restTimerRef.current?.start(seconds)}
                 setActivity={setActivity}
                 focusToken={planFocus.token}
                 focusDayIdx={planFocus.dayIdx}
+                onStartTrain={(di) => void navigate(`/train/${di}`)}
               />
             </TabsContent>
             <TabsContent value="data" className="fade-enter">

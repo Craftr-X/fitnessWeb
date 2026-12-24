@@ -300,9 +300,10 @@ describe('P2-4 & P2-5 · Auth 邮箱绑定冷却、错误中文化、CountUp、�
     }
 
     render(<Harness />)
+    const body = document.getElementById('day-body-0')!
     const exName = plan.days[0].exercises[0].name
-    const row = screen.getByText(exName).closest('div')!.parentElement!
-    await user.click(within(row).getByRole('checkbox'))
+    const label = within(body).getByText(exName).closest('label')!
+    await user.click(within(label).getByRole('checkbox'))
     expect('1:0:0' in latestChecks).toBe(false)
   })
 })

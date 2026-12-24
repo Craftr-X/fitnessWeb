@@ -130,8 +130,11 @@ describe('P1-5 · 移动端防溢出、表格卡片化与网格对齐', () => {
         setActivity={() => {}}
       />,
     )
-    const grid = container.querySelector('.md\\:grid-cols-2')!
+    const grid = container.querySelector('.lg\\:grid-cols-12')!
+    expect(grid).not.toBeNull()
     expect(grid.className).toContain('items-start')
+    expect(grid.querySelector('.lg\\:col-span-5')).not.toBeNull()
+    expect(grid.querySelector('.lg\\:col-span-7')).not.toBeNull()
   })
 
   it('Feedback 表单在弹层内保持单栏，不出现 md:grid-cols-2 挤压下拉框', () => {

@@ -128,7 +128,7 @@ test('完成整节课 → 小结显示全部完成 → 回到今日 → 刷新�
   if ((await monBtn.getAttribute('aria-expanded')) !== 'true') {
     await monBtn.click()
   }
-  await expect(page.locator('#day-body-0').getByRole('checkbox', { checked: true })).toHaveCount(5)
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(5)
 
   const afterReload = await readLocalCloud(page)
   expect((afterReload.cache?.activity as Record<string, number>)?.[today]).toBe(5)

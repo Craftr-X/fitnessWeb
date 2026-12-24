@@ -53,14 +53,20 @@ function SwapHarness({ initialChecks = {} }: { initialChecks?: CheckMap }) {
         setSetLogs={() => {}}
         feedbacks={[]}
         onGoFeedback={() => {}}
+        focusToken={1}
+        focusDayIdx={0}
         setActivity={setActivity}
       />
     </>
   )
 }
 
+function dayBody(): HTMLElement {
+  return document.getElementById('day-body-0')!
+}
+
 function rowFor(name: string): HTMLElement {
-  return screen.getByText(name).closest('div')!.parentElement!
+  return within(dayBody()).getByText(name).closest('div')!.parentElement!
 }
 
 /** Radix Checkbox 是 button[role=checkbox]，勾选状态在 data-state 上（非原生 .checked） */
@@ -102,7 +108,7 @@ describe('动作替换', () => {
     // 槽位被替换为新动作，打卡回到未勾选（动作变了旧打卡不成立）
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(rowFor('毛巾飞鸟')).toBeInTheDocument()
-    expect(screen.queryByText(CURRENT_EX)).not.toBeInTheDocument()
+    expect(within(dayBody()).queryByText(CURRENT_EX)).not.toBeInTheDocument()
     expect(isChecked(rowFor('毛巾飞鸟'))).toBe(false)
     // 其他槽位（热身）的打卡不受影响
     expect(isChecked(rowFor(WARMUP_EX))).toBe(true)
@@ -137,6 +143,8 @@ describe('顺延今日训练', () => {
           setSetLogs={() => {}}
           feedbacks={[]}
           onGoFeedback={() => {}}
+          focusToken={1}
+          focusDayIdx={0}
           setActivity={(updater) => {
             setActivity((prev) => {
               const next = typeof updater === 'function' ? updater(prev) : updater
@@ -149,7 +157,7 @@ describe('顺延今日训练', () => {
     }
 
     render(<RescheduleHarness />)
-    await user.click(screen.getByRole('button', { name: '顺延今日训练' }))
+    await user.click(within(dayBody()).getByRole('button', { name: '顺延今日训练' }))
 
     expect(latestActivity['2026-11-23']).toBeUndefined()
   })
