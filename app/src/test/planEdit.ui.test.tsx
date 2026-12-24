@@ -6,6 +6,12 @@ import WeeklyPlan from '@/sections/WeeklyPlan'
 import { Toaster } from '@/components/ui/sonner'
 import type { ActivityMap, CheckMap, ExerciseLogMap, Profile, WeekPlan } from '@/types'
 
+vi.mock('@/lib/celebrate', () => ({
+  celebrateDayDone: vi.fn(),
+  celebrateWeekDone: vi.fn(),
+  burstAt: vi.fn(),
+}))
+
 const PROFILE: Profile = {
   name: '测试',
   heightCm: 175,
@@ -205,7 +211,7 @@ describe('WeeklyPlan · 调整模式 UI 与交互', () => {
     // 已打卡的哑铃飞鸟点删 -> 拒绝且不弹确认框
     await user.click(within(body).getByRole('button', { name: '删除哑铃飞鸟' }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(await screen.findByText(/已打卡/)).toBeInTheDocument()
+    expect(await screen.findByText('该动作已打卡，不能删除')).toBeInTheDocument()
 
     // 未打卡的哑铃卧推点删 -> 弹二次确认 -> 删除后飞鸟和拉伸 checks 前移
     await user.click(within(body).getByRole('button', { name: '删除哑铃卧推（地板/凳子）' }))
@@ -236,9 +242,12 @@ describe('WeeklyPlan · 调整模式 UI 与交互', () => {
     const nestedButtons = dialog.querySelectorAll('button button')
     expect(nestedButtons).toHaveLength(0)
 
-    // 切到「背」并添加「单臂哑铃划船」
+    // 切到「背」并添加「单臂哑铃划船」（同时存在独立的动作示范按钮）
     await user.click(within(dialog).getByRole('button', { name: '背' }))
-    const pickBtn = within(dialog).getByRole('button', { name: /单臂哑铃划船/ })
+    expect(
+      within(dialog).getByRole('button', { name: '查看 单臂哑铃划船 标准动作示范' }),
+    ).toBeInTheDocument()
+    const pickBtn = within(dialog).getByRole('button', { name: /^单臂哑铃划船/ })
     await user.click(pickBtn)
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
