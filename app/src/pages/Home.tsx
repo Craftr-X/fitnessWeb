@@ -494,6 +494,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
                 setLogs={setLogs}
                 setSetLogs={setSetLogs}
                 setActivity={setActivity}
+                feedbacks={feedbacks}
                 profile={profile}
                 onRestStart={(seconds) => restTimerRef.current?.start(seconds)}
                 onRestStop={() => restTimerRef.current?.stop()}

@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-616%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-655%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -96,7 +96,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（616 个单元测试）；Playwright（8 条冒烟 + 5 条离线 + 8 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（655 个单元测试）；Playwright（8 条冒烟 + 5 条离线 + 12 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
@@ -126,7 +126,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（616 个）
+npm run test         # 单元测试（655 个）
 npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
 npm run test:e2e     # Playwright 冒烟（8 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（5 条，含故障注入与 503 重试）
@@ -154,7 +154,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（50 个测试文件 / 616 例）
+│   │   ├── test/             # Vitest 单元测试（51 个测试文件 / 655 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -408,6 +408,22 @@ fitnessWeb/
 - **能力迁移与跨页提示**：身高编辑（`100–250` 校验、Enter / Esc / 失焦行为）迁入 `SettingsDialog`；「重新定制计划」入口与弹窗迁入 `Home` 页头菜单；抽出 `WeekCompareCard` 放到 `BodyData` 顶部（不带反馈按钮）；移除计划 / 数据页紧凑英雄卡，仅在今天训练进行中时显示一行「训练进行中 x/y · 继续」。
 - **视觉与门禁**：`visual-today-focus.spec.ts` 生成 5 态 × 390/1440 × 深浅色共 20 张截图留档 `docs/e2e-screenshots/2026-12-22-today/` 并校验 390×844 首屏完整与无横向溢出；方案见 `docs/2026-12-22-today-focus-plan.md`。
 - 单测 576 → **616**（50 个测试文件，Playwright 冒烟 8 条、离线 5 条、视觉 8 条）
+
+### 2026-12-24 · 计划页改为看和调（任务 3）
+
+- **计划页信息架构重排（`WeeklyPlan.tsx`）**：顶部一行展示周次、起止日期与完成度，下方单行调整说明可展开全文与 `planDiff` 明细，移除蓝紫渐变横幅与橙色周日横幅；390 单开手风琴默认全部折叠、首屏看全周一到周日（带 `focusToken` 进入自动展开并滚动定位），1440 左 `5/12` 列表 + 右 `7/12` 选中日详情。
+- **训练统一收口进训练页**：移除 `ExerciseLogDialog`、行内记组按钮与休息计时按钮，日详情保留补打卡勾选、换动作、顺延今日训练、只读「本次 / 上次」摘要与「进入训练」主按钮；同步补齐训练页 5 项测试缺口（迷你趋势 / PR 徽标 / 跨周保存 / 编辑取消 / 删到 0 组保留历史）并迁移计划页相关单测与 E2E。
+- **「下周计划」区按钮收敛**：合并旧橙 / 蓝两横幅；周日态移到列表上方并提供「去填反馈」，未达 50% 时明确写明「本周剩余的课会被替换」。
+- **视觉留档**：新增 `visual-plan-overview.spec.ts`，12 张截图存 `docs/e2e-screenshots/2026-12-23-plan/`，并同步更新 4 张离线横幅截图。
+- 单测 616 → **606**（50 个测试文件，旧记组弹窗相关用例随实现迁移改写，净 −10）；Playwright 视觉 8 → **10** 条；PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)
+
+### 2026-12-24 · 按实际记录建议重量（任务 5）
+
+- **建议规则（`lib/loadSuggestion.ts`）**：`shouldHoldProgression` 按**同 `cycleId`** 上周反馈判定暂缓加重（难度 ≥ 4 / 完成度 < 60 / 睡眠 < 6h 任一命中，第 1 周不适用）；`suggestLoad` 仅处理负重动作，次数区间解析失败或无有效历史返回 null，规则命中即停：**间隔 ≥ 14 天保持找回状态 > 连续两次同重量低于下限减一档 > 上次全部目标组达上限加一档（暂缓时保持）> 默认保持「先把每组做到 X 次再加重」**；档位 ≥ 20 kg 用 2.5 kg、否则 1 kg，下限 1 kg 且减档不高于上次重量。
+- **预填优先级**：今天上一组 > 建议重量（加重预填次数下限，保持 / 减重预填上次同序号次数）> 上次记录 > 空；建议只是预填，保存永远按用户实际输入落库。
+- **训练页展示**：动作目标行下以普通文字显示「建议 X kg · 原因」，加 / 减档时附「没有这个重量就用最近的一档」；无历史负重动作的选重提示改为普通文字并去除重复；自重 / 计时动作不显示建议。
+- **视觉留档**：新增 `visual-load-suggestion.spec.ts`（mock 后端种历史数据直达训练页），有建议 / 无历史 × 390/1440 × 深浅色 8 张截图存 `docs/e2e-screenshots/2026-12-24-load-suggestion/`。
+- 单测 606 → **655**（51 个测试文件，+49：`loadSuggestion` 纯函数 44 例 + 训练页组件 5 例）；Playwright 视觉 10 → **12** 条；PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)
 
 ## 🤝 参与贡献
 

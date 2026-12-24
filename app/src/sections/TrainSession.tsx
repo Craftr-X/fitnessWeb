@@ -20,6 +20,7 @@ import ExerciseDemoButton from '@/components/ExerciseDemoButton'
 import SetLogMiniTrend from '@/components/SetLogMiniTrend'
 import { celebrateDayDone } from '@/lib/celebrate'
 import { getDemo } from '@/lib/demos'
+import { shouldHoldProgression, suggestLoad } from '@/lib/loadSuggestion'
 import { allTimeMaxWeight, recentMaxWeightPoints } from '@/lib/setLogTrend'
 import { bumpActivity, exerciseWeekStats, getLastLogBefore } from '@/lib/store'
 import {
@@ -44,6 +45,7 @@ import type {
   ExerciseLogMap,
   LoadType,
   Profile,
+  WeekFeedback,
   WeekPlan,
   WorkoutSet,
 } from '@/types'
@@ -68,6 +70,8 @@ interface Props {
   setLogs: ExerciseLogMap
   setSetLogs: (v: ExerciseLogMap | ((p: ExerciseLogMap) => ExerciseLogMap)) => void
   setActivity: (v: ActivityMap | ((p: ActivityMap) => ActivityMap)) => void
+  /** 历史周反馈；用于判定「上周偏累，暂缓加重」，缺省视为无反馈 */
+  feedbacks?: WeekFeedback[]
   profile: Profile
   onRestStart?: (seconds?: number) => void
   onRestStop?: () => void
@@ -169,6 +173,7 @@ export default function TrainSession({
   setLogs,
   setSetLogs,
   setActivity,
+  feedbacks = [],
   profile,
   onRestStart,
   onRestStop,
@@ -224,9 +229,22 @@ export default function TrainSession({
   const setIndex = step.loggedSets.length
   const setNumber = setIndex + 1
   const draftKey = `${step.index}:${setIndex}`
+  const lastRec =
+    step.kind === 'sets' ? getLastLogBefore(setLogs, step.exercise.name, sessionDate) : undefined
+  const records = setLogs[step.exercise.name] ?? []
+  const suggestion =
+    step.kind === 'sets' && step.loadType === 'weighted'
+      ? suggestLoad({
+          records,
+          target: step.target,
+          loadType: step.loadType,
+          today: sessionDate,
+          holdBack: shouldHoldProgression(feedbacks, weekPlan),
+        })
+      : null
   const prefill =
     step.kind === 'sets' && step.loadType
-      ? prefillSet(setLogs, step.exercise.name, sessionDate, step.loadType, setIndex)
+      ? prefillSet(setLogs, step.exercise.name, sessionDate, step.loadType, setIndex, suggestion)
       : { weightKg: null, reps: null }
   const currentW =
     draft?.key === draftKey ? draft.w : prefill.weightKg != null ? String(prefill.weightKg) : ''
@@ -236,10 +254,6 @@ export default function TrainSession({
   const effectiveTarget = (step.target?.count ?? 0) + (extraTargets[step.index] ?? 0)
   const showCurrentSetForm =
     step.kind === 'sets' && (!step.checked || !!addingExtra[step.index])
-
-  const lastRec =
-    step.kind === 'sets' ? getLastLogBefore(setLogs, step.exercise.name, sessionDate) : undefined
-  const records = setLogs[step.exercise.name] ?? []
   const statsStartDate = isFutureWeek ? sessionDate : weekPlan.startDate
   const weekRecords = records.filter((r) => r.date >= statsStartDate)
   const trendPoints =
@@ -597,23 +611,33 @@ export default function TrainSession({
                 {demo && <ExerciseDemoButton exerciseName={step.exercise.name} demo={demo} />}
               </div>
 
-              {/* 上次成绩或无历史选重提示 */}
-              {step.kind === 'sets' && (
-                <>
-                  {lastRec ? (
-                    <p className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                      <History className="h-3.5 w-3.5 shrink-0" />
-                      <span>上次：{formatLastSummary(lastRec.sets, loadType)}</span>
+              {/* 今天的重量建议 / 无历史选重提示：普通文字，紧贴目标行之下 */}
+              {step.kind === 'sets' && loadType === 'weighted' && (
+                suggestion ? (
+                  <div className="space-y-0.5 text-xs leading-relaxed text-muted-foreground">
+                    <p>
+                      建议 {suggestion.weightKg} kg · {suggestion.reason}
                     </p>
-                  ) : (
-                    loadType === 'weighted' &&
-                    step.loggedSets.length === 0 && (
-                      <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                        选一个能标准做完、还剩 2–3 次余力的重量
-                      </p>
-                    )
-                  )}
-                </>
+                    {(suggestion.action === 'increase' || suggestion.action === 'decrease') && (
+                      <p>没有这个重量就用最近的一档</p>
+                    )}
+                  </div>
+                ) : (
+                  !lastRec &&
+                  step.loggedSets.length === 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      选一个能标准做完、还剩 2–3 次余力的重量
+                    </p>
+                  )
+                )
+              )}
+
+              {/* 上次成绩 */}
+              {step.kind === 'sets' && lastRec && (
+                <p className="flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                  <History className="h-3.5 w-3.5 shrink-0" />
+                  <span>上次：{formatLastSummary(lastRec.sets, loadType)}</span>
+                </p>
               )}
 
               {/* 已完成的组列表 */}

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import TrainSession from '@/sections/TrainSession'
-import type { ActivityMap, CheckMap, ExerciseLogMap, Profile, WeekPlan } from '@/types'
+import type { ActivityMap, CheckMap, ExerciseLogMap, Profile, WeekFeedback, WeekPlan } from '@/types'
 
 const { celebrateDayDoneMock } = vi.hoisted(() => ({
   celebrateDayDoneMock: vi.fn(),
@@ -62,6 +62,7 @@ interface HarnessOptions {
   profile?: Profile
   initialChecks?: CheckMap
   initialLogs?: ExerciseLogMap
+  initialFeedbacks?: WeekFeedback[]
   initialActivity?: ActivityMap
   onRestStart?: (seconds?: number) => void
   onRestStop?: () => void
@@ -71,6 +72,7 @@ interface HarnessOptions {
 function renderSession(opts: HarnessOptions = {}) {
   let latestChecks: CheckMap = opts.initialChecks ?? {}
   let latestLogs: ExerciseLogMap = opts.initialLogs ?? {}
+  const latestFeedbacks: WeekFeedback[] = opts.initialFeedbacks ?? []
   let latestActivity: ActivityMap = opts.initialActivity ?? {}
   const onRestStart = opts.onRestStart ?? vi.fn()
   const onRestStop = opts.onRestStop ?? vi.fn()
@@ -108,6 +110,7 @@ function renderSession(opts: HarnessOptions = {}) {
               return next
             })
           }}
+          feedbacks={latestFeedbacks}
           profile={opts.profile ?? BASE_PROFILE}
           onRestStart={onRestStart}
           onRestStop={onRestStop}
@@ -154,10 +157,10 @@ describe('TrainSession · 逐组记录、预填与半完成恢复', () => {
       },
     })
 
-    // 首次进入从第 1 组开始，预填上次同序号组
+    // 首次进入从第 1 组开始：重量预填建议值（保持上次单场最大 12.5），次数预填上次同序号组
     const w1 = screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement
     const r1 = screen.getByLabelText('第 1 组次数') as HTMLInputElement
-    expect(w1.value).toBe('10')
+    expect(w1.value).toBe('12.5')
     expect(r1.value).toBe('10')
 
     await user.clear(w1)
@@ -1110,5 +1113,130 @@ describe('TrainSession · 补齐旧弹窗迁移对照缺口（趋势、自重统
     expect(screen.getByText('上次：15kg×8 · 1组')).toBeInTheDocument()
     expect((screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement).value).toBe('15')
     expect((screen.getByLabelText('第 1 组次数') as HTMLInputElement).value).toBe('8')
+  })
+})
+
+describe('TrainSession · 重量建议（任务 5）', () => {
+  const maxedHistory: ExerciseLogMap = {
+    哑铃卧推: [
+      {
+        date: LAST,
+        week: 1,
+        sets: [
+          { weightKg: 20, reps: 12 },
+          { weightKg: 20, reps: 12 },
+          { weightKg: 20, reps: 12 },
+        ],
+      },
+    ],
+  }
+
+  it('上次全部目标组达上限：展示加档建议与兜底文案，并按建议预填（加重填下限）', () => {
+    renderSession({ initialChecks: { '1:0:0': true }, initialLogs: maxedHistory })
+
+    expect(screen.getByText('建议 22.5 kg · 上次每组都做到了上限')).toBeInTheDocument()
+    expect(screen.getByText('没有这个重量就用最近的一档')).toBeInTheDocument()
+    expect((screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement).value).toBe('22.5')
+    expect((screen.getByLabelText('第 1 组次数') as HTMLInputElement).value).toBe('8')
+  })
+
+  it('其余情况保持上次重量：预填上次次数，用户修改后保存实际值且下一组优先今天上一组', async () => {
+    const user = userEvent.setup()
+    const { getLogs } = renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        哑铃卧推: [
+          { date: LAST, week: 1, sets: [{ weightKg: 20, reps: 10 }, { weightKg: 20, reps: 10 }] },
+        ],
+      },
+    })
+
+    expect(screen.getByText('建议 20 kg · 先把每组做到 12 次再加重')).toBeInTheDocument()
+    expect(screen.queryByText('没有这个重量就用最近的一档')).not.toBeInTheDocument()
+    expect((screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement).value).toBe('20')
+    expect((screen.getByLabelText('第 1 组次数') as HTMLInputElement).value).toBe('10')
+
+    // 用户可自由修改预填值，落库按实际输入
+    const w1 = screen.getByLabelText('第 1 组重量（kg）')
+    await user.clear(w1)
+    await user.type(w1, '21')
+    const r1 = screen.getByLabelText('第 1 组次数')
+    await user.clear(r1)
+    await user.type(r1, '9')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+    expect(getLogs()['哑铃卧推'][1].sets).toEqual([{ weightKg: 21, reps: 9 }])
+
+    // 第 2 组优先预填今天上一组，而非建议值
+    expect((screen.getByLabelText('第 2 组重量（kg）') as HTMLInputElement).value).toBe('21')
+    expect((screen.getByLabelText('第 2 组次数') as HTMLInputElement).value).toBe('9')
+  })
+
+  it('连续两次同重量低于下限：建议减一档并预填减档重量与上次次数', () => {
+    renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        哑铃卧推: [
+          { date: '2026-12-11', week: 1, sets: [{ weightKg: 20, reps: 7 }] },
+          { date: LAST, week: 1, sets: [{ weightKg: 20, reps: 7 }, { weightKg: 20, reps: 10 }] },
+        ],
+      },
+    })
+
+    expect(screen.getByText('建议 17.5 kg · 连续两次没做到下限')).toBeInTheDocument()
+    expect(screen.getByText('没有这个重量就用最近的一档')).toBeInTheDocument()
+    expect((screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement).value).toBe('17.5')
+    expect((screen.getByLabelText('第 1 组次数') as HTMLInputElement).value).toBe('7')
+  })
+
+  it('自重与计时动作不显示重量建议；无历史负重动作的选重提示只出现一次且为普通文字', async () => {
+    const user = userEvent.setup()
+    renderSession({
+      initialChecks: { '1:0:0': true },
+      initialLogs: {
+        '俯卧撑（跪姿可退阶）': [{ date: LAST, week: 1, sets: [{ weightKg: null, reps: 12 }] }],
+        平板支撑: [{ date: LAST, week: 1, sets: [{ weightKg: null, reps: 45 }] }],
+      },
+    })
+
+    // 哑铃卧推无历史：选重提示为普通文字（非琥珀色卡片），且不与旧样式重复出现
+    const hint = screen.getByText('选一个能标准做完、还剩 2–3 次余力的重量')
+    expect(screen.getAllByText('选一个能标准做完、还剩 2–3 次余力的重量')).toHaveLength(1)
+    expect(hint.className).toContain('text-muted-foreground')
+    expect(hint.className).not.toContain('border-amber')
+
+    // 自重：有历史也不显示重量建议与选重提示
+    await user.click(screen.getAllByRole('button', { name: /俯卧撑/ })[0])
+    expect(screen.queryByText(/建议 \d/)).not.toBeInTheDocument()
+    expect(screen.queryByText('选一个能标准做完、还剩 2–3 次余力的重量')).not.toBeInTheDocument()
+
+    // 计时：同样不显示
+    await user.click(screen.getAllByRole('button', { name: /平板支撑/ })[0])
+    expect(screen.queryByText(/建议 \d/)).not.toBeInTheDocument()
+    expect(screen.queryByText('选一个能标准做完、还剩 2–3 次余力的重量')).not.toBeInTheDocument()
+  })
+
+  it('传入 feedbacks（上周偏累）时暂缓加重：达上限也只保持并给出理由', () => {
+    renderSession({
+      plan: { ...PLAN_5_ITEMS, week: 2 },
+      initialChecks: { '2:0:0': true },
+      initialFeedbacks: [
+        {
+          week: 1,
+          date: '2026-12-20',
+          completion: 90,
+          difficulty: 5,
+          soreness: [],
+          sleep: '良好',
+          diet: '达标',
+          note: '',
+        },
+      ],
+      initialLogs: maxedHistory,
+    })
+
+    expect(screen.getByText('建议 20 kg · 上周偏累，本周先稳住')).toBeInTheDocument()
+    expect(screen.queryByText('没有这个重量就用最近的一档')).not.toBeInTheDocument()
+    expect((screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement).value).toBe('20')
+    expect((screen.getByLabelText('第 1 组次数') as HTMLInputElement).value).toBe('12')
   })
 })

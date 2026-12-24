@@ -22,6 +22,7 @@ import {
   upsertExerciseLog,
 } from '@/lib/store'
 import type { SetTarget } from '@/lib/store'
+import type { LoadSuggestion } from '@/lib/loadSuggestion'
 import { allTimeMaxWeight, isNewPr } from '@/lib/setLogTrend'
 
 export interface WorkoutStep {
@@ -82,17 +83,28 @@ function forLoadType(set: WorkoutSet, loadType: LoadType): WorkoutSet {
   return loadType === 'weighted' ? set : { ...set, weightKg: null }
 }
 
-/** 当前组预填；无来源时两个字段都是 null */
+/**
+ * 当前组预填；无来源时两个字段都是 null。
+ * 优先级：今天上一组 > 重量建议（仅负重动作；加重填次数下限，保持/减重填上次次数）> 上次记录 > 空。
+ */
 export function prefillSet(
   logs: ExerciseLogMap,
   name: string,
   date: string,
   loadType: LoadType,
   setIndex: number,
+  suggestion?: LoadSuggestion | null,
 ): WorkoutSet {
   const today = getLogForDate(logs, name, date)?.sets ?? []
   const last = getLastLogBefore(logs, name, date)?.sets ?? []
-  const source = today[Math.min(setIndex, today.length) - 1] ?? last[setIndex] ?? last[last.length - 1]
+  const todaySource = today[Math.min(setIndex, today.length) - 1]
+  if (todaySource) return { ...forLoadType(todaySource, loadType) }
+  if (suggestion && loadType === 'weighted') {
+    const repsSource =
+      suggestion.action === 'increase' ? null : (last[setIndex] ?? last[last.length - 1])
+    return { weightKg: suggestion.weightKg, reps: repsSource ? repsSource.reps : suggestion.minReps }
+  }
+  const source = last[setIndex] ?? last[last.length - 1]
   return source ? { ...forLoadType(source, loadType) } : { weightKg: null, reps: null }
 }
 
