@@ -17,12 +17,15 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import ExerciseDemoButton from '@/components/ExerciseDemoButton'
+import ReplaceExerciseDialog from '@/components/ReplaceExerciseDialog'
 import SetLogMiniTrend from '@/components/SetLogMiniTrend'
 import { celebrateDayDone } from '@/lib/celebrate'
 import { getDemo } from '@/lib/demos'
 import { shouldHoldProgression, suggestLoad } from '@/lib/loadSuggestion'
+import { buildExerciseCandidates, replaceExercise } from '@/lib/planEdit'
+import { groupFromFocus } from '@/lib/planEngine'
 import { allTimeMaxWeight, recentMaxWeightPoints } from '@/lib/setLogTrend'
-import { bumpActivity, exerciseWeekStats, getLastLogBefore } from '@/lib/store'
+import { bumpActivity, exerciseWeekStats, getLastLogBefore, getLogForDate } from '@/lib/store'
 import {
   appendSet,
   buildWorkoutSteps,
@@ -42,6 +45,7 @@ import {
 import type {
   ActivityMap,
   CheckMap,
+  Exercise,
   ExerciseLogMap,
   LoadType,
   Profile,
@@ -52,6 +56,7 @@ import type {
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowLeftRight,
   Check,
   ChevronDown,
   History,
@@ -64,6 +69,7 @@ import {
 
 interface Props {
   weekPlan: WeekPlan
+  setWeekPlan?: (v: WeekPlan | ((p: WeekPlan) => WeekPlan)) => void
   dayIdx: number
   checks: CheckMap
   setChecks: (v: CheckMap | ((p: CheckMap) => CheckMap)) => void
@@ -167,6 +173,7 @@ function StepListPanel({
 
 export default function TrainSession({
   weekPlan,
+  setWeekPlan,
   dayIdx,
   checks,
   setChecks,
@@ -202,6 +209,7 @@ export default function TrainSession({
   const [showHistory, setShowHistory] = useState(false)
   const [confirmEarlyEnd, setConfirmEarlyEnd] = useState(false)
   const [deleteSetIdx, setDeleteSetIdx] = useState<number | null>(null)
+  const [swapOpen, setSwapOpen] = useState(false)
   const [editing, setEditing] = useState<{
     stepIdx: number
     setIdx: number
@@ -833,6 +841,20 @@ export default function TrainSession({
                     加一组
                   </Button>
                 )}
+                {step.kind === 'sets' &&
+                  dayPlan.type === 'strength' &&
+                  !!groupFromFocus(dayPlan.focus) &&
+                  !!setWeekPlan && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setSwapOpen(true)}
+                      className="min-h-11"
+                    >
+                      <ArrowLeftRight className="h-4 w-4" />
+                      换动作
+                    </Button>
+                  )}
                 {!step.checked && (
                   <Button
                     type="button"
@@ -1059,6 +1081,77 @@ export default function TrainSession({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* 训练中换动作 */}
+      {swapOpen &&
+        step.kind === 'sets' &&
+        dayPlan.type === 'strength' &&
+        !!setWeekPlan &&
+        (() => {
+          const swapGroup = groupFromFocus(dayPlan.focus)
+          if (!swapGroup) return null
+          const candidates = buildExerciseCandidates({
+            group: swapGroup,
+            profile,
+            week: weekPlan.week,
+            feedbacks,
+            cycleId: weekPlan.cycleId,
+            excludeName: step.exercise.name,
+            excludeNames: dayPlan.exercises.map((e) => e.name),
+          })
+          return (
+            <ReplaceExerciseDialog
+              open
+              onOpenChange={setSwapOpen}
+              exerciseName={step.exercise.name}
+              candidates={candidates}
+              description={`「${step.exercise.name}」的同肌群平替；旧动作已记录的组数会保留，新动作按自身历史预填。`}
+              onPick={(replacement: Exercise) => {
+                const oldName = step.exercise.name
+                const oldTodayCount =
+                  getLogForDate(setLogs, oldName, sessionDate)?.sets.length ?? 0
+                const hadCheck = checks[`${weekPlan.week}:${dayIdx}:${step.index}`] === true
+                const res = replaceExercise({
+                  plan: weekPlan,
+                  dayIdx,
+                  exIdx: step.index,
+                  replacement,
+                  checks,
+                  activity: {},
+                  date: sessionDate,
+                })
+                if (!res.ok) {
+                  toast.error(res.reason)
+                  return
+                }
+                setWeekPlan(res.plan)
+                setChecks(res.checks)
+                if (hadCheck) setActivity((prev) => bumpActivity(prev, sessionDate, -1))
+                setDraft(null)
+                setEditing((prev) => (prev?.stepIdx === step.index ? null : prev))
+                setExtraTargets((prev) => {
+                  if (!(step.index in prev)) return prev
+                  const next = { ...prev }
+                  delete next[step.index]
+                  return next
+                })
+                setAddingExtra((prev) => {
+                  if (!(step.index in prev)) return prev
+                  const next = { ...prev }
+                  delete next[step.index]
+                  return next
+                })
+                if (oldTodayCount > 0) {
+                  toast.success(
+                    `已替换为「${replacement.name}」，「${oldName}」已记录的 ${oldTodayCount} 组已保留`,
+                  )
+                } else {
+                  toast.success(`已替换为「${replacement.name}」`)
+                }
+              }}
+            />
+          )
+        })()}
     </div>
   )
 }

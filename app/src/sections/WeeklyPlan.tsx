@@ -1,26 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, format } from 'date-fns'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import {
   ArrowLeftRight,
   ArrowRightCircle,
   ArrowRightLeft,
   BedDouble,
   CalendarClock,
+  CalendarRange,
   ChevronDown,
   Copy,
   Dumbbell,
   Leaf,
+  Minus,
+  Plus,
+  SlidersHorizontal,
   Trophy,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -42,16 +49,26 @@ import {
 } from '@/lib/store'
 import {
   buildNextWeekPlan,
-  buildWeekPlanFromProfile,
   copyWeekPlanFromProfile,
   groupFromFocus,
-  listAlternatives,
-  tuneByGoal,
 } from '@/lib/planEngine'
-import { describeChange, diffWeekPlans, summarizePlanDiff } from '@/lib/planDiff'
+import {
+  addExercise,
+  buildExerciseCandidates,
+  changeSetCount,
+  DAY_NAMES,
+  editableGroupFromFocus,
+  moveTrainingDay,
+  removeExercise,
+  replaceExercise,
+} from '@/lib/planEdit'
+import { describeChange, diffFeedbackAdjustment, summarizePlanDiff } from '@/lib/planDiff'
 import { burstAt, celebrateDayDone, celebrateWeekDone } from '@/lib/celebrate'
 import { getDemo } from '@/lib/demos'
 import ExerciseDemoButton from '@/components/ExerciseDemoButton'
+import ReplaceExerciseDialog from '@/components/ReplaceExerciseDialog'
+import AddExerciseDialog from '@/components/AddExerciseDialog'
+import MoveDayDialog from '@/components/MoveDayDialog'
 import type {
   ActivityMap,
   CheckMap,
@@ -130,73 +147,6 @@ const DAY_STYLE: Record<string, { label: string; icon: typeof Dumbbell; badge: s
 // 防御性兜底：规则引擎若产出未知 type（未来扩展），用 rest 样式兜底而不是崩溃
 const FALLBACK_STYLE = DAY_STYLE.rest
 
-interface ReplaceExerciseDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  /** 当前动作名（弹窗标题说明用） */
-  exerciseName: string
-  /** 同肌群 + 同器械 + 避开伤病的候选（planEngine.listAlternatives 产出） */
-  candidates: Exercise[]
-  onPick: (replacement: Exercise) => void
-}
-
-/** 动作替换弹窗：列出候选平替动作，点选即替换；无候选时给空态说明 */
-function ReplaceExerciseDialog({
-  open,
-  onOpenChange,
-  exerciseName,
-  candidates,
-  onPick,
-}: ReplaceExerciseDialogProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto p-0 sm:max-w-sm">
-        <DialogHeader className="border-b px-5 py-4 text-left">
-          <DialogTitle className="text-base leading-tight">换一个动作</DialogTitle>
-          <DialogDescription className="mt-0.5 text-xs">
-            「{exerciseName}」的同肌群平替，组数次数按当前周进度换算；替换后该动作的打卡会清空。
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-2 px-5 py-4">
-          {candidates.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              当前器械与伤病设置下没有可替换的动作。
-            </p>
-          ) : (
-            candidates.map((c) => {
-              const demo = getDemo(c.name)
-              return (
-                <button
-                  key={c.name}
-                  type="button"
-                  onClick={() => {
-                    onPick(c)
-                    onOpenChange(false)
-                  }}
-                  className="flex min-h-11 w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors hover:border-primary/50 hover:bg-muted/50"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{c.name}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {c.sets}
-                      {c.note ? ` · ${c.note}` : ''}
-                    </span>
-                  </span>
-                  {demo && (
-                    <Badge variant="secondary" className="mt-0.5 shrink-0 text-xs">
-                      有示范
-                    </Badge>
-                  )}
-                </button>
-              )
-            })
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 export default function WeeklyPlan({
   weekPlan,
   setWeekPlan,
@@ -227,6 +177,11 @@ export default function WeeklyPlan({
   const [showDiff, setShowDiff] = useState(false)
   // 动作替换弹窗当前操作的动作位置，null = 关闭
   const [swapPos, setSwapPos] = useState<{ di: number; ei: number } | null>(null)
+  // 本周调整模式状态（正在编辑的日下标）及关联弹窗
+  const [editingDay, setEditingDay] = useState<number | null>(null)
+  const [addOpenDay, setAddOpenDay] = useState<number | null>(null)
+  const [moveOpenDay, setMoveOpenDay] = useState<number | null>(null)
+  const [deletePos, setDeletePos] = useState<{ di: number; ei: number; name: string } | null>(null)
   const clickPos = useRef<{ x: number; y: number } | null>(null)
   const todayStr = format(new Date(), 'yyyy-MM-dd')
   const weekProgress = calcWeekProgress(weekPlan, checks)
@@ -246,17 +201,12 @@ export default function WeeklyPlan({
   }, [confirmingCopy])
 
   /**
-   * 本周计划 vs「同样画像、不带上周反馈」的基准计划。
-   * 规则引擎是确定性的，所以可以按需重算基准来反推"反馈到底改了什么"，
-   * 不用额外存字段，历史周也能算。第 1 周没有上一周反馈，跳过。
+   * 本周计划 vs「同样画像、不带上周反馈」的基准计划（过滤掉手动加减动作/改组数的差异）。
    */
-  const planDiff = useMemo(() => {
-    if (!profile || weekPlan.week <= 1) return null
-    if (!findWeekFeedback(feedbacks, weekPlan.week - 1, weekPlan.cycleId)) return null
-    return diffWeekPlans(buildWeekPlanFromProfile(profile, weekPlan.week), weekPlan, {
-      ignoreManualEdits: true,
-    })
-  }, [profile, weekPlan, feedbacks])
+  const planDiff = useMemo(
+    () => diffFeedbackAdjustment(profile, weekPlan, feedbacks),
+    [profile, weekPlan, feedbacks],
+  )
 
   const startDateObj = parseLocalDate(weekPlan.startDate)
   const startLabel = formatLocalDate(weekPlan.startDate, 'M月d日')
@@ -272,6 +222,7 @@ export default function WeeklyPlan({
 
   const handleDaySelect = (di: number) => {
     setSelectedDay(di)
+    setEditingDay(null)
     if (focusOverrideActive && focusToken) {
       setHandledFocusToken(focusToken)
       setExpandedDay(di === focusDi ? null : di)
@@ -295,24 +246,95 @@ export default function WeeklyPlan({
   // 清除该槽位本周打卡——动作变了旧打卡不再成立；若原本已勾选，
   // 同步扣减当日活跃度保持训练日历一致。
   const handleReplace = (di: number, ei: number, replacement: Exercise) => {
-    const key = `${weekPlan.week}:${di}:${ei}`
-    const hadCheck = checks[key] === true
-    setWeekPlan((prev) => ({
-      ...prev,
-      days: prev.days.map((d, i) =>
-        i === di
-          ? { ...d, exercises: d.exercises.map((e, j) => (j === ei ? replacement : e)) }
-          : d,
-      ),
-    }))
-    setChecks((prev) => {
-      if (!(key in prev)) return prev
-      const next = { ...prev }
-      delete next[key]
-      return next
+    const res = replaceExercise({
+      plan: weekPlan,
+      dayIdx: di,
+      exIdx: ei,
+      replacement,
+      checks,
+      activity: {},
+      date: todayStr,
     })
+    if (!res.ok) {
+      toast.error(res.reason)
+      return
+    }
+    const hadCheck = checks[`${weekPlan.week}:${di}:${ei}`] === true
+    setWeekPlan(res.plan)
+    setChecks(res.checks)
     if (hadCheck) setActivity((prev) => bumpActivity(prev, todayStr, -1))
     toast.success(`已替换为「${replacement.name}」`)
+  }
+
+  const handleChangeSets = (di: number, ei: number, nextCount: number) => {
+    const res = changeSetCount(weekPlan, di, ei, nextCount)
+    if (!res.ok) {
+      toast.error(res.reason)
+      return
+    }
+    setWeekPlan(res.plan)
+  }
+
+  const handleRequestRemove = (di: number, ei: number, name: string) => {
+    const check = removeExercise(weekPlan, di, ei, checks)
+    if (!check.ok) {
+      toast.error(check.reason)
+      return
+    }
+    setDeletePos({ di, ei, name })
+  }
+
+  const handleConfirmRemove = () => {
+    if (!deletePos) return
+    const res = removeExercise(weekPlan, deletePos.di, deletePos.ei, checks)
+    if (!res.ok) {
+      toast.error(res.reason)
+      setDeletePos(null)
+      return
+    }
+    setWeekPlan(res.plan)
+    setChecks(res.checks)
+    toast.success(`已删除「${deletePos.name}」`)
+    setDeletePos(null)
+  }
+
+  const handleAddExercise = (di: number, exercise: Exercise) => {
+    const res = addExercise(weekPlan, di, exercise, checks)
+    if (!res.ok) {
+      toast.error(res.reason)
+      return
+    }
+    setWeekPlan(res.plan)
+    setChecks(res.checks)
+    toast.success(`已添加「${exercise.name}」`)
+  }
+
+  const handleOpenMove = (di: number) => {
+    const day = weekPlan.days[di]
+    if (!day) return
+    const hasCheck = day.exercises.some(
+      (_, ei) => checks[`${weekPlan.week}:${di}:${ei}`] === true,
+    )
+    if (hasCheck) {
+      toast.error(`${day.day}已有打卡记录，不能挪动`)
+      return
+    }
+    setMoveOpenDay(di)
+  }
+
+  const handleMoveDay = (fromIdx: number, toIdx: number) => {
+    const res = moveTrainingDay(weekPlan, fromIdx, toIdx, checks)
+    if (!res.ok) {
+      toast.error(res.reason)
+      return
+    }
+    setWeekPlan(res.plan)
+    setChecks(res.checks)
+    if (focusToken) setHandledFocusToken(focusToken)
+    setExpandedDay(toIdx)
+    setSelectedDay(toIdx)
+    setEditingDay(null)
+    toast.success(`已将${DAY_NAMES[fromIdx]}的课挪到${DAY_NAMES[toIdx]}`)
   }
 
   // 今日训练顺延到下一个休息日：交换两天后清理两天的勾选并同步扣减今日活跃度，
@@ -329,6 +351,7 @@ export default function WeeklyPlan({
     if (focusToken) setHandledFocusToken(focusToken)
     setExpandedDay(result.targetIdx)
     setSelectedDay(result.targetIdx)
+    setEditingDay(null)
     setChecks((prev) => clearChecksForDays(prev, weekPlan.week, [di, result.targetIdx]))
     if (checkedTodayCount > 0) {
       setActivity((prev) => bumpActivity(prev, todayStr, -checkedTodayCount))
@@ -375,6 +398,7 @@ export default function WeeklyPlan({
     setChecks((prev) => pruneChecksBeforeWeek(prev, next.week))
     setExpandedDay(null)
     setSelectedDay(defaultExpandedDayIndices(next.days, todayIdx).at(-1) ?? 0)
+    setEditingDay(null)
     setConfirmSource(null)
     setConfirmingCopy(false)
     celebrateWeekDone()
@@ -392,6 +416,7 @@ export default function WeeklyPlan({
     setChecks((prev) => pruneChecksBeforeWeek(prev, next.week))
     setExpandedDay(null)
     setSelectedDay(defaultExpandedDayIndices(next.days, todayIdx).at(-1) ?? 0)
+    setEditingDay(null)
     setConfirmingCopy(false)
     setConfirmSource(null)
     celebrateWeekDone()
@@ -417,7 +442,13 @@ export default function WeeklyPlan({
     const isToday = di === todayIdx
     const isSkipped = !!weekPlan.skippedDays?.[String(di)]
     const isTrainDay = day.type !== 'rest' && day.exercises.length > 0
-    const canReschedule = isToday && day.type !== 'rest' && !isSkipped
+    const isStrengthDay = day.type === 'strength'
+    const isSportDay = day.type === 'sport'
+    const isEditing = isStrengthDay && editingDay === di
+    const canReschedule = !isEditing && isToday && day.type !== 'rest' && !isSkipped
+    const dayHasCheck = day.exercises.some(
+      (_, ei) => checks[`${weekPlan.week}:${di}:${ei}`] === true,
+    )
 
     return (
       <div className="space-y-3">
@@ -455,27 +486,62 @@ export default function WeeklyPlan({
 
         {(isTrainDay || canReschedule) && (
           <div className="flex flex-wrap items-center gap-2">
-            {isTrainDay && (
+            {isEditing ? (
               <Button
                 type="button"
                 variant="default"
-                className="min-h-10 flex-1 sm:flex-none"
-                onClick={() => onStartTrain?.(di)}
+                className="min-h-11 flex-1 sm:flex-none"
+                onClick={() => setEditingDay(null)}
               >
-                进入训练
+                完成调整
               </Button>
-            )}
-            {canReschedule && (
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-10"
-                aria-label="顺延今日训练"
-                onClick={() => rescheduleToday(di)}
-              >
-                <ArrowRightLeft className="h-4 w-4" />
-                顺延今日训练
-              </Button>
+            ) : (
+              <>
+                {isTrainDay && (
+                  <Button
+                    type="button"
+                    variant="default"
+                    className="min-h-10 flex-1 sm:flex-none"
+                    onClick={() => onStartTrain?.(di)}
+                  >
+                    进入训练
+                  </Button>
+                )}
+                {canReschedule && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-10"
+                    aria-label="顺延今日训练"
+                    onClick={() => rescheduleToday(di)}
+                  >
+                    <ArrowRightLeft className="h-4 w-4" />
+                    顺延今日训练
+                  </Button>
+                )}
+                {isStrengthDay && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-10"
+                    onClick={() => setEditingDay(di)}
+                  >
+                    <SlidersHorizontal className="h-4 w-4" />
+                    调整这天
+                  </Button>
+                )}
+                {isSportDay && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-10"
+                    onClick={() => handleOpenMove(di)}
+                  >
+                    <CalendarRange className="h-4 w-4" />
+                    挪到…
+                  </Button>
+                )}
+              </>
             )}
           </div>
         )}
@@ -495,6 +561,89 @@ export default function WeeklyPlan({
                   ? `上次：${summarizeSets(lastRec.sets, loadType ?? 'bodyweight')}`
                   : null
               : null
+
+            if (isEditing) {
+              return (
+                <div
+                  key={`${ei}-${ex.name}`}
+                  className="rounded-xl border bg-card p-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium">{ex.name}</span>
+                        {checked && (
+                          <Badge
+                            variant="outline"
+                            className="border-emerald-500/30 bg-emerald-500/15 text-xs text-emerald-700 dark:text-emerald-300"
+                          >
+                            已打卡
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {ex.sets}
+                        {ex.note ? ` · ${ex.note}` : ''}
+                      </p>
+                    </div>
+                    {demo && <ExerciseDemoButton exerciseName={ex.name} demo={demo} />}
+                  </div>
+
+                  {target && (
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          disabled={target.count <= 1}
+                          onClick={() => handleChangeSets(di, ei, target.count - 1)}
+                          aria-label={`减少${ex.name}组数`}
+                          className="h-11 w-11 shrink-0"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </Button>
+                        <span className="min-w-12 text-center text-sm font-medium tabular-nums">
+                          {target.count} 组
+                        </span>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          disabled={target.count >= 6}
+                          onClick={() => handleChangeSets(di, ei, target.count + 1)}
+                          aria-label={`增加${ex.name}组数`}
+                          className="h-11 w-11 shrink-0"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => setSwapPos({ di, ei })}
+                          aria-label={`为${ex.name}更换动作`}
+                          className="min-h-11 px-3"
+                        >
+                          换
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => handleRequestRemove(di, ei, ex.name)}
+                          aria-label={`删除${ex.name}`}
+                          className="min-h-11 px-3 text-red-600 hover:bg-red-500/10 hover:text-red-700 dark:text-red-400"
+                        >
+                          删
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            }
 
             return (
               <div
@@ -550,6 +699,39 @@ export default function WeeklyPlan({
             )
           })}
         </div>
+
+        {isEditing && (
+          <div className="space-y-2.5 rounded-xl border bg-muted/40 p-3">
+            <p className="text-xs text-muted-foreground">
+              只改本周；沿用本周计划时会一起带走
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setAddOpenDay(di)}
+                className="min-h-11 flex-1 sm:flex-none"
+              >
+                <Plus className="h-4 w-4" />
+                加动作
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleOpenMove(di)}
+                className="min-h-11 flex-1 sm:flex-none"
+              >
+                <CalendarRange className="h-4 w-4" />
+                挪到…
+              </Button>
+            </div>
+            {dayHasCheck && (
+              <p className="text-xs text-muted-foreground">
+                今天已有打卡记录，暂不支持整天挪动。
+              </p>
+            )}
+          </div>
+        )}
 
         {day.tip && (
           <p className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
@@ -805,17 +987,12 @@ export default function WeeklyPlan({
           // 仅力量训练日可换：rest/sport 日的 focus 反查不到肌群，自然不渲染
           const group = ex && day.type === 'strength' ? groupFromFocus(day.focus) : undefined
           if (!ex || !group) return null
-          const candidates = listAlternatives({
+          const candidates = buildExerciseCandidates({
             group,
-            equipment: profile?.equipment ?? 'none',
-            experience: profile?.experience ?? 'beginner',
+            profile,
             week: weekPlan.week,
-            difficulty:
-              weekPlan.week > 1
-                ? findWeekFeedback(feedbacks, weekPlan.week - 1, weekPlan.cycleId)?.difficulty
-                : undefined,
-            tuning: tuneByGoal(profile?.weightGoal ?? 'gain'),
-            injuries: profile?.injuries,
+            feedbacks,
+            cycleId: weekPlan.cycleId,
             excludeName: ex.name,
             excludeNames: day.exercises.map((e) => e.name),
           })
@@ -831,6 +1008,69 @@ export default function WeeklyPlan({
             />
           )
         })()}
+
+      {/* 新增动作弹窗 */}
+      {addOpenDay !== null &&
+        (() => {
+          const day = weekPlan.days[addOpenDay]
+          if (!day || day.type !== 'strength') return null
+          return (
+            <AddExerciseDialog
+              open
+              onOpenChange={(o) => {
+                if (!o) setAddOpenDay(null)
+              }}
+              dayLabel={day.day}
+              defaultGroup={editableGroupFromFocus(day.focus)}
+              profile={profile}
+              week={weekPlan.week}
+              feedbacks={feedbacks}
+              cycleId={weekPlan.cycleId}
+              existingNames={day.exercises.map((e) => e.name)}
+              onPick={(exercise) => handleAddExercise(addOpenDay, exercise)}
+            />
+          )
+        })()}
+
+      {/* 挪动训练日弹窗 */}
+      {moveOpenDay !== null && (
+        <MoveDayDialog
+          open
+          onOpenChange={(o) => {
+            if (!o) setMoveOpenDay(null)
+          }}
+          weekPlan={weekPlan}
+          fromIdx={moveOpenDay}
+          checks={checks}
+          onPick={(toIdx) => handleMoveDay(moveOpenDay, toIdx)}
+        />
+      )}
+
+      {/* 删除动作二次确认 */}
+      <AlertDialog
+        open={deletePos !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletePos(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>删除「{deletePos?.name}」？</AlertDialogTitle>
+            <AlertDialogDescription>
+              只从本周这一天移除，不会影响历史记录和其他周。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="min-h-11">取消</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmRemove}
+              className="min-h-11 bg-destructive text-white hover:bg-destructive/90"
+            >
+              确认删除
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

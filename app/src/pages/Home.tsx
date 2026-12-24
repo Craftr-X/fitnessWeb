@@ -488,6 +488,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
               <TrainSession
                 key={`${weekPlan.week}:${parsedTrainDayIdx}`}
                 weekPlan={weekPlan}
+                setWeekPlan={setWeekPlan}
                 dayIdx={parsedTrainDayIdx}
                 checks={checks}
                 setChecks={setChecks}
