@@ -3,7 +3,7 @@
 - **级别**：L（视觉）。不动数据层。
 - **分支**：`feat/plan-overview`（待方案确认后从最新 `main` 切出）
 - **前置**：任务 1（`#/train/:dayIdx`、`TrainSession.tsx`、`lib/workout.ts`，PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)）与任务 2（今日页重排与跨页进行中条，PR [#78](https://github.com/Craftr-X/fitnessWeb/pull/78)）均已合入 `main`。
-- **状态**：方案已确认，待切 `feat/plan-overview` 分支实现（2026-12-23）。
+- **状态**：已实现并合入 `main`（PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)，2026-12-24 合并）。验收：本地 `@smoke` 8/8、`@offline` 5/5 全绿，12 张截图留档 `docs/e2e-screenshots/2026-12-23-plan/`；README / TODO 单测口径已在任务 5 收尾时同步为 655 例 / 51 文件。
 
 ---
 

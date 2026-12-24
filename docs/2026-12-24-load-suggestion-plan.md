@@ -3,7 +3,7 @@
 - **级别**：M（非视觉大改，不动数据层）。
 - **分支**：`feat/load-suggestion`（从最新 `main` 切出）
 - **前置**：任务 1（`#/train/:dayIdx`、`TrainSession.tsx`、`lib/workout.ts`，PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)）已合入 `main`；不依赖任务 3。
-- **状态**：方案定稿，待切 `feat/load-suggestion` 分支交由 ZCode 实现（2026-12-24）。
+- **状态**：已实现待合并（分支 `feat/load-suggestion`，PR 待回填）；独立双轴审阅 P0 / P1 / P2 清零（2026-12-24）。
 
 ---
 
@@ -141,3 +141,13 @@
 | 研发实现 | ZCode `glm-5.3-flash` | 先写红灯测试（`test:`）→ 实现纯函数与界面接入（`feat:`）→ 补 `@visual` → 本地全量门禁 |
 | 独立审阅 | ZCode `glm-5.4`（新会话，未参与实现）或 PM | 仅读本方案与 `git diff main...feat/load-suggestion`，按 `AGENTS.md` §3 双轴审阅，P0/P1 清零 |
 | 合并与收尾 | 用户合并 → PM/研发按 §6 回填 | CI 全绿后用户合并，回填本方案 PR 号与验收结果并更新 `README.md` |
+
+---
+
+## 6. 验收结果回填（2026-12-24）
+
+- **提交顺序**：`docs:`（方案）→ `test:`（红灯，已确认失败）→ `feat:`（实现）→ `test:`（视觉用例）→ `docs:`（截图留档）→ `test:`（审阅 P3 修复）→ `docs:`（收尾回填）。
+- **审阅裁定**：P0 = 0，P1 = 0，P2 = 0，P3 = 5。P3-2（W<1kg 减档断言改精确 `toBe(0.5)`）与 P3-3（减档边界用例标题对齐实际语义）已修；P3-4 / P3-5 裁定保留；P3-1 说明：`feat:` 提交 ec0d32e 中同步修正了 `loadSuggestion.test.ts` 原红灯用例对 W = `sessionMaxWeight` 的错误预期（W 取单场最大重量，实现与方案一致）。
+- **本地门禁实跑（`app/` 目录）**：`npm run lint` 0 error；`npm run test:types` 0 error；`npm run test` **51 个文件 / 655 例全过**（较 #79 后的 `main` 净增 49 例：`loadSuggestion` 44 例 + 训练页组件 5 例）；`npm run build` 通过；`npm run test:e2e`（`@smoke`）8/8；`npm run test:visual`（`@visual`）12/12。跑完后已核对 `git status`，无关既有截图全部 `git checkout` 还原，仅保留本任务 8 张新增截图（`2026-12-22-train-session/train-summary-*` 的差异经逐张比对确认为运行日期文本，属必然噪声，已还原）。
+- **偏离项**：无功能性偏离。两条既有用例按新口径更新——`trainSession.test.tsx`「完成一组后…预填」的重量预填从上次同序号组改为建议保持值（方案 §2.2 预填优先级的预期行为变化，次数仍取上次同序号）；`loadSuggestion.test.ts`「重量为 W 的组数才计入目标组数」修正的是测试自身的错误预期（W = 单场最大重量），非实现改动。
+- **PR**：待回填。
