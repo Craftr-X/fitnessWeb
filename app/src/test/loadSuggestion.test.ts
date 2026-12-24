@@ -253,9 +253,10 @@ describe('suggestLoad · 分支 c：上次全部目标组达上限', () => {
     expect(suggestLoad(input({ records }))).toMatchObject({ action: 'hold', weightKg: 20 })
   })
 
-  it('其他重量的组不计入目标组数', () => {
+  it('重量为 W 的组数才计入目标组数（W 取单场最大重量）', () => {
     const records = [rec('2026-12-17', [set(20, 12), set(20, 12), set(22.5, 12)])]
-    expect(suggestLoad(input({ records }))).toMatchObject({ action: 'hold', weightKg: 20 })
+    // W = 22.5，该重量只有 1 组 < 目标 3 组 → 不加档
+    expect(suggestLoad(input({ records }))).toMatchObject({ action: 'hold', weightKg: 22.5 })
   })
 })
 

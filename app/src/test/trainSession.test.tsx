@@ -72,7 +72,7 @@ interface HarnessOptions {
 function renderSession(opts: HarnessOptions = {}) {
   let latestChecks: CheckMap = opts.initialChecks ?? {}
   let latestLogs: ExerciseLogMap = opts.initialLogs ?? {}
-  let latestFeedbacks: WeekFeedback[] = opts.initialFeedbacks ?? []
+  const latestFeedbacks: WeekFeedback[] = opts.initialFeedbacks ?? []
   let latestActivity: ActivityMap = opts.initialActivity ?? {}
   const onRestStart = opts.onRestStart ?? vi.fn()
   const onRestStop = opts.onRestStop ?? vi.fn()
@@ -157,10 +157,10 @@ describe('TrainSession · 逐组记录、预填与半完成恢复', () => {
       },
     })
 
-    // 首次进入从第 1 组开始，预填上次同序号组
+    // 首次进入从第 1 组开始：重量预填建议值（保持上次单场最大 12.5），次数预填上次同序号组
     const w1 = screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement
     const r1 = screen.getByLabelText('第 1 组次数') as HTMLInputElement
-    expect(w1.value).toBe('10')
+    expect(w1.value).toBe('12.5')
     expect(r1.value).toBe('10')
 
     await user.clear(w1)
