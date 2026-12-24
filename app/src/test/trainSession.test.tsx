@@ -70,6 +70,7 @@ interface HarnessOptions {
 }
 
 function renderSession(opts: HarnessOptions = {}) {
+  let latestPlan: WeekPlan = opts.plan ?? PLAN_5_ITEMS
   let latestChecks: CheckMap = opts.initialChecks ?? {}
   let latestLogs: ExerciseLogMap = opts.initialLogs ?? {}
   const latestFeedbacks: WeekFeedback[] = opts.initialFeedbacks ?? []
@@ -79,13 +80,21 @@ function renderSession(opts: HarnessOptions = {}) {
   const onExit = opts.onExit ?? vi.fn()
 
   const Harness = () => {
+    const [weekPlan, setWeekPlan] = useState<WeekPlan>(latestPlan)
     const [checks, setChecks] = useState<CheckMap>(latestChecks)
     const [setLogs, setSetLogs] = useState<ExerciseLogMap>(latestLogs)
     const [activity, setActivity] = useState<ActivityMap>(latestActivity)
     return (
       <>
         <TrainSession
-          weekPlan={opts.plan ?? PLAN_5_ITEMS}
+          weekPlan={weekPlan}
+          setWeekPlan={(updater) => {
+            setWeekPlan((prev) => {
+              const next = typeof updater === 'function' ? updater(prev) : updater
+              latestPlan = next
+              return next
+            })
+          }}
           dayIdx={0}
           checks={checks}
           setChecks={(updater) => {
@@ -131,6 +140,7 @@ function renderSession(opts: HarnessOptions = {}) {
     onRestStart,
     onRestStop,
     onExit,
+    getPlan: () => latestPlan,
     getChecks: () => latestChecks,
     getLogs: () => latestLogs,
     getActivity: () => latestActivity,
@@ -1240,3 +1250,46 @@ describe('TrainSession · 重量建议（任务 5）', () => {
     expect((screen.getByLabelText('第 1 组次数') as HTMLInputElement).value).toBe('12')
   })
 })
+
+describe('TrainSession · 训练中换动作（任务 4）', () => {
+  it('热身步骤不显示「换动作」；记组步骤替换后保留旧动作已记录组、提示用户并按新动作历史预填', async () => {
+    const user = userEvent.setup()
+    const { getLogs, getPlan } = renderSession({
+      initialLogs: {
+        哑铃上斜卧推: [{ date: LAST, week: 1, sets: [{ weightKg: 15, reps: 10 }] }],
+      },
+    })
+
+    // 热身步骤不显示换动作
+    expect(screen.queryByRole('button', { name: '换动作' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '完成这一项' }))
+
+    // 哑铃卧推先记录 1 组
+    expect(screen.getByRole('heading', { name: '哑铃卧推' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('第 1 组重量（kg）'), '20')
+    await user.type(screen.getByLabelText('第 1 组次数'), '10')
+    await user.click(screen.getByRole('button', { name: '完成第 1 组' }))
+    expect(screen.getByText('已完成 1 组')).toBeInTheDocument()
+
+    // 打开换动作弹层并选择「哑铃上斜卧推」
+    await user.click(screen.getByRole('button', { name: '换动作' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: /哑铃上斜卧推/ }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '哑铃上斜卧推' })).toBeInTheDocument()
+    expect(getPlan().days[0].exercises[1].name).toBe('哑铃上斜卧推')
+    // 旧动作已记录组保留在 setLogs 下
+    expect(getLogs()['哑铃卧推']).toEqual([
+      { date: TODAY, week: 1, sets: [{ weightKg: 20, reps: 10 }] },
+    ])
+    // 明确提示旧动作已记录组已保留
+    expect(
+      await screen.findByText(/已替换为「哑铃上斜卧推」，「哑铃卧推」已记录的 1 组已保留/),
+    ).toBeInTheDocument()
+    // 按新动作自身历史预填第 1 组
+    expect((screen.getByLabelText('第 1 组重量（kg）') as HTMLInputElement).value).toBe('15')
+    expect((screen.getByLabelText('第 1 组次数') as HTMLInputElement).value).toBe('10')
+  })
+})
+
