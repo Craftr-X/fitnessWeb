@@ -206,7 +206,7 @@ describe('suggestLoad · 分支 b：连续两次同重量低于下限', () => {
     })
   })
 
-  it('上周确实全部达上限时不被减档分支拦截（减重不覆盖加重）', () => {
+  it('last1 全部达上限且无低于下限组时不被 last2 的减档拦截', () => {
     const records = [
       rec('2026-12-10', [set(20, 7)]),
       rec('2026-12-17', [set(20, 12), set(20, 12), set(20, 12)]),
@@ -300,7 +300,7 @@ describe('suggestLoad · 档位与取整边界', () => {
     ]
     const s = suggestLoad(input({ records }))
     expect(s).toMatchObject({ action: 'decrease' })
-    expect(s!.weightKg).toBeLessThanOrEqual(0.5)
+    expect(s!.weightKg).toBe(0.5)
   })
 })
 
