@@ -243,8 +243,8 @@ describe('WeeklyPlan · 顶部概览、调整说明展开、单开手风琴与 1
       week: 1,
       date: '2026-12-20',
       completion: 80,
-      difficulty: 5,
-      soreness: ['无明显酸痛'],
+      difficulty: 4,
+      soreness: ['胸', '腿'],
       sleep: '7-8',
       diet: '基本达标',
       note: '',
@@ -303,7 +303,7 @@ describe('WeeklyPlan · 顶部概览、调整说明展开、单开手风琴与 1
 describe('WeeklyPlan · 下周计划区（平时/周日位置、替换提示与默认态规范）', () => {
   it('平时完成度 < 50% 在列表下方展示「提前进入下周」且写明「本周剩余的课会被替换」', () => {
     const { container } = render(<Harness />)
-    const nextSection = container.querySelector('[data-testid="next-week-section"]')!
+    const nextSection = container.querySelector('[data-testid="next-week-section"]')! as HTMLElement
     const grid = container.querySelector('.lg\\:grid-cols-12')!
     // 位于列表下方
     expect(grid.compareDocumentPosition(nextSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

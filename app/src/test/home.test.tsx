@@ -420,7 +420,7 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
 
     // 点 7 天状态条的「周三」切换到 #/plan 并展开周三日卡（day-body-2）
     await user.click(screen.getByRole('button', { name: /周三/ }))
-    expect(await screen.findByText(/本周进度/)).toBeInTheDocument()
+    expect(await screen.findByText(/完成度/)).toBeInTheDocument()
     expect(screen.getByTestId('location-path')).toHaveTextContent('/plan')
     const wedToggle = container.querySelector('#fitup-day-2 button[aria-controls="day-body-2"]')
     expect(wedToggle).toHaveAttribute('aria-expanded', 'true')

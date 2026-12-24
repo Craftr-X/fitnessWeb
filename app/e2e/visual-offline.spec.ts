@@ -30,18 +30,10 @@ test('生成 T7a 离线待同步横幅的 390/1440 深浅色截图 @visual', asy
   await loginAndOnboard(page)
   await expect(page.getByText(/云端数据没加载出来/)).toBeVisible()
 
-  // 记一组，让横幅出现「本机有 1 项改动尚未同步到云端」
+  // 勾选 1 项以制造 1 条离线待同步改动，让横幅出现「本机有 1 项改动尚未同步到云端」
   await page.getByRole('tab', { name: '计划' }).click()
-  const logButton = page.getByRole('button', { name: /记录(重量|次数|时长)/ }).first()
-  await expect(logButton).toBeVisible()
-  await logButton.click()
-  const dialog = page.getByRole('dialog')
-  const numbers = dialog.locator('input[type="number"]')
-  const count = await numbers.count()
-  for (let i = 0; i < Math.min(count, 2); i += 1) {
-    await numbers.nth(i).fill(count > 1 && i === 0 ? '12.5' : '10')
-  }
-  await dialog.getByRole('button', { name: '完成' }).click()
+  await page.locator('#fitup-day-0 button[aria-controls="day-body-0"]').click()
+  await page.getByRole('checkbox').first().click()
 
   await expect(page.getByText(/本机有 1 项改动尚未同步/)).toBeVisible()
   // 引导成功的 toast 会盖住横幅上方，等它自动消失

@@ -22,7 +22,7 @@ test('768px 平板：动作替换（零重叠）+ 负重记组 + 体重增删 + 
   await page.getByRole('button', { name: '生成我的计划' }).click()
   await page.getByRole('button', { name: '开始第 1 周' }).click()
 
-  // 进入计划页：验证默认或当前训练日无横向溢出，做负重记组与动作替换
+  // 进入计划页：验证默认无横向溢出，进训练页完成 1 组后回到计划页看只读摘要并换动作
   await page.getByRole('tab', { name: '计划' }).click()
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
   expect(overflow).toBe(true)
@@ -32,13 +32,22 @@ test('768px 平板：动作替换（零重叠）+ 负重记组 + 体重增删 + 
     await monBtn.click()
   }
 
-  // 负重动作记组（重量 + 次数两个框）
-  await page.getByRole('button', { name: '记录重量' }).first().click()
-  const logDlg = page.getByRole('dialog')
-  await logDlg.getByLabel('第 1 组重量（kg）').fill('15')
-  await logDlg.getByLabel('第 1 组次数').fill('10')
-  await logDlg.getByRole('button', { name: '完成' }).click()
-  await expect(page.getByRole('button', { name: /本次：.*15/ }).first()).toBeVisible()
+  // 进入训练页完成热身与负重第 1 组（15 kg × 10 次）
+  await page.locator('#day-body-0').getByRole('button', { name: '进入训练' }).click()
+  await expect(page).toHaveURL(/#\/train\/0$/)
+  await page.getByRole('button', { name: '完成这一项' }).click()
+  await page.getByLabel('第 1 组重量（kg）').fill('15')
+  await page.getByLabel('第 1 组次数').fill('10')
+  await page.getByRole('button', { name: '完成第 1 组' }).click()
+  await expect(page.getByText('已完成 1 组')).toBeVisible()
+
+  await page.getByRole('button', { name: /退出/ }).click()
+  await expect(page).toHaveURL(/#\/today$/)
+  await page.getByRole('tab', { name: '计划' }).click()
+  if ((await monBtn.getAttribute('aria-expanded')) !== 'true') {
+    await monBtn.click()
+  }
+  await expect(page.locator('#day-body-0').getByText(/本次：.*15/)).toBeVisible()
 
   // 动作替换：候选必须不含当天现有动作，选第一项完成替换
   const daySwapLabels = await page.locator('#day-body-0 button[aria-label*="更换动作"]').evaluateAll((els) =>

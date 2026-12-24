@@ -14,23 +14,31 @@ import {
  * 这是改造前必然失败的路径（loadError 期间连 localStorage 都不写）。
  */
 
-/** 在计划页给第一个动作记一组，同时触发 setLogs / checks / activity 三个域 */
+/** 从计划页进训练页：完成热身并给下个动作记 1 组，同时触发 setLogs / checks / activity 三个域 */
 async function logFirstSet(page: Page) {
   await page.getByRole('tab', { name: '计划' }).click()
-  const logButton = page.getByRole('button', { name: /记录(重量|次数|时长)/ }).first()
-  await expect(logButton).toBeVisible()
-  await logButton.click()
+  await page.locator('#fitup-day-0 button[aria-controls="day-body-0"]').click()
+  await page.getByRole('button', { name: '进入训练' }).click()
+  await expect(page).toHaveURL(/#\/train\/0$/)
 
-  const dialog = page.getByRole('dialog')
-  await expect(dialog).toBeVisible()
-  const numbers = dialog.locator('input[type="number"]')
+  // 完成热身写入 checks + activity
+  await page.getByRole('button', { name: '完成这一项' }).click()
+
+  // 为首个记组动作记 1 组写入 setLogs
+  const numbers = page.locator('input[id^="set-"]')
   const count = await numbers.count()
   expect(count).toBeGreaterThan(0)
-  for (let i = 0; i < Math.min(count, 2); i += 1) {
+  for (let i = 0; i < count; i += 1) {
     await numbers.nth(i).fill(count > 1 && i === 0 ? '12.5' : '10')
   }
-  await dialog.getByRole('button', { name: '完成' }).click()
-  await expect(page.getByRole('button', { name: /本次：/ }).first()).toBeVisible()
+  await page.getByRole('button', { name: '完成第 1 组' }).click()
+  await expect(page.getByText('已完成 1 组')).toBeVisible()
+
+  await page.getByRole('button', { name: /退出/ }).click()
+  await expect(page).toHaveURL(/#\/today$/)
+  await page.getByRole('tab', { name: '计划' }).click()
+  await page.locator('#fitup-day-0 button[aria-controls="day-body-0"]').click()
+  await expect(page.locator('p:visible', { hasText: /本次：/ }).first()).toBeVisible()
 }
 
 function expectThreeDomains(cache: Record<string, unknown> | null) {
@@ -66,7 +74,8 @@ test('断网记组 → 刷新仍在 → 联网重推 @offline', async ({ page, r
   // ② 核心回归断言：刷新后三个域都还在（改造前这一步必然失败）
   await page.reload()
   await expect(page.getByRole('tab', { name: '计划' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /本次：/ }).first()).toBeVisible()
+  await page.locator('#fitup-day-0 button[aria-controls="day-body-0"]').click()
+  await expect(page.locator('p:visible', { hasText: /本次：/ }).first()).toBeVisible()
   const after = await readLocalCloud(page)
   expect(after.cache).not.toBeNull()
   expect(after.cache?.setLogs).toEqual(before.cache?.setLogs)

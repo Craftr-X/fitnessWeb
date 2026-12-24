@@ -88,8 +88,9 @@ describe('P1-1 · 指标口径统一与语气对齐', () => {
 
     render(<Harness />)
     const restItemName = plan.days[restIdx].exercises[0].name
-    const row = screen.getAllByText(restItemName)[0].closest('div')!.parentElement!
-    await user.click(within(row).getByRole('checkbox'))
+    const body = document.getElementById(`day-body-${restIdx}`)!
+    const label = within(body).getByText(restItemName).closest('label')!
+    await user.click(within(label).getByRole('checkbox'))
     expect(latestActivity).toEqual({})
   })
 
@@ -209,7 +210,7 @@ describe('P1-2 · 计划生成、动作替换、折叠与确认隔离', () => {
       />,
     )
 
-    const toggleBtn = screen.getByRole('button', { name: new RegExp(plan.days[restIdx].day) })
+    const toggleBtn = document.querySelector(`#fitup-day-${restIdx} button[aria-controls="day-body-${restIdx}"]`)!
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'true')
     await user.click(toggleBtn)
     expect(toggleBtn).toHaveAttribute('aria-expanded', 'false')
@@ -236,12 +237,21 @@ describe('P1-2 · 计划生成、动作替换、折叠与确认隔离', () => {
     const week5 = buildWeekPlanFromProfile(interProfile, 5, fbWeek4, '2026-11-23')
     const chestDay = week5.days[0]
     const targetEx = chestDay.exercises[1]
+    // 预勾超过 50% 动作，使周日「下周计划」区同时出现「生成下周计划」与「沿用本周计划」
+    const halfChecks: CheckMap = {}
+    week5.days.slice(0, 4).forEach((d, di) => {
+      if (d.type !== 'rest') {
+        d.exercises.forEach((_, ei) => {
+          halfChecks[`5:${di}:${ei}`] = true
+        })
+      }
+    })
 
     render(
       <WeeklyPlan
         weekPlan={week5}
         setWeekPlan={() => {}}
-        checks={{}}
+        checks={halfChecks}
         setChecks={() => {}}
         setLogs={{} as ExerciseLogMap}
         setSetLogs={() => {}}
@@ -254,13 +264,14 @@ describe('P1-2 · 计划生成、动作替换、折叠与确认隔离', () => {
       />,
     )
 
-    // 点击卡片上的「提前进入下周」，仅该按钮进入二次确认；周日横幅按钮仍保持「生成下周计划」
-    await user.click(screen.getByRole('button', { name: '提前进入下周' }))
-    expect(screen.getByRole('button', { name: '再点确认' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '生成下周计划' })).toBeInTheDocument()
+    // 点击「生成下周计划」进入二次确认，同区内「沿用本周计划」仍保持未确认态（互不串扰）
+    const nextSection = document.querySelector('[data-testid="next-week-section"]')! as HTMLElement
+    await user.click(within(nextSection).getByRole('button', { name: '生成下周计划' }))
+    expect(within(nextSection).getByRole('button', { name: '再点一次确认' })).toBeInTheDocument()
+    expect(within(nextSection).getByRole('button', { name: '沿用本周计划' })).toBeInTheDocument()
 
     // 打开换动作弹窗：候选组数依据 week 4（week-1）difficulty=4 → 保持 3 组，而非误用 week 5 未填写的反馈得出 4 组
-    await user.click(screen.getByRole('button', { name: `为${targetEx.name}更换动作` }))
+    await user.click(within(document.getElementById('day-body-0')!).getByRole('button', { name: `为${targetEx.name}更换动作` }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getAllByText(/^3 组 ×/).length).toBeGreaterThan(0)
     expect(within(dialog).queryByText(/^4 组 ×/)).not.toBeInTheDocument()
