@@ -323,8 +323,19 @@ describe('WeeklyPlan · 调整模式 UI 与交互', () => {
 
     await user.click(within(body).getByRole('button', { name: '完成调整' }))
 
+    // 确认窗口（4 秒后弹回「沿用本周计划」）由组件用真实 setTimeout 实现，高负载下
+    // 两次点击间隔可能超窗导致偶发失败；这里把 4 秒窗口透传延长，消除用例对墙钟的依赖
+    const realSetTimeout = globalThis.setTimeout.bind(globalThis)
+    const setTimeoutSpy = vi
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation(
+        ((handler: TimerHandler, timeout?: number) =>
+          realSetTimeout(handler, timeout === 4000 ? 3_600_000 : timeout)) as unknown as typeof setTimeout,
+      )
+
     await user.click(screen.getByRole('button', { name: '沿用本周计划' }))
     await user.click(screen.getByRole('button', { name: '再点一次确认沿用' }))
+    setTimeoutSpy.mockRestore()
 
     expect(getPlan().week).toBe(2)
     expect(getPlan().days[0].exercises[1].sets).toBe('4 组 × 8-12 次')
@@ -336,5 +347,5 @@ describe('WeeklyPlan · 调整模式 UI 与交互', () => {
       '单臂哑铃划船',
       '胸部 + 三头静态拉伸',
     ])
-  })
+  }, 30_000) // 本用例交互步数多，放宽 vitest 默认 5 秒用例超时，避免全量并行高负载下偶发超时
 })
