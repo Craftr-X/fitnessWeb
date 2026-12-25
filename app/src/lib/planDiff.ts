@@ -1,5 +1,6 @@
-import type { WeekPlan } from '@/types'
-import { parseSetTarget } from '@/lib/store'
+import type { Profile, WeekFeedback, WeekPlan } from '@/types'
+import { findWeekFeedback, parseSetTarget } from '@/lib/store'
+import { buildWeekPlanFromProfile } from '@/lib/planEngine'
 
 /** 单条变化：某个动作的组数 / 次数区间 / 动作本身变了 */
 export type PlanChangeField = 'sets' | 'reps' | 'exercise'
@@ -28,6 +29,21 @@ export interface PlanDiff {
   direction: 'up' | 'down' | 'mixed' | 'none'
   /** 全部变化动作的组数增减合计 */
   totalSetsDelta: number
+}
+
+function summarizeMetrics(changes: PlanChange[]): PlanDiff {
+  const totalSetsDelta = changes.reduce((sum, c) => sum + (c.setsDelta ?? 0), 0)
+  const dayCount = new Set(changes.map((c) => c.dayIndex)).size
+
+  let direction: PlanDiff['direction'] = 'none'
+  const deltas = changes.map((c) => c.setsDelta).filter((d): d is number => d !== undefined)
+  if (changes.length > 0) {
+    if (deltas.length > 0 && deltas.every((d) => d < 0)) direction = 'down'
+    else if (deltas.length > 0 && deltas.every((d) => d > 0)) direction = 'up'
+    else direction = 'mixed'
+  }
+
+  return { changes, dayCount, direction, totalSetsDelta }
 }
 
 /**
@@ -103,18 +119,36 @@ export function diffWeekPlans(
     })
   })
 
-  const totalSetsDelta = changes.reduce((sum, c) => sum + (c.setsDelta ?? 0), 0)
-  const dayCount = new Set(changes.map((c) => c.dayIndex)).size
+  return summarizeMetrics(changes)
+}
 
-  let direction: PlanDiff['direction'] = 'none'
-  const deltas = changes.map((c) => c.setsDelta).filter((d): d is number => d !== undefined)
-  if (changes.length > 0) {
-    if (deltas.length > 0 && deltas.every((d) => d < 0)) direction = 'down'
-    else if (deltas.length > 0 && deltas.every((d) => d > 0)) direction = 'up'
-    else direction = 'mixed'
-  }
+/**
+ * 过滤出「确实来自上周反馈规则引擎」的调整，避免用户手动增删动作或改组数被误报。
+ */
+export function diffFeedbackAdjustment(
+  profile: Profile | undefined,
+  weekPlan: WeekPlan,
+  feedbacks: WeekFeedback[],
+): PlanDiff | null {
+  if (!profile || weekPlan.week <= 1) return null
+  const lastFb = findWeekFeedback(feedbacks, weekPlan.week - 1, weekPlan.cycleId)
+  if (!lastFb) return null
 
-  return { changes, dayCount, direction, totalSetsDelta }
+  const baseline = buildWeekPlanFromProfile(profile, weekPlan.week)
+  const expected = buildWeekPlanFromProfile(profile, weekPlan.week, lastFb)
+  const raw = diffWeekPlans(baseline, weekPlan, { ignoreManualEdits: true })
+
+  const filtered = raw.changes.filter((c) => {
+    const ei =
+      weekPlan.days[c.dayIndex]?.exercises.findIndex(
+        (e, idx) => e.name === c.name && baseline.days[c.dayIndex]?.exercises[idx]?.name === c.name,
+      ) ?? -1
+    if (ei < 0) return false
+    const expEx = expected.days[c.dayIndex]?.exercises[ei]
+    return !!expEx && expEx.name === c.name && expEx.sets === c.to
+  })
+
+  return summarizeMetrics(filtered)
 }
 
 /** 一句话概括，用于卡片标题 / toast */

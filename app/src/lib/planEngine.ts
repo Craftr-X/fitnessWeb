@@ -656,7 +656,7 @@ function buildSportDay(dayName: string, sport: Exclude<Sport, 'none'>, hours: nu
   }
 }
 
-function buildRestDay(dayName: string, isRecap = false): DayPlan {
+export function buildRestDay(dayName: string, isRecap = false): DayPlan {
   return {
     day: dayName,
     focus: isRecap ? '完全休息 + 本周复盘' : '休息 / 主动恢复',

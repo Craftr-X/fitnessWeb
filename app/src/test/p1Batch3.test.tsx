@@ -52,6 +52,9 @@ describe('P1-4 · Tailwind v3.4 语法、OTP 边框与日历双圆点', () => {
       '../components/ui/input-otp.tsx',
       '../sections/WeeklyPlan.tsx',
       '../components/ExerciseDemoButton.tsx',
+      '../components/ReplaceExerciseDialog.tsx',
+      '../components/AddExerciseDialog.tsx',
+      '../components/MoveDayDialog.tsx',
       '../pages/Home.tsx',
       '../components/AppSplash.tsx',
     ]

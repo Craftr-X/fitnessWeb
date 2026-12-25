@@ -1,7 +1,7 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/YYYY-MM-DD-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-12-24。基线 `main` 已合入至 PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)（任务 1 [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) / 任务 2 [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) / 任务 3 [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)）；任务 5「按实际记录建议重量」已完成实现、独立双轴审阅（P0/P1/P2 清零）与全量本地门禁，PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) 已发起、待 CI 全绿后由用户合并（单测 **655** 例 / **51** 个文件）。
+> 核对日期：2026-12-25。基线 `main` 已合入至 PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)（任务 1 [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) / 任务 2 [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) / 任务 3 [#79](https://github.com/Craftr-X/fitnessWeb/pull/79) / 任务 5 [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)）；任务 4「允许调整本周的课」已完成实现、独立测试（21 条变异验证 + 补测）、独立双轴审阅（P0/P1 清零）与全量本地门禁，PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) 已发起、待 CI 全绿后由用户合并（单测 **689** 例 / **53** 个文件）。
 
 ---
 
@@ -19,9 +19,9 @@
 
 ## 当前状态
 
-- **主线进展**：任务 1「训练页逐组记录」（PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)）、任务 2「重排今日页」（PR [#78](https://github.com/Craftr-X/fitnessWeb/pull/78)）、任务 3「计划页改为看和调」（PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)）均已合入 `main`；任务 5「按实际记录建议重量」已完成实现与独立双轴审阅（P0 / P1 / P2 清零，P3-2 / P3-3 已修、P3-4 / P3-5 裁定保留）及全部本地门禁，PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) 待 CI 全绿后由用户合并。此前 T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复、登录文案区分新老用户（PR #69）、Keep-alive 心跳加固（PR #70）、AI 产品审查 P0–P2 全量落地（PR #71）、动作示范图文对齐与近似警示（PR #72）、e2e mock keep-alive 加固（PR #73）、协作协议 v2（PR #74）以及 `p2Batch5` 日期依赖修复（PR #75）均已合入 `main`。
-- 后续开发任务清单见 [`docs/2026-12-22-training-loop-tasks.md`](docs/2026-12-22-training-loop-tasks.md)，按 **2 → 3 → 5 → 4 → 6 → 7** 顺序逐个合并后再开下一个（任务 5 待合并，下一个为任务 4「允许调整本周的课」）。
-- 单测 **655** 例 / **51** 个文件（Playwright 冒烟 8 条 / 离线 5 条 / 视觉 12 条）。
+- **主线进展**：任务 1「训练页逐组记录」（PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)）、任务 2「重排今日页」（PR [#78](https://github.com/Craftr-X/fitnessWeb/pull/78)）、任务 3「计划页改为看和调」（PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)）、任务 5「按实际记录建议重量」（PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)）均已合入 `main`；任务 4「允许调整本周的课」已完成实现、独立测试（21 条变异验证 + 补测）、独立双轴审阅（P0 / P1 清零；P2-1 与 P3-2 已修，P2-2 / P3-1 / P3-3 / P3-4 / P3-5 裁定保留）及全部本地门禁，PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) 待 CI 全绿后由用户合并。此前 T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复、登录文案区分新老用户（PR #69）、Keep-alive 心跳加固（PR #70）、AI 产品审查 P0–P2 全量落地（PR #71）、动作示范图文对齐与近似警示（PR #72）、e2e mock keep-alive 加固（PR #73）、协作协议 v2（PR #74）以及 `p2Batch5` 日期依赖修复（PR #75）均已合入 `main`。
+- 后续开发任务清单见 [`docs/2026-12-22-training-loop-tasks.md`](docs/2026-12-22-training-loop-tasks.md)，按 **2 → 3 → 5 → 4 → 6 → 7** 顺序逐个合并后再开下一个（任务 4 待合并，下一个为任务 6「数据页看得到训练结果」）。
+- 单测 **689** 例 / **53** 个文件（Playwright 冒烟 9 条 / 离线 5 条 / 视觉 13 条）。
 - 上方「线上待办」仅需后台点选配置；下方「触发前不做」两项仍为触发制，条件未满足前不开工。
 
 | 已完成 | PR |
@@ -49,7 +49,8 @@
 | 任务 1 训练页逐组记录（`#/train/:dayIdx` + 训练小结） | [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) |
 | 任务 2 重排今日页（今日课卡 6 态 + 7 天状态条） | [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) |
 | 任务 3 计划页改为看和调（一屏 7 天 + 训练收口） | [#79](https://github.com/Craftr-X/fitnessWeb/pull/79) |
-| 任务 5 按实际记录建议重量（建议 + 预填 + 视觉留档） | [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)（待合并） |
+| 任务 5 按实际记录建议重量（建议 + 预填 + 视觉留档） | [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) |
+| 任务 4 允许调整本周的课（加 / 删动作、改组数、挪训练日、训练中换动作） | [#81](https://github.com/Craftr-X/fitnessWeb/pull/81)（待合并） |
 
 2026-11-20 删除已合入的 `docs/demo-supabase-storage-spec`（本地 + `origin`）。PR #60 当时是关闭未合并，其提交已随 #61 进入 `main`。
 
@@ -67,6 +68,8 @@
 - 反馈入口默认强调「复制 + 微信群」，`mailto` 降级
 - Tab 切换骨架屏代替空 Spinner
 - 引导第 2 步拆短 / 收「高级」
+- e2e 器械登录夹具去重：`loginAndOnboardDumbbell` 在 5 个 spec 里各有一份（`train-session` / `visual-train-session` / `visual-today-focus` / `visual-plan-overview` / `visual-plan-edit`），统一到 `e2e/helpers.ts` 并加器械参数（任务 4 审阅 P2-2，2026-12-25 裁定另立，不并入功能 PR）
+- `planDiff` 按动作名对齐：当天加动作后，插入点之后的反馈调整不再进入差异卡片（任务 4 审阅 P3-4，已知局限，`main` 既有行为）
 
 ---
 
