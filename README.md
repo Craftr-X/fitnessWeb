@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-655%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-689%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -35,6 +35,7 @@
 - 🧭 **引导计划预览** — 新用户采集画像后先预览首周计划，再开始使用
 - 🌅 **休息日不空落** — 周中打开若今天是休息日，主 CTA 指向本周下次训练日，并滚到对应日卡
 - ⏭️ **今日训练顺延** — 今天练不了，一键把训练日换到下一个休息日（自动清理两天的错位打卡）
+- ✏️ **调整本周的课** — 本周内加 / 删动作、改组数（1–6 组）、把课挪到别的日子（含周日），训练中也能换动作；只改本周，沿用本周计划时会一起带走，已打卡的动作和训练日不会被静默改动
 - 🧘 **首周不催收尾** — 完成度不足 50% 时收起「完成本周 / 沿用」大按钮；计划默认只展开今天（休息日再展开下次训练）
 - ✅ **打卡 + 记组** — 逐动作勾选；也可以只记重量/次数，保存后自动打卡，省掉再点一次的重复操作
 - ⚖️ **身体数据追踪** — 体重/体脂记录与趋势图
@@ -96,7 +97,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（655 个单元测试）；Playwright（8 条冒烟 + 5 条离线 + 12 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（689 个单元测试）；Playwright（9 条冒烟 + 5 条离线 + 13 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
@@ -126,9 +127,9 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（655 个）
+npm run test         # 单元测试（689 个）
 npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
-npm run test:e2e     # Playwright 冒烟（8 条，真实 Chromium + 本地 mock 后端）
+npm run test:e2e     # Playwright 冒烟（9 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（5 条，含故障注入与 503 重试）
 npm run test:visual  # 生成弹层 / 离线横幅 / UI 前后对比的 390/1440 深浅色截图留档
 npm run lint         # ESLint
@@ -154,7 +155,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（51 个测试文件 / 655 例）
+│   │   ├── test/             # Vitest 单元测试（53 个测试文件 / 689 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -424,6 +425,15 @@ fitnessWeb/
 - **训练页展示**：动作目标行下以普通文字显示「建议 X kg · 原因」，加 / 减档时附「没有这个重量就用最近的一档」；无历史负重动作的选重提示改为普通文字并去除重复；自重 / 计时动作不显示建议。
 - **视觉留档**：新增 `visual-load-suggestion.spec.ts`（mock 后端种历史数据直达训练页），有建议 / 无历史 × 390/1440 × 深浅色 8 张截图存 `docs/e2e-screenshots/2026-12-24-load-suggestion/`。
 - 单测 606 → **655**（51 个测试文件，+49：`loadSuggestion` 纯函数 44 例 + 训练页组件 5 例）；Playwright 视觉 10 → **12** 条；PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)
+
+### 2026-12-25 · 允许调整本周的课（任务 4）
+
+- **本周计划可编辑（`lib/planEdit.ts`）**：新增纯函数 `addExercise`（插到最后一个拉伸之前，同步顺移当天 `checks`，同天重名拒绝）、`removeExercise`（只能删可记组动作、至少保留 1 个、已打卡拒绝，`checks` 前移）、`changeSetCount`（只改「N 组」，钳制 1–6，次数区间 / 秒数不变）、`moveTrainingDay`（与目标日交换并修正周几，不写 `skippedDays` 并清除两个位置的残留顺延标记；来源日或目标训练日有打卡时拒绝；目标休息日的打卡清除；挪到周日复盘日时原位置变为普通休息日）；`replaceExercise` 抽出为计划页与训练页共用；`planEngine.ts` 仅导出 `buildRestDay`。
+- **计划页「调整这天」**：力量日进入调整模式后主按钮变为「完成调整」，可记组动作显示 − / 组数 / +、「换」与红色文字「删」（二次确认），底部固定写明「只改本周；沿用本周计划时会一起带走」并提供「加动作」（胸 / 背 / 肩 / 手臂 / 腿 / 核心 切换，候选带动作示范）与「挪到…」；专项运动日只提供「挪到…」；新增共享弹层 `ReplaceExerciseDialog` / `AddExerciseDialog` / `MoveDayDialog`。
+- **训练中换动作**：训练页记组步骤新增「换动作」并复用同一弹层；替换后旧动作已记录的组保留在旧动作名下并提示，新动作按自身历史预填。
+- **反馈调整不再误报**：`lib/planDiff.ts` 新增 `diffFeedbackAdjustment`，用同一画像 / 周次 / 上周反馈重建引擎计划，只保留与引擎结果一致的变化，手动改的组数不再显示为「上周反馈的调整」。
+- **视觉留档**：新增 `plan-edit.spec.ts`（`@smoke`：周一加动作并改组数，刷新后仍在）与 `visual-plan-edit.spec.ts`（`@visual`：调整模式、加动作弹层两态 × 390 / 1440 × 深浅色 8 张，存 `docs/e2e-screenshots/2026-12-24-plan-edit/`，并校验 390 / 768 / 1440 无横向滚动与触控高度 ≥ 44px）。不改动数据层、依赖与 `localStorage` key。
+- 单测 655 → **689**（53 个测试文件，+34：`planEdit` 纯函数 26 例 + 计划页调整模式 7 例 + 训练页换动作 1 例）；Playwright 冒烟 8 → **9** 条，视觉 12 → **13** 条；PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81)
 
 ## 🤝 参与贡献
 
