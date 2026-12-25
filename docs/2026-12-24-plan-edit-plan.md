@@ -3,7 +3,7 @@
 - **级别**：L（视觉）。不动数据层。
 - **分支**：`feat/plan-edit`（从最新 `main` 切出）
 - **前置**：任务 1（`#/train/:dayIdx`、PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)）、任务 3（计划页列表+详情、PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)）、任务 5（建议重量、PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)）均已合入 `main`。
-- **状态**：已实现待合并（分支 `feat/plan-edit`，PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81)）；独立测试与独立双轴审阅完成，P0 / P1 清零，P2-1 / P3-2 已修复并复审通过（2026-12-25）。
+- **状态**：已合入 `main`（PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81)，`bdcffa5`，2026-12-25）；独立测试与独立双轴审阅完成，P0 / P1 清零。
 
 ---
 
@@ -177,4 +177,4 @@
   - `@visual` 几何断言在测量前先等 CSS 过渡 / 动画稳态——共用 `Button` 带 `transition-all`，进入调整模式瞬间量到的 41.8px 是过渡值（稳态 44px）；断言阈值未放宽。
   - 「沿用本周计划会带走本周的加动作与改组数结果」用例加固：二次确认窗口是组件里真实的 4 秒 `setTimeout`，而该用例是全仓库唯一真正点击第二次确认的测试，高负载下偶发失败（另一原因是补了加动作步骤后交互增多，超过 vitest 默认的 5 秒用例超时）。用例内把 4 秒窗口透传延长，并把该用例超时放宽到 30 秒，实现代码未改；放宽超时的写法在仓库已有先例（`home.test.tsx`、`accountSwitch.test.tsx`）。
 - **本地门禁实跑（`app/` 目录）**：`npm run lint` 0 error；`npm run test:types` 0 error；`npm run test` **53 个文件 / 689 例全过**（较 #80 后的 `main` 净增 34 例：`planEdit` 纯函数 26 例 + 计划页调整模式 7 例 + 训练页换动作 1 例；最终状态连跑 2 次均过）；`npm run build` 通过；`npm run test:e2e`（`@smoke`）9/9（`b633119`、`0ad98b1` 上各连跑 3 次，`cb5878b` 上 1 次，均 9/9）；`npm run test:offline`（`@offline`）5/5；`npm run test:visual`（`@visual`）13/13（在 `b633119`、`0ad98b1` 上全量实跑；其后提交只改纯函数与单测，不涉及界面）。无关既有截图全部 `git checkout` 还原，仅保留本任务 8 张。
-- **PR**：[#81](https://github.com/Craftr-X/fitnessWeb/pull/81)（CI 全绿后由用户合并；合并状态回填见 PR 描述）。
+- **PR**：[#81](https://github.com/Craftr-X/fitnessWeb/pull/81)（已合入 `main`，`bdcffa5`）。
