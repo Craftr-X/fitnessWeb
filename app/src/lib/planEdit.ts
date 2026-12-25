@@ -188,7 +188,8 @@ export function changeSetCount(
  * - 仅允许来源日为训练日且无任何打卡；
  * - 目标日为有打卡的训练日时拒绝；
  * - 目标日为休息日时清除该休息日打卡；目标为周日复盘日时原位改为普通休息日；
- * - 交换并修正周几名称，不写 skippedDays。
+ * - 交换并修正周几名称，不写 skippedDays；
+ * - 清除 fromIdx / toIdx 残留的「已顺延」标记（顺延今日训练会写 skippedDays），入参无标记时不引入该字段。
  */
 export function moveTrainingDay(
   plan: WeekPlan,
@@ -222,6 +223,16 @@ export function moveTrainingDay(
 
   const nextPlan = clonePlan(plan)
   ;[nextPlan.days[fromIdx], nextPlan.days[toIdx]] = [nextPlan.days[toIdx], nextPlan.days[fromIdx]]
+
+  // 挪日 = 两个位置都重新开始：清掉残留的「已顺延」标记（「顺延今日训练」会写 skippedDays），
+  // 否则交换后的训练日仍被列表/详情与 planDiff 当成已顺延；入参没有标记时不引入该字段
+  if (plan.skippedDays && Object.keys(plan.skippedDays).length > 0) {
+    const nextSkipped: Record<string, boolean> = {}
+    for (const [key, value] of Object.entries(plan.skippedDays)) {
+      if (key !== String(fromIdx) && key !== String(toIdx)) nextSkipped[key] = value
+    }
+    nextPlan.skippedDays = Object.keys(nextSkipped).length > 0 ? nextSkipped : undefined
+  }
 
   let nextChecks: CheckMap = { ...checks }
   if (toDay.type === 'rest') {
