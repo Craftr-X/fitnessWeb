@@ -462,3 +462,74 @@ describe('planDiff · diffFeedbackAdjustment', () => {
     expect(filtered.changes.length).toBe(rawDiff.changes.length - 1)
   })
 })
+
+describe('planEdit · 独立补测边界', () => {
+  it('addExercise：同名动作允许加到其他天（重名限制仅限同一天）', () => {
+    const plan = makePlan(1)
+    const res = addExercise(plan, 2, { name: '哑铃卧推', sets: '3 组 × 8-12 次' }, {})
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+
+    expect(res.plan.days[2].exercises.some((e) => e.name === '哑铃卧推')).toBe(true)
+    // 周一原有同名动作不受影响，入参未被修改
+    expect(plan.days[0].exercises.some((e) => e.name === '哑铃卧推')).toBe(true)
+    expect(plan.days[2].exercises.some((e) => e.name === '哑铃卧推')).toBe(false)
+  })
+
+  it('changeSetCount：非整数组数四舍五入（2.4 → 2、2.5 → 3），非有限值拒绝', () => {
+    const plan = makePlan(1)
+
+    const rDown = changeSetCount(plan, 0, 1, 2.4)
+    expect(rDown.ok).toBe(true)
+    if (rDown.ok) expect(rDown.plan.days[0].exercises[1].sets).toBe('2 组 × 8-12 次')
+
+    const rUp = changeSetCount(plan, 0, 1, 2.5)
+    expect(rUp.ok).toBe(true)
+    if (rUp.ok) expect(rUp.plan.days[0].exercises[1].sets).toBe('3 组 × 8-12 次')
+
+    const rNaN = changeSetCount(plan, 0, 1, NaN)
+    expect(rNaN.ok).toBe(false)
+    if (!rNaN.ok) expect(rNaN.reason).toContain('组数无效')
+
+    const rInf = changeSetCount(plan, 0, 1, Infinity)
+    expect(rInf.ok).toBe(false)
+  })
+
+  it('removeExercise：目标槽位键值为 false（未打卡）时允许删除，且该槽位键随删除移除不残留', () => {
+    const plan = makePlan(1)
+    plan.days[0].exercises = [
+      { name: '哑铃卧推', sets: '3 组 × 8-12 次' },
+      { name: '哑铃飞鸟', sets: '3 组 × 12-15 次' },
+    ]
+    const res = removeExercise(plan, 0, 0, { '1:0:0': false, '1:0:1': true, '1:2:0': true })
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+
+    expect(res.plan.days[0].exercises.map((e) => e.name)).toEqual(['哑铃飞鸟'])
+    // false 键随槽位删除，true 键前移一位，其余天不受影响
+    expect(res.checks).toEqual({ '1:0:0': true, '1:2:0': true })
+  })
+
+  it('moveTrainingDay：同日、负数、越界、来源休息日、来源空动作日、目标运动日有打卡均拒绝', () => {
+    const plan = makePlan(1)
+    expect(moveTrainingDay(plan, 0, 0, {}).ok).toBe(false)
+    expect(moveTrainingDay(plan, -1, 1, {}).ok).toBe(false)
+    expect(moveTrainingDay(plan, 0, 7, {}).ok).toBe(false)
+    expect(moveTrainingDay(plan, 7, 0, {}).ok).toBe(false)
+
+    // 来源是休息日（周二）
+    const rFromRest = moveTrainingDay(plan, 1, 0, {})
+    expect(rFromRest.ok).toBe(false)
+    if (!rFromRest.ok) expect(rFromRest.reason).toContain('仅训练日')
+
+    // 来源是空动作的力量日（周四改为空 strength）
+    const emptyPlan = makePlan(1)
+    emptyPlan.days[3] = { day: '周四', focus: '空力量日', type: 'strength', exercises: [] }
+    expect(moveTrainingDay(emptyPlan, 3, 0, {}).ok).toBe(false)
+
+    // 目标是运动日（周六）且已有打卡 → 拒绝
+    const rToSport = moveTrainingDay(plan, 0, 5, { '1:5:1': true })
+    expect(rToSport.ok).toBe(false)
+    if (!rToSport.ok) expect(rToSport.reason).toContain('打卡')
+  })
+})
