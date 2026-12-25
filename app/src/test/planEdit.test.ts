@@ -331,6 +331,33 @@ describe('planEdit · moveTrainingDay', () => {
     expect(res.plan.days[5].type).toBe('rest')
     expect(res.plan.days[5].day).toBe('周六')
   })
+
+  it('挪到带「已顺延」标记的位置：清除目标位置标记，无关键保留', () => {
+    const plan = makePlan(1)
+    // 模拟此前把周一的训练「顺延今日训练」过，store 写入了 skippedDays['0']
+    plan.skippedDays = { '0': true, '3': true }
+    const res = moveTrainingDay(plan, 2, 0, {})
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+
+    // 交换后周一已是训练日（背 + 二头），残留的「已顺延」标记必须清除
+    expect(res.plan.days[0].type).toBe('strength')
+    expect(res.plan.days[0].focus).toBe('背 + 二头')
+    expect(res.plan.skippedDays?.['0']).toBeUndefined()
+    // 无关的键原样保留
+    expect(res.plan.skippedDays?.['3']).toBe(true)
+  })
+
+  it('来源位置带「已顺延」标记时，挪出后来源位置不再带标记', () => {
+    const plan = makePlan(1)
+    plan.skippedDays = { '2': true }
+    const res = moveTrainingDay(plan, 2, 0, {})
+    expect(res.ok).toBe(true)
+    if (!res.ok) return
+
+    expect(res.plan.days[2].type).toBe('strength')
+    expect(res.plan.skippedDays?.['2']).toBeUndefined()
+  })
 })
 
 describe('planEdit · replaceExercise & 肌群候选辅助', () => {

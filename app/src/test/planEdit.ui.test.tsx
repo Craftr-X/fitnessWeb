@@ -313,6 +313,14 @@ describe('WeeklyPlan · 调整模式 UI 与交互', () => {
     const body = dayBody(0)
     await user.click(within(body).getByRole('button', { name: '调整这天' }))
     await user.click(within(body).getByRole('button', { name: '增加哑铃卧推（地板/凳子）组数' }))
+
+    // 加动作：切到「背」加入「单臂哑铃划船」
+    await user.click(within(body).getByRole('button', { name: '加动作' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: '背' }))
+    await user.click(within(dialog).getByRole('button', { name: /^单臂哑铃划船/ }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
     await user.click(within(body).getByRole('button', { name: '完成调整' }))
 
     await user.click(screen.getByRole('button', { name: '沿用本周计划' }))
@@ -320,5 +328,13 @@ describe('WeeklyPlan · 调整模式 UI 与交互', () => {
 
     expect(getPlan().week).toBe(2)
     expect(getPlan().days[0].exercises[1].sets).toBe('4 组 × 8-12 次')
+    // 加的动作也被带走，且仍插在末尾拉伸之前
+    expect(getPlan().days[0].exercises.map((e) => e.name)).toEqual([
+      '热身：开合跳 + 目标肌群动态拉伸',
+      '哑铃卧推（地板/凳子）',
+      '哑铃飞鸟',
+      '单臂哑铃划船',
+      '胸部 + 三头静态拉伸',
+    ])
   })
 })
