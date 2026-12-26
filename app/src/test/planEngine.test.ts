@@ -804,3 +804,131 @@ describe('listAlternatives', () => {
     expect(plank?.sets).toMatch(/^3 组 × \d+-\d+ 秒$/)
   })
 })
+
+/* ------------------------------------------------------------------ */
+/* 旧行为锁定：无 trainWeekdays 时 2–6 天 × 有/无运动的排课日期和肌群   */
+/* ------------------------------------------------------------------ */
+describe('旧行为锁定（无 trainWeekdays 字段）', () => {
+  const summarizeDays = (plan: WeekPlan) =>
+    plan.days.map((d) => `${d.day}:${d.type}:${d.focus}`)
+
+  it('无专项运动时，trainDaysPerWeek 2–6 的排课日期和肌群与改造前完全一致', () => {
+    const cases: Record<number, string[]> = {
+      2: [
+        '周一:strength:全身',
+        '周二:rest:休息 / 主动恢复',
+        '周三:rest:休息 / 主动恢复',
+        '周四:strength:全身',
+        '周五:rest:休息 / 主动恢复',
+        '周六:rest:休息 / 主动恢复',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+      3: [
+        '周一:strength:推（胸 / 肩 / 三头）',
+        '周二:rest:休息 / 主动恢复',
+        '周三:strength:拉（背 / 二头）',
+        '周四:rest:休息 / 主动恢复',
+        '周五:strength:腿 + 臀',
+        '周六:rest:休息 / 主动恢复',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+      4: [
+        '周一:strength:胸 + 三头',
+        '周二:strength:背 + 二头',
+        '周三:rest:休息 / 主动恢复',
+        '周四:strength:肩',
+        '周五:strength:腿 + 臀',
+        '周六:rest:休息 / 主动恢复',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+      5: [
+        '周一:strength:胸 + 三头',
+        '周二:strength:背 + 二头',
+        '周三:strength:肩',
+        '周四:strength:手臂（二头 + 三头）',
+        '周五:strength:腿 + 臀',
+        '周六:rest:休息 / 主动恢复',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+      6: [
+        '周一:strength:胸 + 三头',
+        '周二:strength:背 + 二头',
+        '周三:strength:肩',
+        '周四:strength:手臂（二头 + 三头）',
+        '周五:strength:腿 + 臀',
+        '周六:strength:核心',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+    }
+
+    for (const days of [2, 3, 4, 5, 6] as const) {
+      const plan = buildWeekPlanFromProfile(
+        { ...BASE_PROFILE, trainDaysPerWeek: days, sport: 'none', sportHours: 0 },
+        1,
+        null,
+        '2026-12-21',
+      )
+      expect(summarizeDays(plan)).toEqual(cases[days])
+    }
+  })
+
+  it('有专项运动时，trainDaysPerWeek 2–6 的排课日期和肌群与改造前完全一致', () => {
+    const cases: Record<number, string[]> = {
+      2: [
+        '周一:strength:全身',
+        '周二:rest:休息 / 主动恢复',
+        '周三:rest:休息 / 主动恢复',
+        '周四:strength:全身',
+        '周五:rest:休息 / 主动恢复',
+        '周六:sport:跑步日（2 小时）',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+      3: [
+        '周一:strength:推（胸 / 肩 / 三头）',
+        '周二:rest:休息 / 主动恢复',
+        '周三:strength:拉（背 / 二头）',
+        '周四:rest:休息 / 主动恢复',
+        '周五:strength:核心',
+        '周六:sport:跑步日（2 小时）',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+      4: [
+        '周一:strength:胸 + 三头',
+        '周二:strength:背 + 二头',
+        '周三:rest:休息 / 主动恢复',
+        '周四:strength:肩',
+        '周五:strength:核心',
+        '周六:sport:跑步日（2 小时）',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+      5: [
+        '周一:strength:胸 + 三头',
+        '周二:strength:背 + 二头',
+        '周三:strength:肩',
+        '周四:strength:手臂（二头 + 三头）',
+        '周五:strength:腿 + 臀',
+        '周六:sport:跑步日（2 小时）',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+      6: [
+        '周一:strength:胸 + 三头',
+        '周二:strength:背 + 二头',
+        '周三:strength:肩',
+        '周四:strength:手臂（二头 + 三头）',
+        '周五:strength:腿 + 臀',
+        '周六:sport:跑步日（2 小时）',
+        '周日:rest:完全休息 + 本周复盘',
+      ],
+    }
+
+    for (const days of [2, 3, 4, 5, 6] as const) {
+      const plan = buildWeekPlanFromProfile(
+        { ...BASE_PROFILE, trainDaysPerWeek: days, sport: 'running', sportHours: 2 },
+        1,
+        null,
+        '2026-12-21',
+      )
+      expect(summarizeDays(plan)).toEqual(cases[days])
+    }
+  })
+})
