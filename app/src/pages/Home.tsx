@@ -587,6 +587,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
                 weightGoal={profile.weightGoal}
                 weekPlan={weekPlan}
                 checks={checks}
+                setLogs={setLogs}
                 focusWeightToken={focusWeightToken}
                 onWeightFocused={() => setFocusWeightToken(0)}
               />
