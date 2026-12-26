@@ -160,3 +160,61 @@ test('慢网导致云端读超时：页面不会永久停在 splash @offline', a
   await expect(page.getByRole('tab', { name: '今日' })).toBeVisible()
   await expect(page.getByText(/云端数据没加载出来/)).toBeVisible()
 })
+
+test('断网修改固定训练日 → 刷新仍在 → 恢复网络后云端 profile 含新值 @offline', async ({
+  page,
+  request,
+}) => {
+  await loginAndOnboard(page)
+  await waitForCloudSync(page)
+
+  await setFault(request, 'offline')
+  await page.getByRole('tab', { name: '计划' }).click()
+  await page.getByRole('button', { name: '固定训练日' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: '周一' }).click()
+  await dialog.getByRole('button', { name: '周三' }).click()
+  await dialog.getByRole('button', { name: '周五' }).click()
+  await dialog.getByRole('button', { name: '周二' }).click()
+  await dialog.getByRole('button', { name: '周四' }).click()
+  await dialog.getByRole('button', { name: '周六' }).click()
+  await dialog.getByRole('button', { name: '保存固定训练日' }).click()
+
+  await expect(page.getByText(/云端同步失败/)).toBeVisible({ timeout: 10_000 })
+  const beforeReload = await readLocalCloud(page)
+  expect(beforeReload.dirty).toBe('1')
+  expect((beforeReload.cache?.profile as { trainWeekdays?: number[] })?.trainWeekdays).toEqual([1, 3, 5])
+
+  // 云端仍保留旧值（未在断网失败时写入）
+  for (const row of Object.values(await cloudRows(request))) {
+    expect(row?.data?.profile?.trainWeekdays).toEqual([0, 2, 4])
+  }
+
+  // 刷新仍在
+  await page.reload()
+  await expect(page.getByRole('tab', { name: '计划' })).toBeVisible()
+  await page.getByRole('button', { name: '固定训练日' }).click()
+  const reopened = page.getByRole('dialog')
+  await expect(reopened.getByRole('button', { name: '周二' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(reopened.getByRole('button', { name: '周四' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(reopened.getByRole('button', { name: '周六' })).toHaveAttribute('aria-pressed', 'true')
+  await reopened.getByRole('button', { name: '取消' }).click()
+
+  // 恢复网络后云端 profile 含新值
+  await setFault(request, 'none')
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect
+    .poll(
+      async () => {
+        const rows = await cloudRows(request)
+        return Object.values(rows).some(
+          (row) => JSON.stringify(row?.data?.profile?.trainWeekdays) === JSON.stringify([1, 3, 5]),
+        )
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
+  await expect
+    .poll(async () => (await readLocalCloud(page)).dirty, { timeout: 10_000 })
+    .toBeNull()
+})
