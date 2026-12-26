@@ -3,7 +3,7 @@
 - **级别**：L（视觉）。不动数据层。
 - **分支**：`feat/data-training-results`（从最新 `main` `2e17ff2` 切出）
 - **前置**：任务 2（「本周 vs 上周」`WeekCompareCard` 迁入数据页顶部，PR [#78](https://github.com/Craftr-X/fitnessWeb/pull/78)）及任务 1–5（PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)–[#81](https://github.com/Craftr-X/fitnessWeb/pull/81)）均已合入 `main`。
-- **状态**：已定稿，待按 L 级流程推进实现、独立测试、独立双轴审阅与验收。
+- **状态**：已完成开发、独立补测与 13 项变异验证、独立双轴审阅（P0/P1 清零）与门禁验证，待发起 PR 并由用户合并（2026-12-26）。
 
 ---
 
@@ -131,3 +131,34 @@
 | 独立测试 | 独立测试子代理 | 补测边界、做核心纯函数变异验证（日期排序 / 5 项上限 / `<2` 次过滤 / `timed` 单位 / 三态明细 / 翻月隔离）、全量跑单测与 Playwright（`@smoke` / `@offline` / `@visual`） |
 | 独立审阅 | 审阅子代理（高档模型） | 仅读本方案与 `git diff main...feat/data-training-results`，按 `AGENTS.md` §3 双轴审阅，P0/P1 清零 |
 | 合并与收尾 | 用户合并 → PM 按 §6 回填 | CI 全绿 + 审阅通过后由用户合并 |
+
+---
+
+## 7. 验收结果回填（2026-12-26）
+
+- **分支 / PR**：`feat/data-training-results`（待发起 PR 并由用户合并）。
+- **提交顺序**：
+  1. `9165fc0` — `docs: 新增任务 6（数据页看得到训练结果）方案文档`
+  2. `9b9cdf6` — `test: 新增训练历史纯函数与数据页训练结果红灯测试`
+  3. `9caeee8` — `feat: 数据页增加力量变化、训练日历单日明细与两栏响应式布局`
+  4. `fe4eee6` — `test: 新增数据页训练结果与空态 E2E 视觉验收用例`
+  5. `0eb738d` — `docs: 留档数据页训练结果 8 张深浅色视觉验收截图`
+  6. `312b02d` — `test: 补充训练历史边界单测与数据页训练日历/体重回归用例`（独立测试代理补测）
+- **独立测试与变异验证（L 级，独立测试代理）**：
+  - 补测 `trainingHistory.test.ts`（9 → 16 例）与 `bodyData.trainingResults.test.tsx`（6 → 10 例），覆盖浮点精度（`14 - 10.2 = 3.8`）、乱序日期、单日多次/单场多组、备用/伤病池计时动作「靠墙静蹲」、`maxItems <= 0`、防御性拷贝、负数/非有限 `activity`、跨月对齐与翻月不改选中日、体重增删与 `focusWeightToken` 聚焦回归。
+  - 执行 **13 项单点变异验证**（`< 2` 改 `< 1`、去掉日期排序、去掉浮点舍入、去掉同日名称排序、去掉截断、去掉空重量过滤、`collectTimedNames` 漏掉备用/伤病池、`dayTrainingDetail` 漏拷贝 `sets`、去掉负数防御、`defaultSelectedTrainingDate` 漏掉 `d <= today` 或 `setLogs`、日历点击已选日清空选中、翻月改变选中日），**13/13 全部变红捕获**并已完整还原产品代码。
+- **独立审阅裁定（高档审阅代理，Standards + Spec 双轴）**：
+  - **P0：0，P1：0，P2：0，P3：3**。
+  - 3 项 P3 均由 PM 裁定保留（不修改已验证代码）：① `TrainingCalendarCard` `stats` 内重复 `isTrained` 表达式；② 外层栅格包裹 `<div>` 后局部缩进未整体右移（减小 diff 噪声）；③ `dayTrainingDetail` `records.find(...)` 假设同动作同日仅一条记录（由 `upsertExerciseLog` 保证）。
+- **本地门禁实跑（`app/` 目录，全部于最终 `test:` 提交 `312b02d` 之后执行）**：
+  - `npm run lint`：通过（0 error）
+  - `npm run test:types`：通过（0 error）
+  - `npm run test`：**55 个测试文件 / 715 例全部通过**（较基线 689 例净增 +26 例）
+  - `npm run build`：通过（`tsc -b && vite build` 成功）
+  - `npm run test:e2e`（`@smoke`）：**9/9 通过**
+  - `npm run test:offline`（`@offline`）：**5/5 通过**
+  - `npx playwright test e2e/visual-data-training-results.spec.ts e2e/visual-t9-chart.spec.ts`：**3/3 通过**（校验 390 / 768 / 1440 无横向溢出、日历按钮触控尺寸及 T9 趋势图兼容）
+  - 8 张深浅色截图（`data-populated-*` 与 `data-empty-*` × `390/1440` × `dark/light`）留档 `docs/e2e-screenshots/2026-12-22-data/`，无关既有截图已 `git checkout -- docs/e2e-screenshots/` 还原。
+- **偏离项与范围外观察**：
+  - 未在真机或真实后端点检，端到端与视觉验证基于本地 Chromium + mock Supabase 后端。
+  - 全量 `npm run test:visual`（15 条）中本分支与 T9 用例全过，但 2 条与本任务无关的既有 `@visual` 用例在周六（2026-12-26）存在星期依赖失败（`e2e/visual-plan-overview.spec.ts:118` 与 `e2e/visual-today-focus.spec.ts:166`，因默认 3 天/周计划周六为休息日）；按任务边界不修改范围外文件，已记入 `TODO.md` 可选待办。
