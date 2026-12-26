@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { readLegacyData, sanitizeRemoteUserData } from '@/lib/sync'
+import { buildWeekPlanFromProfile } from '@/lib/planEngine'
 import { LS_KEYS } from '@/lib/store'
 
 /* ------------------------------------------------------------------ */
@@ -89,5 +90,28 @@ describe('sanitizeRemoteUserData —— 远端数据结构兜底', () => {
     expect(out?.weekPlan).toBeUndefined()
     expect(out?.weights).toBeUndefined()
     expect(out?.checks).toEqual({ '1:0:0': true })
+  })
+
+  it('trainWeekdays 往返保留合法字段，缺失或损坏字段不崩溃且排课回退原规则', () => {
+    const withDays = sanitizeRemoteUserData({
+      profile: { name: '我', heightCm: 175, trainDaysPerWeek: 3, trainWeekdays: [1, 3, 5] },
+    })
+    expect((withDays?.profile as { trainWeekdays?: number[] })?.trainWeekdays).toEqual([1, 3, 5])
+
+    const legacy = sanitizeRemoteUserData({
+      profile: { name: '老用户', heightCm: 170, trainDaysPerWeek: 4 },
+    })
+    expect(legacy?.profile?.trainDaysPerWeek).toBe(4)
+    const legacyPlan = buildWeekPlanFromProfile(legacy!.profile!, 1, null, '2026-12-21')
+    expect(legacyPlan.days.map((d, i) => (d.type === 'strength' ? i : -1)).filter((i) => i >= 0)).toEqual([0, 1, 3, 4])
+
+    for (const bad of ['invalid', 123, [99, -1, 1.2, 'x']]) {
+      const corrupted = sanitizeRemoteUserData({
+        profile: { name: '坏数据', heightCm: 175, trainDaysPerWeek: 3, trainWeekdays: bad },
+      })
+      expect(corrupted?.profile?.name).toBe('坏数据')
+      const plan = buildWeekPlanFromProfile(corrupted!.profile!, 1, null, '2026-12-21')
+      expect(plan.days.map((d, i) => (d.type === 'strength' ? i : -1)).filter((i) => i >= 0)).toEqual([0, 2, 4])
+    }
   })
 })

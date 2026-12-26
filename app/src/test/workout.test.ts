@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CheckMap, ExerciseLogMap, ExerciseLogRecord, WeekFeedback, WeekPlan, WorkoutSet } from '@/types'
+import { calcWeekProgress } from '@/lib/store'
 import {
   appendSet,
   buildWorkoutSteps,
@@ -885,5 +886,53 @@ describe('getFeedbackEntryState', () => {
         todayStateKind: 'ready',
       }),
     ).toEqual({ kind: 'subtle', filled: true })
+  })
+
+  it('周日有力量课时 calcWeekProgress 计入周日，getFeedbackEntryState 正常保留周日反馈入口', () => {
+    const base = fullWeekPlan({ week: 2 })
+    const withSunday = {
+      ...base,
+      days: base.days.map((d, i) =>
+        i === 6
+          ? {
+              day: '周日',
+              focus: '腿 + 臀',
+              type: 'strength' as const,
+              exercises: [
+                { name: '热身：开合跳', sets: '5 分钟' },
+                { name: '哑铃高脚杯深蹲', sets: '3 组 × 10-12 次', loadType: 'weighted' as const },
+              ],
+            }
+          : d,
+      ),
+    }
+
+    const checks: CheckMap = { [checkKey(2, 6, 0)]: true }
+    const progress = calcWeekProgress(withSunday, checks)
+    expect(progress.total).toBe(7)
+    expect(progress.done).toBe(1)
+    expect(progress.dayChecked[6]).toBe(true)
+
+    expect(
+      getFeedbackEntryState({
+        weekPlan: withSunday,
+        todayIdx: 6,
+        today: '2026-12-27',
+        checks,
+        feedbacks: [],
+        todayStateKind: 'in_progress',
+      }),
+    ).toEqual({ kind: 'sunday_card', filled: false, primary: false })
+
+    expect(
+      getFeedbackEntryState({
+        weekPlan: withSunday,
+        todayIdx: 6,
+        today: '2026-12-27',
+        checks: { ...checks, [checkKey(2, 6, 1)]: true },
+        feedbacks: [],
+        todayStateKind: 'done',
+      }),
+    ).toEqual({ kind: 'sunday_card', filled: false, primary: true })
   })
 })

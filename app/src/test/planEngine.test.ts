@@ -4,6 +4,7 @@ import {
   buildWeekPlanFromProfile,
   buildNextWeekPlan,
   computeProgression,
+  resolveTrainWeekdays,
   splitMuscleGroups,
   tuneByGoal,
   filterByInjury,
@@ -930,5 +931,159 @@ describe('旧行为锁定（无 trainWeekdays 字段）', () => {
       )
       expect(summarizeDays(plan)).toEqual(cases[days])
     }
+  })
+})
+
+/* ------------------------------------------------------------------ */
+/* 固定每周训练日（trainWeekdays）                                      */
+/* ------------------------------------------------------------------ */
+describe('resolveTrainWeekdays', () => {
+  it('保留合法的二四六、周末两天、含周日、6 天', () => {
+    expect(
+      resolveTrainWeekdays({ ...BASE_PROFILE, sport: 'none', sportHours: 0, trainWeekdays: [1, 3, 5] } as Profile),
+    ).toEqual([1, 3, 5])
+    expect(
+      resolveTrainWeekdays({ ...BASE_PROFILE, sport: 'none', sportHours: 0, trainWeekdays: [5, 6] } as Profile),
+    ).toEqual([5, 6])
+    expect(
+      resolveTrainWeekdays({ ...BASE_PROFILE, sport: 'none', sportHours: 0, trainWeekdays: [0, 2, 6] } as Profile),
+    ).toEqual([0, 2, 6])
+    expect(
+      resolveTrainWeekdays({
+        ...BASE_PROFILE,
+        sport: 'none',
+        sportHours: 0,
+        trainWeekdays: [0, 1, 2, 3, 4, 5],
+      } as Profile),
+    ).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  it('有专项运动时剔除周六（5），并按升序去重', () => {
+    expect(
+      resolveTrainWeekdays({
+        ...BASE_PROFILE,
+        sport: 'badminton',
+        sportHours: 2,
+        trainWeekdays: [5, 3, 1, 3],
+      } as Profile),
+    ).toEqual([1, 3])
+    expect(
+      resolveTrainWeekdays({
+        ...BASE_PROFILE,
+        sport: 'running',
+        sportHours: 2,
+        trainWeekdays: [0, 1, 2, 3, 4, 5],
+      } as Profile),
+    ).toEqual([0, 1, 2, 3, 4])
+  })
+
+  it('过滤越界与小数后去重排序', () => {
+    expect(
+      resolveTrainWeekdays({
+        ...BASE_PROFILE,
+        sport: 'none',
+        sportHours: 0,
+        trainWeekdays: [4, -1, 7, 1.5, 0, 2, 2],
+      } as Profile),
+    ).toEqual([0, 2, 4])
+  })
+
+  it('非数组、少于 2 天或超过上限返回 undefined', () => {
+    expect(resolveTrainWeekdays(undefined)).toBeUndefined()
+    expect(
+      resolveTrainWeekdays({ ...BASE_PROFILE, trainWeekdays: 'invalid' as unknown as number[] } as Profile),
+    ).toBeUndefined()
+    expect(
+      resolveTrainWeekdays({ ...BASE_PROFILE, sport: 'none', sportHours: 0, trainWeekdays: [0] } as Profile),
+    ).toBeUndefined()
+    expect(
+      resolveTrainWeekdays({ ...BASE_PROFILE, sport: 'running', sportHours: 2, trainWeekdays: [0, 5] } as Profile),
+    ).toBeUndefined()
+    expect(
+      resolveTrainWeekdays({
+        ...BASE_PROFILE,
+        sport: 'none',
+        sportHours: 0,
+        trainWeekdays: [0, 1, 2, 3, 4, 5, 6],
+      } as Profile),
+    ).toBeUndefined()
+    expect(
+      resolveTrainWeekdays({
+        ...BASE_PROFILE,
+        sport: 'running',
+        sportHours: 2,
+        trainWeekdays: [0, 1, 2, 3, 4, 6],
+      } as Profile),
+    ).toBeUndefined()
+  })
+})
+
+describe('固定每周训练日排课与跨周联动', () => {
+  it('选二四六后，第 1 周及 buildNextWeekPlan 生成第 2 周均排在二四六', () => {
+    const p = { ...BASE_PROFILE, sport: 'none', sportHours: 0, trainWeekdays: [1, 3, 5] } as Profile
+    const w1 = buildWeekPlanFromProfile(p, 1, null, '2026-12-21')
+    expect(w1.days.map((d, i) => (d.type === 'strength' ? i : -1)).filter((i) => i >= 0)).toEqual([1, 3, 5])
+    expect(w1.days[1].focus).toBe('推（胸 / 肩 / 三头）')
+    expect(w1.days[3].focus).toBe('拉（背 / 二头）')
+    expect(w1.days[5].focus).toBe('腿 + 臀')
+    expect(w1.days[6].focus).toContain('复盘')
+
+    const w2 = buildNextWeekPlan(p, w1, makeFb({ week: 1 }))
+    expect(w2.days.map((d, i) => (d.type === 'strength' ? i : -1)).filter((i) => i >= 0)).toEqual([1, 3, 5])
+  })
+
+  it('选周末两天或含周日时，周日排力量课不被复盘休息日覆盖', () => {
+    const weekendProfile = {
+      ...BASE_PROFILE,
+      sport: 'none',
+      sportHours: 0,
+      trainWeekdays: [5, 6],
+    } as Profile
+    const weekendPlan = buildWeekPlanFromProfile(weekendProfile, 1, null, '2026-12-21')
+    expect(weekendPlan.days[5].type).toBe('strength')
+    expect(weekendPlan.days[6].type).toBe('strength')
+    expect(weekendPlan.days[6].focus).toBe('全身')
+
+    const withSunday = {
+      ...BASE_PROFILE,
+      sport: 'none',
+      sportHours: 0,
+      trainWeekdays: [0, 2, 6],
+    } as Profile
+    const sunPlan = buildWeekPlanFromProfile(withSunday, 1, null, '2026-12-21')
+    expect(sunPlan.days[6].type).toBe('strength')
+    expect(sunPlan.days[6].focus).toBe('腿 + 臀')
+  })
+
+  it('6 天无运动按周一至周六排力量，周日保留复盘', () => {
+    const p = {
+      ...BASE_PROFILE,
+      sport: 'none',
+      sportHours: 0,
+      trainWeekdays: [0, 1, 2, 3, 4, 5],
+    } as Profile
+    const plan = buildWeekPlanFromProfile(p, 1, null, '2026-12-21')
+    expect(plan.days.slice(0, 6).every((d) => d.type === 'strength')).toBe(true)
+    expect(plan.days[6].type).toBe('rest')
+    expect(plan.days[6].focus).toContain('复盘')
+  })
+
+  it('copyWeekPlanFromProfile 沿用本周日期不变', () => {
+    const p = { ...BASE_PROFILE, sport: 'none', sportHours: 0, trainWeekdays: [1, 3, 5] } as Profile
+    const w1 = buildWeekPlanFromProfile(p, 1, null, '2026-12-21')
+    const copied = copyWeekPlanFromProfile(w1)
+    expect(copied.days.map((d, i) => (d.type === 'strength' ? i : -1)).filter((i) => i >= 0)).toEqual([1, 3, 5])
+  })
+
+  it('trainWeekdays 损坏时安全回退到 trainDaysPerWeek', () => {
+    const broken = {
+      ...BASE_PROFILE,
+      trainDaysPerWeek: 4,
+      sport: 'none',
+      sportHours: 0,
+      trainWeekdays: [99] as unknown as number[],
+    } as Profile
+    const plan = buildWeekPlanFromProfile(broken, 1, null, '2026-12-21')
+    expect(plan.days.map((d, i) => (d.type === 'strength' ? i : -1)).filter((i) => i >= 0)).toEqual([0, 1, 3, 4])
   })
 })

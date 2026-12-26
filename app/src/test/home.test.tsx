@@ -522,4 +522,37 @@ describe('Home · 启动闸门、读失败守卫与退出行为', () => {
     expect(await screen.findByRole('button', { name: /退出/ })).toBeInTheDocument()
     expect(screen.getByTestId('location-path')).toHaveTextContent('/train/0')
   })
+
+  it('loadError 期间在计划页保存固定训练日只更新 profile，不动 weekPlan/checks 且不触发云端同步', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-10-05T10:00:00'))
+    const user = userEvent.setup()
+
+    const setProfile = vi.fn()
+    const setWeekPlan = vi.fn()
+    const setChecks = vi.fn()
+    mockCloudState.current = makeStore({
+      profile: [BASE_PROFILE, setProfile],
+      weekPlan: [buildWeekPlanFromProfile(BASE_PROFILE, 1, null, '2026-10-05'), setWeekPlan],
+      checks: [{}, setChecks],
+      loadError: 'offline',
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/plan']}>
+        <Home user={TEST_USER} signOut={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: '固定训练日' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: '周一' }))
+    await user.click(within(dialog).getByRole('button', { name: '周二' }))
+    await user.click(within(dialog).getByRole('button', { name: '保存固定训练日' }))
+
+    expect(setProfile).toHaveBeenCalledTimes(1)
+    expect(setWeekPlan).not.toHaveBeenCalled()
+    expect(setChecks).not.toHaveBeenCalled()
+    expect(screen.getByText(/云端数据没加载出来/)).toBeInTheDocument()
+  })
 })

@@ -212,6 +212,7 @@ describe('可读性约定（防止低对比度类名回流）', () => {
     'src/components/ReplaceExerciseDialog.tsx',
     'src/components/AddExerciseDialog.tsx',
     'src/components/MoveDayDialog.tsx',
+    'src/components/TrainWeekdaysPicker.tsx',
     'src/sections/Overview.tsx',
     'src/sections/BodyData.tsx',
     'src/sections/WeeklyPlan.tsx',
