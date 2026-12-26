@@ -3,7 +3,7 @@
 - **级别**：L（视觉）。不动数据层。
 - **分支**：`feat/data-training-results`（从最新 `main` `2e17ff2` 切出）
 - **前置**：任务 2（「本周 vs 上周」`WeekCompareCard` 迁入数据页顶部，PR [#78](https://github.com/Craftr-X/fitnessWeb/pull/78)）及任务 1–5（PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)–[#81](https://github.com/Craftr-X/fitnessWeb/pull/81)）均已合入 `main`。
-- **状态**：已完成开发、独立补测与 13 项变异验证、独立双轴审阅（P0/P1 清零）与门禁验证，待发起 PR 并由用户合并（2026-12-26）。
+- **状态**：已合入 `main`（PR [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)，`56e75d4`，2026-12-26）；独立测试与独立双轴审阅完成，P0 / P1 清零。
 
 ---
 
@@ -136,7 +136,7 @@
 
 ## 7. 验收结果回填（2026-12-26）
 
-- **分支 / PR**：`feat/data-training-results`（待发起 PR 并由用户合并）。
+- **分支 / PR**：`feat/data-training-results` → PR [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)（已合入 `main`，`56e75d4`）。
 - **提交顺序**：
   1. `9165fc0` — `docs: 新增任务 6（数据页看得到训练结果）方案文档`
   2. `9b9cdf6` — `test: 新增训练历史纯函数与数据页训练结果红灯测试`

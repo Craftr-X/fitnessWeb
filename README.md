@@ -441,7 +441,7 @@ fitnessWeb/
 - **力量变化卡与日历单日明细（`BodyData.tsx` + `Home.tsx`）**：`Home` 向 `BodyData` 传入 `setLogs`（`Props` 保持可选兼容）；新增「力量变化」卡片（注明「按每个动作最近 30 次记录」，上升绿色、持平/下降普通色，空态「同一动作记满 2 次后显示」）；`TrainingCalendarCard` 改为单日选择（默认最近训练日，否则今天；翻月不改选中日；深浅色区分训练日/今天/选中），下方展示当天动作组明细（`24kg×10` / `12 次` / `45 秒`）、仅打卡「完成 N 项，没有记录组数」或空白日「这天没有训练记录」。
 - **两栏响应式布局**：`BodyData` 改用 `lg:grid-cols-12`（1440 左训练：本周对比 → 力量变化 → 训练日历明细，右身体：体重录入 → 趋势，体重历史横跨底部；390 按同一顺序竖排），不改动体重录入校验、趋势图与 `#bd-weight` 聚焦逻辑，不动数据层、依赖与 `localStorage` key。
 - **视觉留档**：新增 `visual-data-training-results.spec.ts`（`@visual`：有数据 / 空数据两态 × `390 / 1440` × 深浅色共 8 张截图，存 `docs/e2e-screenshots/2026-12-22-data/`，并校验 `390 / 768 / 1440` 无横向滚动与日历触控尺寸）。
-- 单测 689 → **715**（55 个测试文件，+26：`trainingHistory` 纯函数 16 例 + `BodyData` 训练结果组件 10 例）；Playwright 视觉 13 → **15** 条；分支 `feat/data-training-results`（待合并）
+- 单测 689 → **715**（55 个测试文件，+26：`trainingHistory` 纯函数 16 例 + `BodyData` 训练结果组件 10 例）；Playwright 视觉 13 → **15** 条；PR [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)
 
 ## 🤝 参与贡献
 
