@@ -3,8 +3,9 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { format, subDays } from 'date-fns'
 import BodyData from '@/sections/BodyData'
+import { Toaster } from '@/components/ui/sonner'
 import { buildWeekPlanFromProfile, currentMonday } from '@/lib/planEngine'
-import type { ActivityMap, ExerciseLogMap, Profile } from '@/types'
+import type { ActivityMap, ExerciseLogMap, Profile, WeightEntry } from '@/types'
 
 const PROFILE: Profile = {
   name: '测试',
@@ -103,6 +104,28 @@ describe('BodyData · 力量变化卡', () => {
     expect(flatEl.className).not.toContain('text-emerald-600')
 
     expect(screen.queryByText('二头弯举')).not.toBeInTheDocument()
+  })
+
+  it('正确展示浮点差值（如 14 - 10.2 = +3.8 kg）与最近训练日中文日期', () => {
+    render(
+      <BodyData
+        weights={[]}
+        setWeights={() => {}}
+        heightCm={175}
+        activity={{}}
+        feedbacks={[]}
+        setLogs={{
+          哑铃弯举: [
+            { date: '2026-10-15', week: 1, sets: [{ weightKg: 10.2, reps: 10 }] },
+            { date: '2026-11-05', week: 2, sets: [{ weightKg: 14, reps: 10 }] },
+          ],
+        }}
+      />,
+    )
+
+    expect(screen.getByText('10.2 → 14 kg')).toBeInTheDocument()
+    expect(screen.getByText('+3.8 kg')).toBeInTheDocument()
+    expect(screen.getByText('11月5日')).toBeInTheDocument()
   })
 })
 
@@ -240,5 +263,130 @@ describe('BodyData · 训练日历单日明细与交互', () => {
 
     // 底部跨栏：历史记录
     expect(within(children[2]).getByText('历史记录')).toBeInTheDocument()
+  })
+
+  it('最近训练日在上个月时初始月历自动对齐该月；翻月后选中日与明细标题不变，点击新月份日期可切换', async () => {
+    const user = userEvent.setup()
+    const now = new Date()
+    const prevMonthLastDay = new Date(now.getFullYear(), now.getMonth(), 0)
+    const prevDateStr = format(prevMonthLastDay, 'yyyy-MM-dd')
+    const prevLabel = format(prevMonthLastDay, 'M月d日')
+    const currentMonthDay15 = format(new Date(now.getFullYear(), now.getMonth(), 15), 'yyyy-MM-dd')
+
+    const { container } = render(
+      <BodyData
+        weights={[]}
+        setWeights={() => {}}
+        heightCm={175}
+        activity={{}}
+        feedbacks={[]}
+        setLogs={{
+          靠墙静蹲: [{ date: prevDateStr, week: 1, sets: [{ weightKg: null, reps: 50 }] }],
+        }}
+      />,
+    )
+
+    // 初始月历直接显示上月，默认选中该日并渲染靠墙静蹲的「秒」
+    expect(calendarDayButton(container, prevDateStr)).toHaveAttribute('data-selected-single', 'true')
+    expect(screen.getByText(`${prevLabel} 训练明细`)).toBeInTheDocument()
+    expect(screen.getByText('50 秒')).toBeInTheDocument()
+
+    // 翻到本月后，选中日与明细标题保持上月那一天不变
+    const nextBtn = container.querySelector('.rdp-button_next') as HTMLButtonElement
+    await user.click(nextBtn)
+    expect(screen.getByText(`${prevLabel} 训练明细`)).toBeInTheDocument()
+    expect(screen.getByText('50 秒')).toBeInTheDocument()
+
+    // 点击本月的 15 号，才真正切换选中日
+    await user.click(calendarDayButton(container, currentMonthDay15))
+    expect(screen.getByText(`${format(new Date(now.getFullYear(), now.getMonth(), 15), 'M月d日')} 训练明细`)).toBeInTheDocument()
+    expect(screen.getByText('这天没有训练记录')).toBeInTheDocument()
+  })
+
+  it('选中今天时明细标题带「（今天）」标记，非正数 activity 不标为训练日', async () => {
+    const user = userEvent.setup()
+    const todayStr = format(new Date(), 'yyyy-MM-dd')
+    const yesterdayStr = iso(1)
+    const todayLabel = format(new Date(), 'M月d日')
+
+    const { container } = render(
+      <BodyData
+        weights={[]}
+        setWeights={() => {}}
+        heightCm={175}
+        activity={{ [todayStr]: 1, [yesterdayStr]: 0 }}
+        feedbacks={[]}
+        setLogs={{}}
+      />,
+    )
+
+    expect(screen.getByText(`${todayLabel}（今天） 训练明细`)).toBeInTheDocument()
+    expect(screen.getByText('完成 1 项，没有记录组数')).toBeInTheDocument()
+
+    // 若昨天在当月视图内，点昨天应去掉（今天）且显示空白提示，同时 yesterday 不带训练日底色
+    const yesterdayBtn = container.querySelector(
+      `button[data-day="${new Date(`${yesterdayStr}T00:00:00`).toLocaleDateString()}"]`,
+    ) as HTMLButtonElement | null
+    if (yesterdayBtn) {
+      expect(yesterdayBtn.closest('td')?.className ?? '').not.toContain('bg-teal-500')
+      await user.click(yesterdayBtn)
+      expect(screen.queryByText(/（今天） 训练明细/)).not.toBeInTheDocument()
+      expect(screen.getByText('这天没有训练记录')).toBeInTheDocument()
+    }
+  })
+
+  it('体重录入、删除与「记一笔」focusWeightToken 聚焦回调保持回归可用', async () => {
+    const user = userEvent.setup()
+    let currentWeights: WeightEntry[] = [{ date: iso(1), time: '08:00', weight: 71.5, bodyFat: 18.0 }]
+    const setWeights = vi.fn((updater: WeightEntry[] | ((prev: WeightEntry[]) => WeightEntry[])) => {
+      currentWeights = typeof updater === 'function' ? updater(currentWeights) : updater
+    })
+    const onWeightFocused = vi.fn()
+
+    const { rerender } = render(
+      <>
+        <BodyData
+          weights={currentWeights}
+          setWeights={setWeights}
+          heightCm={175}
+          activity={{}}
+          feedbacks={[]}
+          setLogs={{}}
+          focusWeightToken={0}
+          onWeightFocused={onWeightFocused}
+        />
+        <Toaster />
+      </>,
+    )
+
+    // 模拟「记一笔」递增 focusWeightToken -> 聚焦 #bd-weight 并调用 onWeightFocused
+    rerender(
+      <>
+        <BodyData
+          weights={currentWeights}
+          setWeights={setWeights}
+          heightCm={175}
+          activity={{}}
+          feedbacks={[]}
+          setLogs={{}}
+          focusWeightToken={1}
+          onWeightFocused={onWeightFocused}
+        />
+        <Toaster />
+      </>,
+    )
+    expect(document.activeElement?.id).toBe('bd-weight')
+    expect(onWeightFocused).toHaveBeenCalledTimes(1)
+
+    // 录入一条体重记录
+    await user.type(screen.getByLabelText('体重 (kg)'), '72.345')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('已保存身体数据')).toBeInTheDocument()
+    expect(currentWeights.some((w) => w.weight === 72.35)).toBe(true)
+
+    // 删除已有体重记录
+    const dateText = format(subDays(new Date(), 1), 'yyyy年M月d日')
+    await user.click(screen.getAllByRole('button', { name: `删除 ${dateText} 体重记录` })[0])
+    expect(currentWeights.some((w) => w.weight === 71.5)).toBe(false)
   })
 })
