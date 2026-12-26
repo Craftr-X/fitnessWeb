@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-689%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-715%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -97,7 +97,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（689 个单元测试）；Playwright（9 条冒烟 + 5 条离线 + 13 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（715 个单元测试）；Playwright（9 条冒烟 + 5 条离线 + 15 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
@@ -127,7 +127,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（689 个）
+npm run test         # 单元测试（715 个）
 npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
 npm run test:e2e     # Playwright 冒烟（9 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（5 条，含故障注入与 503 重试）
@@ -155,7 +155,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（53 个测试文件 / 689 例）
+│   │   ├── test/             # Vitest 单元测试（55 个测试文件 / 715 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -434,6 +434,14 @@ fitnessWeb/
 - **反馈调整不再误报**：`lib/planDiff.ts` 新增 `diffFeedbackAdjustment`，用同一画像 / 周次 / 上周反馈重建引擎计划，只保留与引擎结果一致的变化，手动改的组数不再显示为「上周反馈的调整」。
 - **视觉留档**：新增 `plan-edit.spec.ts`（`@smoke`：周一加动作并改组数，刷新后仍在）与 `visual-plan-edit.spec.ts`（`@visual`：调整模式、加动作弹层两态 × 390 / 1440 × 深浅色 8 张，存 `docs/e2e-screenshots/2026-12-24-plan-edit/`，并校验 390 / 768 / 1440 无横向滚动与触控高度 ≥ 44px）。不改动数据层、依赖与 `localStorage` key。
 - 单测 655 → **689**（53 个测试文件，+34：`planEdit` 纯函数 26 例 + 计划页调整模式 7 例 + 训练页换动作 1 例）；Playwright 冒烟 8 → **9** 条，视觉 12 → **13** 条；PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81)
+
+### 2026-12-26 · 数据页看得到训练结果（任务 6）
+
+- **训练历史聚合（`lib/trainingHistory.ts`）**：新增纯函数 `isTimedExercise`（汇总 `POOL` / `SPARE_POOL` / `INJURY_SUBSTITUTES` 的 `timed` 标记，未知动作按次）、`dayTrainingDetail`（聚合单日动作组记录与打卡数，动作按名称排序）、`strengthChanges`（取至少有 2 次有效重量记录的动作从现存最早到最近一次最大重量变化，按最近日期倒序/同日名称升序最多 5 项，修正浮点误差）、`defaultSelectedTrainingDate` 与 `formatWorkoutSet`。
+- **力量变化卡与日历单日明细（`BodyData.tsx` + `Home.tsx`）**：`Home` 向 `BodyData` 传入 `setLogs`（`Props` 保持可选兼容）；新增「力量变化」卡片（注明「按每个动作最近 30 次记录」，上升绿色、持平/下降普通色，空态「同一动作记满 2 次后显示」）；`TrainingCalendarCard` 改为单日选择（默认最近训练日，否则今天；翻月不改选中日；深浅色区分训练日/今天/选中），下方展示当天动作组明细（`24kg×10` / `12 次` / `45 秒`）、仅打卡「完成 N 项，没有记录组数」或空白日「这天没有训练记录」。
+- **两栏响应式布局**：`BodyData` 改用 `lg:grid-cols-12`（1440 左训练：本周对比 → 力量变化 → 训练日历明细，右身体：体重录入 → 趋势，体重历史横跨底部；390 按同一顺序竖排），不改动体重录入校验、趋势图与 `#bd-weight` 聚焦逻辑，不动数据层、依赖与 `localStorage` key。
+- **视觉留档**：新增 `visual-data-training-results.spec.ts`（`@visual`：有数据 / 空数据两态 × `390 / 1440` × 深浅色共 8 张截图，存 `docs/e2e-screenshots/2026-12-22-data/`，并校验 `390 / 768 / 1440` 无横向滚动与日历触控尺寸）。
+- 单测 689 → **715**（55 个测试文件，+26：`trainingHistory` 纯函数 16 例 + `BodyData` 训练结果组件 10 例）；Playwright 视觉 13 → **15** 条；分支 `feat/data-training-results`（待合并）
 
 ## 🤝 参与贡献
 
