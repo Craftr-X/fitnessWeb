@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { describeChange, diffWeekPlans, groupChangesByDay, summarizePlanDiff } from '@/lib/planDiff'
-import type { DayPlan, WeekPlan } from '@/types'
+import { describeChange, diffFeedbackAdjustment, diffWeekPlans, groupChangesByDay, summarizePlanDiff } from '@/lib/planDiff'
+import { buildWeekPlanFromProfile } from '@/lib/planEngine'
+import type { DayPlan, Profile, WeekFeedback, WeekPlan } from '@/types'
 
 const day = (name: string, focus: string, exercises: { name: string; sets: string }[][]): DayPlan => ({
   day: name,
@@ -157,5 +158,45 @@ describe('diffWeekPlans', () => {
     expect(d.changes).toHaveLength(1)
     expect(d.changes[0].name).toBe('哑铃肩上推举')
     expect(d.changes[0].field).toBe('sets')
+  })
+})
+
+describe('diffFeedbackAdjustment · 周中改固定训练日不误报', () => {
+  it('周中修改固定训练日后，diffFeedbackAdjustment 不把日期变化误报为上周反馈调整', () => {
+    const oldProfile = {
+      name: '我',
+      heightCm: 175,
+      onboarded: true,
+      gender: 'male',
+      age: 26,
+      weightKg: 70,
+      weightGoal: 'gain',
+      experience: 'beginner',
+      trainDaysPerWeek: 3,
+      trainWeekdays: [0, 2, 4],
+      equipment: 'dumbbell',
+      sport: 'none',
+      sportHours: 0,
+    } as Profile
+    const fb1: WeekFeedback = {
+      week: 1,
+      date: '2026-12-20',
+      completion: 85,
+      difficulty: 3,
+      soreness: [],
+      sleep: '7-8',
+      diet: '基本达标',
+      note: '',
+    }
+    const week2 = buildWeekPlanFromProfile(oldProfile, 2, fb1, '2026-12-21')
+
+    // 周中用户把固定训练日改为二四六（[1, 3, 5]），本周 week2 未变
+    const updatedProfile = {
+      ...oldProfile,
+      trainWeekdays: [1, 3, 5],
+      trainDaysPerWeek: 3,
+    } as Profile
+    const diff = diffFeedbackAdjustment(updatedProfile, week2, [fb1])
+    expect(diff?.changes).toEqual([])
   })
 })

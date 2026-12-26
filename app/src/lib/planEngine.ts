@@ -694,6 +694,7 @@ export function assembleWeek(
     injuries?: string[]
     sport?: Sport
     sportHours?: number
+    trainWeekdays?: number[]
   },
 ): DayPlan[] {
   const DAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
@@ -703,7 +704,7 @@ export function assembleWeek(
 
   // 训练日分布：尽量间隔，避免连续大强度
   // 训练数 2 → 周一、周四；3 → 周一、三、五；4 → 一、二、四、五；5 → 一二三四五；6 → 一二三四五六
-  const trainSlots: number[] = (
+  const defaultSlots: number[] = (
     {
       2: [0, 3],
       3: [0, 2, 4],
@@ -712,6 +713,10 @@ export function assembleWeek(
       6: [0, 1, 2, 3, 4, 5],
     } as Record<number, number[]>
   )[trainCount] ?? [0]
+  const trainSlots =
+    opts.trainWeekdays && opts.trainWeekdays.length === groups.length
+      ? opts.trainWeekdays
+      : defaultSlots
 
   groups.forEach((group, i) => {
     const slot = trainSlots[i] ?? i
@@ -731,24 +736,28 @@ export function assembleWeek(
     days[5] = buildSportDay(DAY_NAMES[5], opts.sport as Exclude<Sport, 'none'>, opts.sportHours ?? 1)
   }
 
-  // 周日固定为复盘休息日
-  days[6] = buildRestDay(DAY_NAMES[6], true)
+  // 未选周日练力量时，周日固定为复盘休息日；选了周日则保留力量课不被覆盖
+  if (!trainSlots.includes(6)) {
+    days[6] = buildRestDay(DAY_NAMES[6], true)
+  }
 
   // 训练日被运动日覆盖时（仅 trainDays=6 + hasSport），把被挤掉的肌群挪到剩余空 rest 槽位
   // 优先非周日；trainDays=6 时周一~周六全满，回退周日避免丢失肌群
   if (hasSport && trainSlots.includes(5)) {
     const displaced = groups[trainSlots.indexOf(5)]
     let target = days.findIndex((d, i) => i < 6 && d.type === 'rest')
-    if (target === -1) target = 6
-    days[target] = buildStrengthDay(
-      DAY_NAMES[target],
-      displaced,
-      opts.equipment,
-      opts.experience,
-      opts.progression,
-      opts.tuning,
-      opts.injuries,
-    )
+    if (target === -1 && days[6].type === 'rest') target = 6
+    if (target !== -1) {
+      days[target] = buildStrengthDay(
+        DAY_NAMES[target],
+        displaced,
+        opts.equipment,
+        opts.experience,
+        opts.progression,
+        opts.tuning,
+        opts.injuries,
+      )
+    }
   }
 
   // 回填 day 名（buildRestDay 传了空串）
@@ -757,6 +766,26 @@ export function assembleWeek(
   })
 
   return days
+}
+
+/**
+ * 解析并校验画像中的固定力量训练日（0=周一 .. 6=周日）。
+ * 非数组、少于 2 天或超过上限返回 undefined，回退到 trainDaysPerWeek 默认排课。
+ */
+export function resolveTrainWeekdays(profile?: Profile): number[] | undefined {
+  if (!profile || !Array.isArray(profile.trainWeekdays)) return undefined
+  const hasSport =
+    !!profile.sport && profile.sport !== 'none' && (profile.sportHours ?? 0) > 0
+  const set = new Set<number>()
+  for (const d of profile.trainWeekdays) {
+    if (Number.isInteger(d) && d >= 0 && d <= 6) {
+      if (hasSport && d === 5) continue
+      set.add(d)
+    }
+  }
+  const maxDays = hasSport ? 5 : 6
+  if (set.size < 2 || set.size > maxDays) return undefined
+  return [...set].sort((a, b) => a - b)
 }
 
 /* ------------------------------------------------------------------ */
@@ -899,7 +928,10 @@ export function buildWeekPlanFromProfile(
   const sportHours = profile.sportHours ?? 0
   const hasSport = sport !== 'none' && sportHours > 0
   // 有专项运动时力量日上限 5：留给周六运动 + 周日复盘，避免挤掉休息日
-  const trainDays = Math.min(Math.max(profile.trainDaysPerWeek ?? 3, 2), hasSport ? 5 : 6)
+  const trainWeekdays = resolveTrainWeekdays(profile)
+  const trainDays = trainWeekdays
+    ? trainWeekdays.length
+    : Math.min(Math.max(profile.trainDaysPerWeek ?? 3, 2), hasSport ? 5 : 6)
 
   const groups = splitMuscleGroups(trainDays, hasSport)
   const base = computeProgression(week, feedback?.difficulty)
@@ -916,6 +948,7 @@ export function buildWeekPlanFromProfile(
     injuries: profile.injuries,
     sport,
     sportHours,
+    trainWeekdays,
   })
   if (feedback) notes.push(...applyFeedbackToDays(days, feedback, goal))
 

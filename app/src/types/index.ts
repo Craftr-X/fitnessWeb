@@ -101,6 +101,8 @@ export interface Profile {
   experience?: Experience
   /** 每周训练天数 3-6 */
   trainDaysPerWeek?: number
+  /** 每周固定力量训练日（0=周一 .. 6=周日） */
+  trainWeekdays?: number[]
   equipment?: Equipment
   sport?: Sport
   sportHours?: number

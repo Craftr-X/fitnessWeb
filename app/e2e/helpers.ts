@@ -6,7 +6,7 @@ export type FaultMode = 'none' | 'offline' | 'slow' | 'error'
 
 interface StateRow {
   data?: {
-    profile?: { onboarded?: boolean }
+    profile?: { onboarded?: boolean; trainWeekdays?: number[]; trainDaysPerWeek?: number }
     setLogs?: Record<string, unknown>
     checks?: Record<string, boolean>
     activity?: Record<string, number>

@@ -17,6 +17,13 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { buildWeekPlanFromProfile, describeProfile } from '@/lib/planEngine'
+import {
+  applySportToTrainWeekdays,
+  defaultTrainWeekdaysForProfile,
+  normalizeTrainWeekdays,
+  validateTrainWeekdays,
+} from '@/lib/trainWeekdays'
+import TrainWeekdaysPicker from '@/components/TrainWeekdaysPicker'
 import type {
   Equipment,
   Experience,
@@ -48,7 +55,7 @@ interface Draft {
   weightKg: number
   weightGoal: WeightGoal
   experience: Experience
-  trainDaysPerWeek: number
+  trainWeekdays: number[]
   equipment: Equipment
   sport: Sport
   sportHours: number
@@ -81,7 +88,7 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
     weightKg: existing?.weightKg ?? 60,
     weightGoal: existing?.weightGoal ?? 'gain',
     experience: existing?.experience ?? 'beginner',
-    trainDaysPerWeek: existing?.trainDaysPerWeek ?? 3,
+    trainWeekdays: defaultTrainWeekdaysForProfile(existing),
     equipment: existing?.equipment ?? 'none',
     sport: existing?.sport ?? 'none',
     sportHours: existing?.sportHours ?? 0,
@@ -94,10 +101,11 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
   const isBasicsValid =
     draft.age >= 10 && draft.age <= 100 && draft.heightCm >= 100 && draft.heightCm <= 250 && draft.weightKg >= 25 && draft.weightKg <= 300
 
-  // details 步骤校验：训练天数与运动时长由 slider 控制（已限范围），这里只校验取值合理
+  const weekdayValidation = validateTrainWeekdays(draft.trainWeekdays, draft.sport, draft.sportHours)
+
+  // details 步骤校验：星期选择合法且运动时长合理
   const isDetailsValid =
-    draft.trainDaysPerWeek >= 2 &&
-    draft.trainDaysPerWeek <= 6 &&
+    weekdayValidation.valid &&
     (draft.sport === 'none' ? draft.sportHours === 0 : draft.sportHours >= 1 && draft.sportHours <= 6) &&
     Array.isArray(draft.injuries)
 
@@ -115,15 +123,20 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
     if (step === 'details') setStep('basics')
   }
 
-  const makeProfile = (): Profile => {
+  const makeProfile = (overrideWeekdays?: number[]): Profile => {
     // 防御性 clamp：即便 slider/radio 异常或外部注入，也保证写入的画像落在合法区间
     const heightCm = clamp(draft.heightCm, 100, 250)
     const weightKg = clamp(draft.weightKg, 25, 300)
     const age = clamp(draft.age, 10, 100)
-    const sport: Sport = draft.sport
+    const sport: Sport = overrideWeekdays ? 'none' : draft.sport
     const sportHours = sport === 'none' ? 0 : clamp(draft.sportHours, 1, 6)
-    // 有专项运动时力量日上限 5，与 planEngine 一致（留给运动日 + 周日复盘）
-    const trainDaysPerWeek = clamp(draft.trainDaysPerWeek, 2, sport === 'none' ? 6 : 5)
+    const rawWeekdays = normalizeTrainWeekdays(overrideWeekdays ?? draft.trainWeekdays)
+    const filteredWeekdays = sport === 'none' ? rawWeekdays : rawWeekdays.filter((d) => d !== 5)
+    const trainWeekdays =
+      filteredWeekdays.length >= 2 && filteredWeekdays.length <= (sport === 'none' ? 6 : 5)
+        ? filteredWeekdays
+        : [0, 2, 4]
+    const trainDaysPerWeek = trainWeekdays.length
     return {
       ...(existing ?? { name: '我' }),
       gender: draft.gender,
@@ -133,6 +146,7 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
       weightGoal: draft.weightGoal,
       experience: draft.experience,
       trainDaysPerWeek,
+      trainWeekdays,
       equipment: draft.equipment,
       sport,
       sportHours,
@@ -157,7 +171,7 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
       toast.error('请检查基础信息填写是否合理')
       return
     }
-    const profile = makeProfile()
+    const profile = makeProfile([0, 2, 4])
     setPreview({ profile, weekPlan: buildWeekPlanFromProfile(profile, 1), quick: true })
   }
 
@@ -348,24 +362,12 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
                 </RadioGroup>
               </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label>每周能练几天（力量）</Label>
-                  <span className="text-sm font-medium text-primary">{draft.trainDaysPerWeek} 天</span>
-                </div>
-                <Slider
-                  value={[draft.trainDaysPerWeek]}
-                  min={2}
-                  max={draft.sport === 'none' ? 6 : 5}
-                  step={1}
-                  onValueChange={(v) => setDraft((d) => ({ ...d, trainDaysPerWeek: v[0] }))}
-                />
-                <p className="text-xs text-muted-foreground">
-                  {draft.sport === 'none'
-                    ? '2-6 天，强度会根据天数自动分配肌群'
-                    : '有专项运动时最多 5 个力量日，另留运动日与周日复盘'}
-                </p>
-              </div>
+              <TrainWeekdaysPicker
+                value={draft.trainWeekdays}
+                onChange={(next) => setDraft((d) => ({ ...d, trainWeekdays: next }))}
+                sport={draft.sport}
+                sportHours={draft.sportHours}
+              />
 
               <div className="space-y-2">
                 <Label>可用器械</Label>
@@ -395,14 +397,22 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
                 <Label>专项运动（可选）</Label>
                 <Select
                   value={draft.sport}
-                  onValueChange={(v) =>
+                  onValueChange={(v) => {
+                    const nextSport = v as Sport
+                    const nextHours = nextSport === 'none' ? 0 : draft.sportHours || 2
+                    const { days, removedNote } = applySportToTrainWeekdays(
+                      draft.trainWeekdays,
+                      nextSport,
+                      nextHours,
+                    )
                     setDraft((d) => ({
                       ...d,
-                      sport: v as Sport,
-                      sportHours: v === 'none' ? 0 : d.sportHours || 2,
-                      trainDaysPerWeek: v !== 'none' && d.trainDaysPerWeek > 5 ? 5 : d.trainDaysPerWeek,
+                      sport: nextSport,
+                      sportHours: nextHours,
+                      trainWeekdays: days,
                     }))
-                  }
+                    if (removedNote) toast.info(removedNote)
+                  }}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="选择你常做的运动" />
@@ -459,6 +469,7 @@ export default function Onboarding({ existing, onComplete, onCancel, embedded }:
                 <p className="text-muted-foreground">
                   {describeProfile({
                     ...draft,
+                    trainDaysPerWeek: draft.trainWeekdays.length,
                     name: '我',
                   })}
                 </p>

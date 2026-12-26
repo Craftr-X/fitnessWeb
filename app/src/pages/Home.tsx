@@ -571,6 +571,7 @@ export default function Home({ user, signOut }: { user: User; signOut: () => Pro
                 feedbacks={feedbacks}
                 onGoFeedback={() => setWeekFeedbackOpen(true)}
                 profile={profile}
+                setProfile={setProfile}
                 setActivity={setActivity}
                 focusToken={planFocus.token}
                 focusDayIdx={planFocus.dayIdx}
