@@ -3,7 +3,7 @@
 - **级别**：L（数据 + 视觉）。用户已明确批准在 `Profile` 新增可选字段 `trainWeekdays?: number[]`。
 - **分支**：`feat/train-weekdays`（从最新 `main` `9194281` 切出）
 - **前置**：任务 1–6（PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)–[#82](https://github.com/Craftr-X/fitnessWeb/pull/82)）均已合入 `main`。
-- **状态**：方案已定稿并提交，待执行层按 L 级流程开发、独立测试（补测与变异验证）、独立双轴审阅与验收。
+- **状态**：已合入 `main`（PR [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)，`04d6f3c`）。
 
 ---
 
@@ -138,3 +138,27 @@
 1. **计划文档与截图目录命名**：沿用任务清单约定的 `docs/2026-12-22-train-weekdays-plan.md` 与 `docs/e2e-screenshots/2026-12-22-train-weekdays/`。
 2. **390px 窄屏 7 按钮展示**：优先显示两字「周一」…「周日」（`px-0.5 text-xs` 一行 7 列不换行，若窄容器有换行风险可退为「一」…「日」并保留完整 `aria-label="周一"`）。
 3. **执行分工**：L 级流程，研发使用 Flash 档子代理实现，独立测试代理补测与变异验证，高档审阅代理做双轴审阅，CI 全绿后合并。
+
+---
+
+## 8. 验收回填（PR #83）
+
+- **PR 与合入**：PR [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)（合入 `main` 提交 `04d6f3c`，2026-12-26）。
+- **提交顺序**（旧行为锁定与红灯 `test:` 均在 `feat:` 之前）：
+  1. `58795f3` — `docs: 新增任务 7（固定每周训练日）方案文档`
+  2. `33cba1e` — `test: 锁定无 trainWeekdays 时旧版排课日期与肌群行为`（改动前 85/85 通过）
+  3. `2fd51e1` — `test: 新增固定每周训练日红灯单测与组件测试`（7/10 文件 / 16 例按预期红灯）
+  4. `d669077` — `feat: 实现固定每周训练日引擎、选择器与引导/计划页联动`
+  5. `8f995d8` — `test: 新增固定每周训练日 E2E 冒烟、离线与视觉用例`
+  6. `7904ab4` — `docs: 留档固定每周训练日视觉验收截图`
+- **验收实跑结果（`app/` 目录，均在最终编辑后通过）**：
+  - `npm run lint`：通过（0 error）
+  - `npm run test:types`：通过（0 error）
+  - `npm run test`：**58 个测试文件 / 743 例全部通过**（较基线 715 例净增 +28 例：`trainWeekdays` 5 例、`TrainWeekdaysPicker` 4 例、`weeklyPlan.trainWeekdays` 2 例、`planEngine` +9 例、`onboarding` +2 例、`planDiff` +1 例、`workout` +1 例、`sync` +1 例、`home` +1 例，以及旧行为锁定 +2 例）
+  - `npm run build`：通过（`tsc -b && vite build`，`built in 4.04s`）
+  - `npm run test:e2e`（`@smoke`）：**10/10 通过**（含 `e2e/train-weekdays.spec.ts`）
+  - `npm run test:offline`（`@offline`）：**6/6 通过**（含 `e2e/offline-write.spec.ts` 新增断网改固定训练日用例）
+  - `npx playwright test e2e/visual-train-weekdays.spec.ts`（`@visual`）：**1/1 通过**（校验 390×844 下 7 按钮同一行不换行、高度 `>= 44px`、无横向溢出；12 张深浅色截图留档 `docs/e2e-screenshots/2026-12-22-train-weekdays/`，无无关截图变动）
+- **偏离项（如实标注）**：
+  - 本任务按 L 级建档，但由研发代理完成开发与自测后直接由用户合入 PR #83，**未单独执行**独立测试代理补测 / 变异验证，也**未单独执行**独立高档审阅代理双轴审阅。
+  - 端到端与视觉验证基于本地 Chromium + mock Supabase 后端，未在真机或真实后端环境点检。

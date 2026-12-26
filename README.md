@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-715%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-743%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -97,7 +97,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（715 个单元测试）；Playwright（9 条冒烟 + 5 条离线 + 15 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（743 个单元测试）；Playwright（10 条冒烟 + 6 条离线 + 16 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
@@ -127,10 +127,10 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（715 个）
+npm run test         # 单元测试（743 个）
 npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
-npm run test:e2e     # Playwright 冒烟（9 条，真实 Chromium + 本地 mock 后端）
-npm run test:offline # 弱网 / 离线端到端（5 条，含故障注入与 503 重试）
+npm run test:e2e     # Playwright 冒烟（10 条，真实 Chromium + 本地 mock 后端）
+npm run test:offline # 弱网 / 离线端到端（6 条，含故障注入与 503 重试）
 npm run test:visual  # 生成弹层 / 离线横幅 / UI 前后对比的 390/1440 深浅色截图留档
 npm run lint         # ESLint
 ```
@@ -155,7 +155,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（55 个测试文件 / 715 例）
+│   │   ├── test/             # Vitest 单元测试（58 个测试文件 / 743 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -442,6 +442,13 @@ fitnessWeb/
 - **两栏响应式布局**：`BodyData` 改用 `lg:grid-cols-12`（1440 左训练：本周对比 → 力量变化 → 训练日历明细，右身体：体重录入 → 趋势，体重历史横跨底部；390 按同一顺序竖排），不改动体重录入校验、趋势图与 `#bd-weight` 聚焦逻辑，不动数据层、依赖与 `localStorage` key。
 - **视觉留档**：新增 `visual-data-training-results.spec.ts`（`@visual`：有数据 / 空数据两态 × `390 / 1440` × 深浅色共 8 张截图，存 `docs/e2e-screenshots/2026-12-22-data/`，并校验 `390 / 768 / 1440` 无横向滚动与日历触控尺寸）。
 - 单测 689 → **715**（55 个测试文件，+26：`trainingHistory` 纯函数 16 例 + `BodyData` 训练结果组件 10 例）；Playwright 视觉 13 → **15** 条；PR [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)
+
+### 2026-12-26 · 固定每周训练日（任务 7）
+
+- **数据与计划引擎（`types/index.ts` + `planEngine.ts`）**：在 `Profile` 新增可选字段 `trainWeekdays?: number[]`（`0=周一` .. `6=周日`），不做数据迁移；新增 `resolveTrainWeekdays` 过滤/去重/排序并在有专项运动时自动剔除周六、超限或不足 2 天时安全回退 `trainDaysPerWeek`；扩展 `assembleWeek` 与 `buildWeekPlanFromProfile`，选周日时周日排力量课不被复盘休息日覆盖，自动跨周、生成下周与反馈预览均按固定日期排课，`copyWeekPlanFromProfile` 保持沿用本周日期。
+- **共用星期选择器与联动（`lib/trainWeekdays.ts` + `TrainWeekdaysPicker.tsx` + `Onboarding.tsx` + `WeeklyPlan.tsx` + `Home.tsx`）**：引导页用周一–周日多选替换天数滑块（「先看计划」保持默认一三五，切到有专项运动时自动取消周六并提示）；计划页「下周计划」区新增「固定训练日」次按钮与弹层，保存仅更新 `profile` 两个字段且提示「从 M月d日 那周开始生效，本周不变」（天数变化时补充「每天练的部位也会重新分配」），周中改期不触发 `diffFeedbackAdjustment` 误报，周日有课时 `calcWeekProgress` 与 `getFeedbackEntryState` 正常联动。
+- **E2E 与视觉留档**：新增 `train-weekdays.spec.ts`（`@smoke`：引导选二四六 → 刷新改一三五本周不变 → 应用下周日期已变）、`offline-write.spec.ts` 断网改固定训练日回归用例及 `visual-train-weekdays.spec.ts`（`@visual`：引导选择 / 运动禁用周六 / 计划页弹层三态 × 390/1440 × 深浅色 12 张截图存 `docs/e2e-screenshots/2026-12-22-train-weekdays/`，校验 390 一行 7 按钮且高度 ≥ 44px）。
+- 单测 715 → **743**（58 个测试文件，+28 例）；Playwright 冒烟 9 → **10** 条、离线 5 → **6** 条、视觉 15 → **16** 条；PR [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)
 
 ## 🤝 参与贡献
 

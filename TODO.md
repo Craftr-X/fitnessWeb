@@ -1,7 +1,7 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/YYYY-MM-DD-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-12-26。基线 `main` 已合入至 PR [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)（任务 1 [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) / 任务 2 [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) / 任务 3 [#79](https://github.com/Craftr-X/fitnessWeb/pull/79) / 任务 5 [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) / 任务 4 [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) / 任务 6 [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)）；下一个任务为任务 7「固定每周训练日」（单测 **715** 例 / **55** 个文件）。
+> 核对日期：2026-12-26。基线 `main` 已合入至 PR [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)（任务 1 [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) / 任务 2 [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) / 任务 3 [#79](https://github.com/Craftr-X/fitnessWeb/pull/79) / 任务 5 [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) / 任务 4 [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) / 任务 6 [#82](https://github.com/Craftr-X/fitnessWeb/pull/82) / 任务 7 [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)）；训练闭环主线（任务 1–7）已全部合入 `main`（单测 **743** 例 / **58** 个文件）。
 
 ---
 
@@ -19,9 +19,9 @@
 
 ## 当前状态
 
-- **主线进展**：任务 1「训练页逐组记录」（PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)）、任务 2「重排今日页」（PR [#78](https://github.com/Craftr-X/fitnessWeb/pull/78)）、任务 3「计划页改为看和调」（PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)）、任务 5「按实际记录建议重量」（PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)）、任务 4「允许调整本周的课」（PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81)，含 21 条变异验证与双轴审阅 P0/P1 清零）与任务 6「数据页看得到训练结果」（PR [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)，含 13 项变异验证与双轴审阅 P0/P1 清零）均已合入 `main`。此前 T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复、登录文案区分新老用户（PR #69）、Keep-alive 心跳加固（PR #70）、AI 产品审查 P0–P2 全量落地（PR #71）、动作示范图文对齐与近似警示（PR #72）、e2e mock keep-alive 加固（PR #73）、协作协议 v2（PR #74）以及 `p2Batch5` 日期依赖修复（PR #75）均已合入 `main`。
-- 后续开发任务清单见 [`docs/2026-12-22-training-loop-tasks.md`](docs/2026-12-22-training-loop-tasks.md)，按 **2 → 3 → 5 → 4 → 6 → 7** 顺序逐个合并后再开下一个（下一个为任务 7「固定每周训练日」）。
-- 单测 **715** 例 / **55** 个文件（Playwright 冒烟 9 条 / 离线 5 条 / 视觉 15 条）。
+- **主线进展**：任务 1「训练页逐组记录」（PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)）、任务 2「重排今日页」（PR [#78](https://github.com/Craftr-X/fitnessWeb/pull/78)）、任务 3「计划页改为看和调」（PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)）、任务 5「按实际记录建议重量」（PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)）、任务 4「允许调整本周的课」（PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81)，含 21 条变异验证与双轴审阅 P0/P1 清零）、任务 6「数据页看得到训练结果」（PR [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)，含 13 项变异验证与双轴审阅 P0/P1 清零）与任务 7「固定每周训练日」（PR [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)）均已合入 `main`。此前 T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复、登录文案区分新老用户（PR #69）、Keep-alive 心跳加固（PR #70）、AI 产品审查 P0–P2 全量落地（PR #71）、动作示范图文对齐与近似警示（PR #72）、e2e mock keep-alive 加固（PR #73）、协作协议 v2（PR #74）以及 `p2Batch5` 日期依赖修复（PR #75）均已合入 `main`。
+- 后续开发任务清单见 [`docs/2026-12-22-training-loop-tasks.md`](docs/2026-12-22-training-loop-tasks.md)（**2 → 3 → 5 → 4 → 6 → 7** 已全部合入 `main`）。
+- 单测 **743** 例 / **58** 个文件（Playwright 冒烟 10 条 / 离线 6 条 / 视觉 16 条）。
 - 上方「线上待办」仅需后台点选配置；下方「触发前不做」两项仍为触发制，条件未满足前不开工。
 
 | 已完成 | PR |
@@ -52,6 +52,7 @@
 | 任务 5 按实际记录建议重量（建议 + 预填 + 视觉留档） | [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) |
 | 任务 4 允许调整本周的课（加 / 删动作、改组数、挪训练日、训练中换动作） | [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) |
 | 任务 6 数据页看得到训练结果（力量变化 + 日历单日明细 + 两栏重排） | [#82](https://github.com/Craftr-X/fitnessWeb/pull/82) |
+| 任务 7 固定每周训练日（`Profile.trainWeekdays` + 星期选择器） | [#83](https://github.com/Craftr-X/fitnessWeb/pull/83) |
 
 2026-11-20 删除已合入的 `docs/demo-supabase-storage-spec`（本地 + `origin`）。PR #60 当时是关闭未合并，其提交已随 #61 进入 `main`。
 
