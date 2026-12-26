@@ -11,6 +11,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -63,12 +71,20 @@ import {
   replaceExercise,
 } from '@/lib/planEdit'
 import { describeChange, diffFeedbackAdjustment, summarizePlanDiff } from '@/lib/planDiff'
+import {
+  currentStrengthWeekdays,
+  defaultTrainWeekdaysForProfile,
+  differsFromWeekStrengthDays,
+  normalizeTrainWeekdays,
+  validateTrainWeekdays,
+} from '@/lib/trainWeekdays'
 import { burstAt, celebrateDayDone, celebrateWeekDone } from '@/lib/celebrate'
 import { getDemo } from '@/lib/demos'
 import ExerciseDemoButton from '@/components/ExerciseDemoButton'
 import ReplaceExerciseDialog from '@/components/ReplaceExerciseDialog'
 import AddExerciseDialog from '@/components/AddExerciseDialog'
 import MoveDayDialog from '@/components/MoveDayDialog'
+import TrainWeekdaysPicker from '@/components/TrainWeekdaysPicker'
 import type {
   ActivityMap,
   CheckMap,
@@ -94,6 +110,8 @@ interface Props {
   onGoFeedback: () => void
   /** 当前用户画像，用于已 onboarded 用户生成下周时走规则引擎 */
   profile?: Profile
+  /** 更新用户画像（可选：用于计划页修改固定训练日；兼容未传该 prop 的旧单测） */
+  setProfile?: (v: Profile | ((p: Profile) => Profile)) => void
   /** 训练活跃度写入（打卡勾选/取消时更新，训练日历数据源） */
   setActivity: (v: ActivityMap | ((p: ActivityMap) => ActivityMap)) => void
   /** 首页 CTA 触发：token 变化时把 focusDayIdx 日卡展开并滚进视口（0 = 不处理） */
@@ -156,6 +174,7 @@ export default function WeeklyPlan({
   feedbacks,
   onGoFeedback,
   profile,
+  setProfile,
   setActivity,
   focusToken,
   focusDayIdx,
@@ -182,6 +201,10 @@ export default function WeeklyPlan({
   const [addOpenDay, setAddOpenDay] = useState<number | null>(null)
   const [moveOpenDay, setMoveOpenDay] = useState<number | null>(null)
   const [deletePos, setDeletePos] = useState<{ di: number; ei: number; name: string } | null>(null)
+  const [weekdaysOpen, setWeekdaysOpen] = useState(false)
+  const [draftWeekdays, setDraftWeekdays] = useState<number[]>(() =>
+    defaultTrainWeekdaysForProfile(profile),
+  )
   const clickPos = useRef<{ x: number; y: number } | null>(null)
   const todayStr = format(new Date(), 'yyyy-MM-dd')
   const weekProgress = calcWeekProgress(weekPlan, checks)
@@ -213,6 +236,41 @@ export default function WeeklyPlan({
   const dateRangeLabel = startDateObj
     ? `${startLabel} – ${format(addDays(startDateObj, 6), 'M月d日')}`
     : startLabel
+  const nextWeekStartLabel = format(addDays(startDateObj ?? new Date(), 7), 'M月d日')
+  const configuredWeekdays = defaultTrainWeekdaysForProfile(profile)
+  const hasCustomWeekdaysDiff = differsFromWeekStrengthDays(configuredWeekdays, weekPlan)
+  const currentStrengthCount = currentStrengthWeekdays(weekPlan).length
+  const normalizedDraftWeekdays = normalizeTrainWeekdays(draftWeekdays)
+  const weekdaysCountChanged =
+    normalizedDraftWeekdays.length !== currentStrengthCount ||
+    (profile?.trainDaysPerWeek != null &&
+      normalizedDraftWeekdays.length !== profile.trainDaysPerWeek)
+  const weekdaysValidation = validateTrainWeekdays(
+    draftWeekdays,
+    profile?.sport,
+    profile?.sportHours,
+  )
+
+  const openWeekdaysDialog = () => {
+    setDraftWeekdays(defaultTrainWeekdaysForProfile(profile))
+    setWeekdaysOpen(true)
+  }
+
+  const saveWeekdays = () => {
+    if (!weekdaysValidation.valid) return
+    const nextDays = normalizeTrainWeekdays(draftWeekdays)
+    setProfile?.((prev) => ({
+      ...prev,
+      trainWeekdays: nextDays,
+      trainDaysPerWeek: nextDays.length,
+    }))
+    setWeekdaysOpen(false)
+    toast.success(
+      weekdaysCountChanged
+        ? `已保存固定训练日：从 ${nextWeekStartLabel} 那周开始生效，本周不变（每天练的部位也会重新分配）`
+        : `已保存固定训练日：从 ${nextWeekStartLabel} 那周开始生效，本周不变`,
+    )
+  }
 
   const focusDi = focusToken ? (focusDayIdx ?? todayIdx) : null
   const focusOverrideActive =
@@ -768,7 +826,7 @@ export default function WeeklyPlan({
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-start gap-2">
           {showSundayReminder && (
             <Button
               type="button"
@@ -779,16 +837,29 @@ export default function WeeklyPlan({
               去填反馈
             </Button>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={openWeekdaysDialog}
+            className="min-h-10"
+          >
+            固定训练日
+          </Button>
           {offerAdvance && (
-            <Button
-              type="button"
-              variant={confirmingCopy ? 'secondary' : 'outline'}
-              onClick={copyLast}
-              className="min-h-10"
-            >
-              <Copy className="h-4 w-4" />
-              {confirmingCopy ? '再点一次确认沿用' : '沿用本周计划'}
-            </Button>
+            <div className="flex flex-col items-start gap-1">
+              <Button
+                type="button"
+                variant={confirmingCopy ? 'secondary' : 'outline'}
+                onClick={copyLast}
+                className="min-h-10"
+              >
+                <Copy className="h-4 w-4" />
+                {confirmingCopy ? '再点一次确认沿用' : '沿用本周计划'}
+              </Button>
+              {hasCustomWeekdaysDiff && (
+                <span className="text-xs text-muted-foreground">会保留本周的日期安排</span>
+              )}
+            </div>
           )}
           {showSundayReminder ? (
             <Button
@@ -1071,6 +1142,51 @@ export default function WeeklyPlan({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* 固定每周训练日弹窗：只写 profile，不改本周计划与打卡 */}
+      <Dialog open={weekdaysOpen} onOpenChange={setWeekdaysOpen}>
+        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader className="text-left">
+            <DialogTitle className="text-base">固定每周训练日</DialogTitle>
+            <DialogDescription className="text-xs">
+              从 {nextWeekStartLabel} 那周开始生效，本周不变。
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1">
+            <TrainWeekdaysPicker
+              value={draftWeekdays}
+              onChange={setDraftWeekdays}
+              sport={profile?.sport}
+              sportHours={profile?.sportHours}
+            />
+            {weekdaysCountChanged && (
+              <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                每天练的部位也会重新分配
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setWeekdaysOpen(false)}
+              className="min-h-11"
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              disabled={!weekdaysValidation.valid}
+              onClick={saveWeekdays}
+              className="min-h-11"
+            >
+              保存固定训练日
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
