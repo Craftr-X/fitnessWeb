@@ -1,7 +1,7 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/YYYY-MM-DD-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-12-28。基线 `main` 已合入至 PR [#85](https://github.com/Craftr-X/fitnessWeb/pull/85)（任务 1 [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) / 任务 2 [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) / 任务 3 [#79](https://github.com/Craftr-X/fitnessWeb/pull/79) / 任务 5 [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) / 任务 4 [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) / 任务 6 [#82](https://github.com/Craftr-X/fitnessWeb/pull/82) / 任务 7 [#83](https://github.com/Craftr-X/fitnessWeb/pull/83) / `@visual` 日期修复 [#84](https://github.com/Craftr-X/fitnessWeb/pull/84) / 反馈主推复制与微信群 [#85](https://github.com/Craftr-X/fitnessWeb/pull/85)）；训练闭环主线（任务 1–7）已全部合入 `main`（单测 **746** 例 / **58** 个文件）。
+> 核对日期：2026-12-28。基线 `main` 已合入至 PR [#86](https://github.com/Craftr-X/fitnessWeb/pull/86)（任务 1 [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) / 任务 2 [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) / 任务 3 [#79](https://github.com/Craftr-X/fitnessWeb/pull/79) / 任务 5 [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) / 任务 4 [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) / 任务 6 [#82](https://github.com/Craftr-X/fitnessWeb/pull/82) / 任务 7 [#83](https://github.com/Craftr-X/fitnessWeb/pull/83) / `@visual` 日期修复 [#84](https://github.com/Craftr-X/fitnessWeb/pull/84) / 反馈主推复制与微信群 [#85](https://github.com/Craftr-X/fitnessWeb/pull/85) / 示范视频对齐修复 [#86](https://github.com/Craftr-X/fitnessWeb/pull/86)）；训练闭环主线（任务 1–7）已全部合入 `main`（单测 **750** 例 / **58** 个文件）。
 
 ---
 
@@ -13,7 +13,7 @@
   2. 登录 Supabase Dashboard → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**（⚠️ 一旦开启就会强制校验 `captchaToken`，请紧接着完成第 3 步）。
   3. 登录 GitHub 仓库 → **Settings → Secrets and variables → Actions** → 新增 `VITE_TURNSTILE_SITE_KEY`（填入 **Site Key**）并重新触发 `deploy` 工作流；本地如需连线上调试，同步写入 `app/.env.local`。详情见 [DEPLOY.example.md](DEPLOY.example.md#54-%E7%99%BB%E5%BD%95%E9%98%B2%E5%88%B7cloudflare-turnstile%E6%8E%A8%E8%8D%90%E7%94%9F%E4%BA%A7%E5%BC%80%E5%90%AF)。
 - [ ] **教学视频 Storage 补镜像与 `+faststart` 压缩**（不影响当前播放：前端已配置「Supabase Storage 404 时自动回退 MuscleWiki 原链 .mp4」，且视频加载超时放宽至 8s；有空时在本地跑一次可提升国内加载速度并把 `moov` 元数据前移）：
-  - 在 `app/` 目录运行：`SUPABASE_SERVICE_ROLE_KEY=<你的service_role_key> VITE_SUPABASE_URL=<你的supabase_url> npm run mirror:demos`（将全部 85 个 MuscleWiki `.mp4` 压缩加 `+faststart` 并写入 `exercise-demos` 桶）。
+  - 在 `app/` 目录运行：`SUPABASE_SERVICE_ROLE_KEY=<你的service_role_key> VITE_SUPABASE_URL=<你的supabase_url> npm run mirror:demos`（将全部 101 个 MuscleWiki `.mp4` 压缩加 `+faststart` 并写入 `exercise-demos` 桶）。
 
 ---
 
@@ -21,7 +21,7 @@
 
 - **主线进展**：任务 1「训练页逐组记录」（PR [#77](https://github.com/Craftr-X/fitnessWeb/pull/77)）、任务 2「重排今日页」（PR [#78](https://github.com/Craftr-X/fitnessWeb/pull/78)）、任务 3「计划页改为看和调」（PR [#79](https://github.com/Craftr-X/fitnessWeb/pull/79)）、任务 5「按实际记录建议重量」（PR [#80](https://github.com/Craftr-X/fitnessWeb/pull/80)）、任务 4「允许调整本周的课」（PR [#81](https://github.com/Craftr-X/fitnessWeb/pull/81)，含 21 条变异验证与双轴审阅 P0/P1 清零）、任务 6「数据页看得到训练结果」（PR [#82](https://github.com/Craftr-X/fitnessWeb/pull/82)，含 13 项变异验证与双轴审阅 P0/P1 清零）与任务 7「固定每周训练日」（PR [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)）均已合入 `main`。此前 T1–T10、教学视频 Storage、反馈自动完成度 / 计划预览 / 训练顺延、首周体验三连、2026-11-28 全量体检修复、登录文案区分新老用户（PR #69）、Keep-alive 心跳加固（PR #70）、AI 产品审查 P0–P2 全量落地（PR #71）、动作示范图文对齐与近似警示（PR #72）、e2e mock keep-alive 加固（PR #73）、协作协议 v2（PR #74）以及 `p2Batch5` 日期依赖修复（PR #75）均已合入 `main`。
 - 后续开发任务清单见 [`docs/2026-12-22-training-loop-tasks.md`](docs/2026-12-22-training-loop-tasks.md)（**2 → 3 → 5 → 4 → 6 → 7** 已全部合入 `main`）。
-- 单测 **746** 例 / **58** 个文件（Playwright 冒烟 10 条 / 离线 6 条 / 视觉 16 条）。
+- 单测 **750** 例 / **58** 个文件（Playwright 冒烟 10 条 / 离线 6 条 / 视觉 16 条）。
 - 上方「线上待办」仅需后台点选配置；下方「触发前不做」两项仍为触发制，条件未满足前不开工。
 
 | 已完成 | PR |
@@ -55,6 +55,7 @@
 | 任务 7 固定每周训练日（`Profile.trainWeekdays` + 星期选择器） | [#83](https://github.com/Craftr-X/fitnessWeb/pull/83) |
 | 修复 `@visual` 用例周六日期依赖与休息日防抖竞态 | [#84](https://github.com/Craftr-X/fitnessWeb/pull/84) |
 | 反馈入口主推「复制 + 微信群」并降级 `mailto` | [#85](https://github.com/Craftr-X/fitnessWeb/pull/85) |
+| 示范视频与动作语义对齐修复（10 项对齐 + 226 条外链全绿） | [#86](https://github.com/Craftr-X/fitnessWeb/pull/86) |
 
 2026-11-20 删除已合入的 `docs/demo-supabase-storage-spec`（本地 + `origin`）。PR #60 当时是关闭未合并，其提交已随 #61 进入 `main`。
 

@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-746%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-750%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -97,7 +97,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（746 个单元测试）；Playwright（10 条冒烟 + 6 条离线 + 16 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（750 个单元测试）；Playwright（10 条冒烟 + 6 条离线 + 16 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
@@ -127,7 +127,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（746 个）
+npm run test         # 单元测试（750 个）
 npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
 npm run test:e2e     # Playwright 冒烟（10 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（6 条，含故障注入与 503 重试）
@@ -155,7 +155,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（58 个测试文件 / 746 例）
+│   │   ├── test/             # Vitest 单元测试（58 个测试文件 / 750 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -458,6 +458,11 @@ fitnessWeb/
 
 - **主路径调整（`FeedbackDialog.tsx`）**：实心主按钮改为「复制反馈内容」（沿用 ≥ 5 字禁用校验与剪贴板降级自动选中正文），移除 `<details>` 折叠壳默认展示「FitUp 健身搭子群（内测）」二维码，将 `mailto:` 降级为底部次级文字按钮（`1443608354@qq.com`），并同步更新 390 / 1440 深浅色 `t3-feedback` 视觉留档。
 - 单测 743 → **746**（58 个测试文件，+3 例；含 7 项单点变异验证与独立双轴审阅 P2 清零）；PR [#85](https://github.com/Craftr-X/fitnessWeb/pull/85)
+
+### 2026-12-28 · 示范视频与动作语义对齐修复
+
+- **动作与示范对齐（`demos.ts`）**：修复 `上斜俯卧撑`、`哑铃罗马尼亚硬拉`、`臀桥`、`绳索卷腹` 4 处错配为实测 200 OK 原片；`超人式` 转正原片、`绳索飞鸟` 改用蝴蝶机夹胸视频与 `Butterfly` 备用图并标近似；`负重卷腹` 补齐近似警示；`杠铃/哑铃肩上推举` 与 `肩上推举` 拆为杠铃+哑铃双视角；`热身：开合跳` 与 `动态热身` 对齐肩部环绕与 `Star_Jump` 备用图。全量 **226** 条唯一外链（101 `.mp4` + 125 `.jpg`）实测 100% 2xx。
+- 单测 746 → **750**（58 个测试文件，+4 例；含独立双轴审阅 P2 清零）；PR [#86](https://github.com/Craftr-X/fitnessWeb/pull/86)
 
 ## 🤝 参与贡献
 

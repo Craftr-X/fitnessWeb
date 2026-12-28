@@ -63,3 +63,23 @@
 2. **修复实现（`fix:`）**：修改 `app/src/lib/demos.ts` 并转绿，提交 `fix:`。
 3. **快检与外链实测**：运行全量外链 HTTP 检测确认 100% 2xx，并实跑 `lint`、`test:types`、`test`、`build`、`test:e2e`、`test:offline`。
 4. **独立审阅（M 级）**：未参与实现的高档审阅代理只读本方案与 `git diff main...fix/align-demo-videos`，按 `AGENTS.md` §3 双轴审阅，P0/P1 清零后提 PR 跑 CI，由用户合并。
+
+---
+
+## 5. 验收结果回填（2026-12-28）
+
+- **分支 / PR**：`fix/align-demo-videos` → PR [#86](https://github.com/Craftr-X/fitnessWeb/pull/86)（已合入 `main`，`d9cb6cf`）。
+- **提交顺序**：
+  1. `3e0cf63` — `docs: 新增示范视频与动作语义对齐修复方案文档`
+  2. `da0711e` — `test: 补充示范视频与动作语义对齐测试`（红灯先行：4 failed / 6 passed）
+  3. `20bfe3f` — `fix: 对齐 10 项动作示范视频、角度标签与备用图`
+  4. `25d8e11` — `fix: 对齐绳索飞鸟、绳索卷腹等备用图及补充近似注释`（按审阅裁定修复 P2-1/P3-2/P3-3）
+  5. `b301dcc` — `test: 强化示范首项视频、双侧禁用与备用图顺序断言`（按审阅裁定修复 P2-2/P3-5）
+- **独立审阅裁定（高档审阅代理，Standards + Spec 双轴）**：
+  - **P0：0，P1：0，P2：2，P3：5**。
+  - P2-1（`绳索飞鸟` 对齐 `Butterfly` 备用图）、P2-2（首项视频/`forbiddenSide`/顺序/`url2` 断言）及 P3-2/P3-3/P3-5 均裁定修复入库；P3-1（`热身：开合跳` 侧位动态画面人工复核提示）与 P3-4（`杠铃/哑铃肩上推举` 与 `肩上推举` 既有重复结构）裁定保留并写进 PR 描述。
+- **最终门禁实跑与 CI**：
+  - 在线全量外链检测（`audit-demos.mjs`）：**226** 条唯一 URL（101 `.mp4` + 125 `.jpg`）**100% 2xx**，0 黑名单命中，71 个可教学动作全覆盖。
+  - 本地（`app/` 目录，最终提交 `b301dcc` 后）：`npm run lint`（0 error）、`npm run test:types`（0 error）、`npm run test`（58 文件 / **750 例**全过）、`npm run build`（通过）、`npm run test:e2e`（10/10 通过）、`npm run test:offline`（6/6 通过）。
+  - GitHub Actions CI（run `52249536435`）：`check`（1m23s）与 `e2e`（4m20s）全绿。
+- **偏离项**：无（`绳索飞鸟` / `绳索卷腹` / `哑铃罗马尼亚硬拉` / `动态热身` 依审阅建议额外对齐了更精准的 200 OK 备用图）。
