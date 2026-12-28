@@ -144,10 +144,12 @@ export default function FeedbackDialog({ trigger, open, onOpenChange }: Props) {
           size="sm"
           disabled={!canSend}
           onClick={handleSend}
-          className="h-auto w-full whitespace-normal py-1 text-center text-xs text-muted-foreground"
+          className="h-auto justify-self-center whitespace-normal py-1 text-center text-xs leading-relaxed text-muted-foreground"
         >
-          <Mail />
-          <span>没有微信？用系统邮件发送（{FEEDBACK_EMAIL}）</span>
+          <span>
+            <Mail className="mr-1.5 inline h-3.5 w-3.5 align-text-bottom" />
+            没有微信？用系统邮件发送（{FEEDBACK_EMAIL}）
+          </span>
         </Button>
       </DialogContent>
     </Dialog>
