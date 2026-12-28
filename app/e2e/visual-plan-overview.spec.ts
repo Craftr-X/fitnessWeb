@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { resetBackend, waitForCloudSync } from './helpers'
+import { mockBrowserDate, resetBackend, waitForCloudSync } from './helpers'
 
 /**
  * 任务 3（计划页改为看和调）视觉与首屏几何验收用例：
@@ -109,24 +109,6 @@ async function assertPlanGeometry(
   expect(desktop.overflow).toBe(false)
   expect(desktop.visibleDefaultButtons).toBeLessThanOrEqual(1)
   expect(desktop.visibleDefaultButtons).toBe(opts.expected1440PrimaryCount)
-}
-
-async function mockBrowserDate(page: Page, isoDateTime: string) {
-  // 固定浏览器时间（保持原生 setTimeout/rAF 不受影响）
-  await page.addInitScript((target) => {
-    const RealDate = window.Date
-    const offset = new RealDate(target).getTime() - RealDate.now()
-    class MockDate extends RealDate {
-      constructor(...args: unknown[]) {
-        if (args.length === 0) super(RealDate.now() + offset)
-        else super(...(args as [string | number]))
-      }
-      static now() {
-        return RealDate.now() + offset
-      }
-    }
-    window.Date = MockDate as DateConstructor
-  }, isoDateTime)
 }
 
 test.beforeEach(async ({ request }) => {

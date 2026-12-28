@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { MOCK_URL, resetBackend, waitForCloudSync } from './helpers'
+import { MOCK_URL, mockBrowserDate, resetBackend, waitForCloudSync } from './helpers'
 
 /**
  * 任务 2（今日页重排）视觉与首屏几何验收用例。
@@ -158,24 +158,6 @@ async function assertTodayGeometry(page: Page, opts: { expectPrimary: boolean })
   }
 }
 
-async function mockBrowserDate(page: Page, isoDateTime: string) {
-  // 固定浏览器时间（保持原生 setTimeout/rAF 不受影响）
-  await page.addInitScript((target) => {
-    const RealDate = window.Date
-    const offset = new RealDate(target).getTime() - RealDate.now()
-    class MockDate extends RealDate {
-      constructor(...args: unknown[]) {
-        if (args.length === 0) super(RealDate.now() + offset)
-        else super(...(args as [string | number]))
-      }
-      static now() {
-        return RealDate.now() + offset
-      }
-    }
-    window.Date = MockDate as DateConstructor
-  }, isoDateTime)
-}
-
 test.beforeEach(async ({ request }) => {
   await resetBackend(request)
 })
@@ -244,9 +226,27 @@ test('生成今日页 5 态 × 390/1440 × 深浅色截图并验证首屏与无�
   await assertTodayGeometry(page, { expectPrimary: false })
   await captureStateScreenshots(page, 'done')
 
-  // 4. rest（休息日）：将已完成打卡的今天与本周一个休息日对调（并迁移对应打卡键），
+  // 4. rest（休息日）：等待第 3 步全部打卡落盘到 mock 云端，再将今天与本周一个休息日对调（并迁移对应打卡键），
   // 保证 weekDone > 0（不触发首周零打卡）且本周仍有其他未完成训练日
-  await waitForCloudSync(page)
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`${MOCK_URL}/__state`, { maxRetries: 1 })
+        const { rows } = (await res.json()) as {
+          rows: Record<string, { data?: CloudDoc }>
+        }
+        const data = Object.values(rows)[0]?.data
+        if (!data) return false
+        const prefix = `${data.weekPlan.week}:${todayIdx}:`
+        const dayLen = data.weekPlan.days[todayIdx]?.exercises.length ?? 0
+        const doneCount = Object.entries(data.checks ?? {}).filter(
+          ([k, v]) => k.startsWith(prefix) && v,
+        ).length
+        return dayLen > 0 && doneCount === dayLen
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
   await mutateCloudDoc(page, request, (doc) => {
     const days = doc.weekPlan.days
     const restIdx = days.findIndex((d, i) => i !== todayIdx && d.type === 'rest')

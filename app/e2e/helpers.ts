@@ -112,3 +112,21 @@ export async function waitForCloudSync(page: Page) {
     )
     .toBe(true)
 }
+
+/** 固定浏览器时间到指定本地 ISO 时间（保持原生 setTimeout/rAF 不受影响） */
+export async function mockBrowserDate(page: Page, isoDateTime: string) {
+  await page.addInitScript((target) => {
+    const RealDate = window.Date
+    const offset = new RealDate(target).getTime() - RealDate.now()
+    class MockDate extends RealDate {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) super(RealDate.now() + offset)
+        else super(...(args as [string | number]))
+      }
+      static now() {
+        return RealDate.now() + offset
+      }
+    }
+    window.Date = MockDate as DateConstructor
+  }, isoDateTime)
+}
