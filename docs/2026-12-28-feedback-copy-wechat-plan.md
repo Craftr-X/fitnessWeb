@@ -64,3 +64,26 @@
 3. **本地快检（`app/` 目录）**：`npm run lint`、`npm run test:types`、`npm run test`、`npm run build`、`npm run test:e2e`。
 4. **独立测试代理（L 级）**：独立代理补充边界测试（如需要）、执行关键分支变异验证、全量跑单测与 Playwright（`@smoke` / `@offline` / `visual.spec.ts`）。
 5. **独立审阅代理（L 级）**：未参与实现的高档审阅代理只读本方案与 `git diff main...feat/feedback-copy-wechat`，按 `AGENTS.md` §3 双轴审阅，P0/P1 清零后提 PR 跑 CI，由用户合并。
+
+---
+
+## 5. 验收结果回填（2026-12-28）
+
+- **分支 / PR**：`feat/feedback-copy-wechat` → PR [#85](https://github.com/Craftr-X/fitnessWeb/pull/85)（已合入 `main`，`44a0abe`）。
+- **提交顺序**：
+  1. `6a15137` — `docs: 新增反馈入口主推复制与微信群方案文档`
+  2. `ea406b8` — `test: 更新 FeedbackDialog 单测以适配复制主路径与微信群直达`（红灯先行：6 failed / 7 passed）
+  3. `e96a2f5` — `feat: 反馈弹窗主推复制反馈内容与微信群二维码并降级邮件入口`
+  4. `9b4ba3e` — `fix: 调整邮件降级按钮图标与多行文案居中对齐`
+  5. `b0fa7de` — `docs: 更新反馈弹窗视觉留档截图`（4 张 `t3-feedback-*.png`）
+  6. `6a082a4` — `test: 补充 FeedbackDialog 边界用例与按钮层级断言`（独立测试代理补测）
+  7. `49a6d3f` — `test: 修复审阅指出的 FeedbackDialog Portal 查询与选区断言假阳性`（按审阅裁定修复 P2-1/P2-2/P3-4）
+- **独立测试与变异验证（L 级，独立测试代理）**：
+  - `feedbackDialog.test.tsx` 补测至 16 例，并完成 7 项单点变异验证（主/次按钮禁用、二维码默认露出、主/次按钮 `variant`、`contact`/`host` 透传、`textarea?.select()`），**7/7 全部变红捕获**并已完整还原 `FeedbackDialog.tsx`。
+- **独立审阅裁定（高档审阅代理，Standards + Spec 双轴）**：
+  - **P0：0，P1：0，P2：2，P3：6**。
+  - P2-1（Portal 内 `<details>` 查询假阳性）、P2-2（剪贴板降级补 `selectionStart === 0`）与 P3-4（邮箱选择器避免正则未转义 `.`）裁定修复入库（`49a6d3f`）；其余 5 项 P3 裁定保留（写进 PR 描述）。
+- **最终门禁实跑与 CI**：
+  - 本地（`app/` 目录，最终提交 `49a6d3f` 后）：`npm run lint`（0 error）、`npm run test:types`（0 error）、`npm run test`（58 文件 / **746 例**全过）、`npm run build`（通过）、`npm run test:e2e`（10/10 通过）、`npm run test:offline`（6/6 通过）、`npx playwright test e2e/visual.spec.ts`（通过）。
+  - GitHub Actions CI（run `52217138784`）：`check`（2m25s）与 `e2e`（8m29s）全绿。
+- **偏离项**：无。

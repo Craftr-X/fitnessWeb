@@ -12,7 +12,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vite.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Backend-3FCF8E?logo=supabase&logoColor=white)](https://supabase.com)
-[![Tests](https://img.shields.io/badge/Tests-743%20passed-brightgreen)](#-常用命令)
+[![Tests](https://img.shields.io/badge/Tests-746%20passed-brightgreen)](#-常用命令)
 
 [功能特性](#-功能特性) · [应用截图](#-应用截图) · [快速开始](#-快速开始) · [部署](#-部署) · [项目结构](#-项目结构) · [更新日志](#-更新日志)
 
@@ -48,7 +48,7 @@
 - 📶 **离线 / 弱网不丢数据** — 云端读取失败期间，打卡 / 记组 / 体重 / 反馈仍写入本机缓存并标记待同步，刷新不丢；联网或点「重试」时整份重推，横幅显示待同步条数；读写加 8 秒超时，不会卡在启动页（页面本身仍需联网加载，应用壳离线未做）
 - 📤 **数据可携带 / 可删除** — 设置弹层里可导出全部个人数据、自助删除账号（合规）；删除需原样输入登录邮箱确认，删除前检查未同步数据，失败即中止
 - 📊 **CSV 导出** — 体重（含体脂 / BMI）、训练记录（按组展开，最多保留每个动作最近 30 次）、本周打卡三张表，UTF-8 BOM + CRLF，Excel 直开不乱码
-- 💬 **意见反馈表单** — 反馈内容（≤500 字）+ 可选联系方式，满 5 字才可发送；`mailto` 不经任何服务器，也可一键复制粘到微信 / 邮件，二维码收进折叠区
+- 💬 **意见反馈表单** — 反馈内容（≤500 字）+ 可选联系方式，满 5 字即可一键复制进微信群（二维码默认直达），`mailto` 降级为次级邮件入口，不经任何服务器
 - ♻️ **跨周自动续期** — 进入新自然周自动生成新计划，多周未打开可一次性补齐
 - ✨ **界面打磨** — 今日页完成度只保留一处、关键提醒 5 条默认收为 2 条、深浅色小字统一可读性、空值补说明、动作示范视频加首帧 `poster`、移动端删除热区 44px
 - 🌙 **现代前端体验** — 暗色模式、路由懒加载、移动端自适应；首屏 gzip ≈ 237KB（2026-11-04 基线）
@@ -97,7 +97,7 @@
 | 样式 | Tailwind CSS 3、shadcn/ui（Radix UI） |
 | 后端 | Supabase（Auth + Postgres + RLS） |
 | 可视化 | Recharts（懒加载，只在数据页下载） |
-| 测试 | Vitest + Testing Library（743 个单元测试）；Playwright（10 条冒烟 + 6 条离线 + 16 条视觉，真实 Chromium + 本地 mock 后端） |
+| 测试 | Vitest + Testing Library（746 个单元测试）；Playwright（10 条冒烟 + 6 条离线 + 16 条视觉，真实 Chromium + 本地 mock 后端） |
 | CI/CD | GitHub Actions：`check`（lint + test:types + test + build）→ `e2e`（PR 与 main push/dispatch 均跑 `@smoke × 3 + @offline` 并阻断部署）→ Pages 部署；Supabase 每 6 小时心跳保活 |
 
 ## 🚀 快速开始
@@ -127,7 +127,7 @@ Supabase 配置（建表 + RLS + Auth）详见 [`app/README.md`](app/README.md)�
 cd app
 npm run dev          # 开发服务器（http://localhost:3000）
 npm run build        # 类型检查 + 生产构建
-npm run test         # 单元测试（743 个）
+npm run test         # 单元测试（746 个）
 npm run test:types   # 测试代码 TypeScript 类型检查（tsconfig.test.json）
 npm run test:e2e     # Playwright 冒烟（10 条，真实 Chromium + 本地 mock 后端）
 npm run test:offline # 弱网 / 离线端到端（6 条，含故障注入与 503 重试）
@@ -155,7 +155,7 @@ fitnessWeb/
 │   │   ├── components/       # 业务组件（TodayHero、SettingsDialog、FeedbackDialog 等）
 │   │   ├── components/ui/    # shadcn/ui 组件（按需保留，23 个）
 │   │   ├── hooks/            # useAuth、useCountUp 等
-│   │   ├── test/             # Vitest 单元测试（58 个测试文件 / 743 例）
+│   │   ├── test/             # Vitest 单元测试（58 个测试文件 / 746 例）
 │   │   └── types/            # TypeScript 类型定义
 │   ├── e2e/                  # Playwright 用例（冒烟 / 离线 / 视觉）+ 本地 mock Supabase
 │   ├── supabase/schema.sql   # 建表 + RLS 策略
@@ -453,6 +453,11 @@ fitnessWeb/
 ### 2026-12-28 · 修复 `@visual` 用例星期依赖
 
 - 在 `app/e2e/helpers.ts` 新增共享 `mockBrowserDate`，`visual-plan-overview.spec.ts` 与 `visual-today-focus.spec.ts` 固定浏览器时间到周一训练日（`2026-12-21T10:00:00`），消除周六/周日因默认休息日排期导致的 1440 主按钮缺失与状态漂移，并修复 `visual-today-focus.spec.ts` 第 4 态前云端打卡防抖落盘竞态；单测与用例数量不变，PR [#84](https://github.com/Craftr-X/fitnessWeb/pull/84)
+
+### 2026-12-28 · 反馈入口主推「复制 + 微信群」并降级 `mailto`
+
+- **主路径调整（`FeedbackDialog.tsx`）**：实心主按钮改为「复制反馈内容」（沿用 ≥ 5 字禁用校验与剪贴板降级自动选中正文），移除 `<details>` 折叠壳默认展示「FitUp 健身搭子群（内测）」二维码，将 `mailto:` 降级为底部次级文字按钮（`1443608354@qq.com`），并同步更新 390 / 1440 深浅色 `t3-feedback` 视觉留档。
+- 单测 743 → **746**（58 个测试文件，+3 例；含 7 项单点变异验证与独立双轴审阅 P2 清零）；PR [#85](https://github.com/Craftr-X/fitnessWeb/pull/85)
 
 ## 🤝 参与贡献
 
