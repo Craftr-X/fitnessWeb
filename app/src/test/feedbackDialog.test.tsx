@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import FeedbackDialog from '@/components/FeedbackDialog'
@@ -28,6 +28,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -40,8 +41,10 @@ const copyButton = () => screen.getByRole('button', { name: /复制反馈内容/
 const emailButton = () => screen.getByRole('button', { name: new RegExp(FEEDBACK_EMAIL) })
 
 describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
-  it('初始「复制反馈内容」与降级邮件入口均禁用，字数计数从 0/500 开始', () => {
+  it('初始「复制反馈内容」为实心主按钮，降级邮件为链接按钮，两者均禁用，字数计数从 0/500 开始', () => {
     renderControlled()
+    expect(copyButton()).toHaveAttribute('data-variant', 'default')
+    expect(emailButton()).toHaveAttribute('data-variant', 'link')
     expect(copyButton()).toBeDisabled()
     expect(emailButton()).toBeDisabled()
     expect(screen.getByText(`0/${FEEDBACK_MAX_LENGTH}`)).toBeInTheDocument()
@@ -67,6 +70,17 @@ describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
     expect(emailButton()).toBeDisabled()
     expect(writeText).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
+  })
+
+  it('前后带空格但 trim 后不足 5 字（如 "  abcd  "）仍禁用，补齐第 5 个有效字符后启用', async () => {
+    const user = userEvent.setup()
+    renderControlled()
+    await user.type(textbox(), '  abcd  ')
+    expect(copyButton()).toBeDisabled()
+    expect(emailButton()).toBeDisabled()
+    await user.type(textbox(), 'e')
+    expect(copyButton()).toBeEnabled()
+    expect(emailButton()).toBeEnabled()
   })
 
   it('输入框带 maxLength 上限，联系方式上限 60', () => {
@@ -96,9 +110,48 @@ describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
     expect(await screen.findByRole('button', { name: '已复制' })).toBeInTheDocument()
     expect(writeText).toHaveBeenCalledTimes(1)
     const copied = writeText.mock.calls[0][0] as string
-    expect(copied).toContain('希望支持导出 CSV')
-    expect(copied).toContain('联系方式：wx: fitup_dev')
+    expect(copied).toBe(buildFeedbackBody('希望支持导出 CSV', 'wx: fitup_dev', location.host))
     expect(toast.success).toHaveBeenCalledWith('已复制，可以粘贴到微信/邮件')
+  })
+
+  it('「已复制」状态在 2 秒后自动复位为「复制反馈内容」', async () => {
+    vi.useFakeTimers()
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    renderControlled()
+    fireEvent.change(textbox(), { target: { value: '希望支持导出 CSV' } })
+    await act(async () => {
+      fireEvent.click(copyButton())
+    })
+
+    expect(screen.getByRole('button', { name: '已复制' })).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(1999)
+    })
+    expect(screen.getByRole('button', { name: '已复制' })).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(copyButton()).toBeInTheDocument()
+  })
+
+  it('剪贴板写入被拒绝时也降级为选中正文并警告提示', async () => {
+    const user = userEvent.setup()
+    const rejectedWrite = vi.fn().mockRejectedValueOnce(new Error('permission denied'))
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: rejectedWrite },
+    })
+    renderControlled()
+    await user.type(textbox(), '收不到验证码')
+    await user.click(copyButton())
+
+    expect(rejectedWrite).toHaveBeenCalledTimes(1)
+    expect(toast.warning).toHaveBeenCalledWith('浏览器不支持自动复制，已选中内容，请手动复制')
+    expect((textbox() as HTMLTextAreaElement).selectionEnd).toBe('收不到验证码'.length)
+    expect(screen.queryByRole('button', { name: '已复制' })).not.toBeInTheDocument()
   })
 
   it('剪贴板不可用：降级为选中正文并提示，不抛错也不假装成功', async () => {
@@ -122,11 +175,8 @@ describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
 
     expect(window.open).toHaveBeenCalledTimes(1)
     const [url, target] = vi.mocked(window.open).mock.calls[0]
-    expect(url).toMatch(/^mailto:/)
-    expect(url).toContain(FEEDBACK_EMAIL)
+    expect(url).toBe(feedbackMailto('iOS Safari 日历数字重叠', 'test@example.com', location.host))
     expect(target).toBe('_blank')
-    expect(url).toContain(encodeURIComponent('iOS Safari 日历数字重叠'))
-    expect(url).toContain(encodeURIComponent('联系方式：test@example.com'))
     expect(toast.success).toHaveBeenCalledWith('已打开邮件客户端，发送即可收到')
   })
 
