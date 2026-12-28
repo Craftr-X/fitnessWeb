@@ -450,6 +450,10 @@ fitnessWeb/
 - **E2E 与视觉留档**：新增 `train-weekdays.spec.ts`（`@smoke`：引导选二四六 → 刷新改一三五本周不变 → 应用下周日期已变）、`offline-write.spec.ts` 断网改固定训练日回归用例及 `visual-train-weekdays.spec.ts`（`@visual`：引导选择 / 运动禁用周六 / 计划页弹层三态 × 390/1440 × 深浅色 12 张截图存 `docs/e2e-screenshots/2026-12-22-train-weekdays/`，校验 390 一行 7 按钮且高度 ≥ 44px）。
 - 单测 715 → **743**（58 个测试文件，+28 例）；Playwright 冒烟 9 → **10** 条、离线 5 → **6** 条、视觉 15 → **16** 条；PR [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)
 
+### 2026-12-28 · 修复 `@visual` 用例星期依赖
+
+- 在 `app/e2e/helpers.ts` 新增共享 `mockBrowserDate`，`visual-plan-overview.spec.ts` 与 `visual-today-focus.spec.ts` 固定浏览器时间到周一训练日（`2026-12-21T10:00:00`），消除周六/周日因默认休息日排期导致的 1440 主按钮缺失与状态漂移，并修复 `visual-today-focus.spec.ts` 第 4 态前云端打卡防抖落盘竞态；单测与用例数量不变，PR [#84](https://github.com/Craftr-X/fitnessWeb/pull/84)
+
 ## 🤝 参与贡献
 
 欢迎提交 Issue 和 Pull Request！

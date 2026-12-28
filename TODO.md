@@ -1,7 +1,7 @@
 # 待办 / 下一步
 
 > 新会话接续：先读 `README.md`「更新日志」，再读本文件。方案细节在 `docs/YYYY-MM-DD-*.md` 与 `AGENTS.md`，这里不重复。
-> 核对日期：2026-12-26。基线 `main` 已合入至 PR [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)（任务 1 [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) / 任务 2 [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) / 任务 3 [#79](https://github.com/Craftr-X/fitnessWeb/pull/79) / 任务 5 [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) / 任务 4 [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) / 任务 6 [#82](https://github.com/Craftr-X/fitnessWeb/pull/82) / 任务 7 [#83](https://github.com/Craftr-X/fitnessWeb/pull/83)）；训练闭环主线（任务 1–7）已全部合入 `main`（单测 **743** 例 / **58** 个文件）。
+> 核对日期：2026-12-28。基线 `main` 已合入至 PR [#84](https://github.com/Craftr-X/fitnessWeb/pull/84)（任务 1 [#77](https://github.com/Craftr-X/fitnessWeb/pull/77) / 任务 2 [#78](https://github.com/Craftr-X/fitnessWeb/pull/78) / 任务 3 [#79](https://github.com/Craftr-X/fitnessWeb/pull/79) / 任务 5 [#80](https://github.com/Craftr-X/fitnessWeb/pull/80) / 任务 4 [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) / 任务 6 [#82](https://github.com/Craftr-X/fitnessWeb/pull/82) / 任务 7 [#83](https://github.com/Craftr-X/fitnessWeb/pull/83) / `@visual` 日期修复 [#84](https://github.com/Craftr-X/fitnessWeb/pull/84)）；训练闭环主线（任务 1–7）已全部合入 `main`（单测 **743** 例 / **58** 个文件）。
 
 ---
 
@@ -53,6 +53,7 @@
 | 任务 4 允许调整本周的课（加 / 删动作、改组数、挪训练日、训练中换动作） | [#81](https://github.com/Craftr-X/fitnessWeb/pull/81) |
 | 任务 6 数据页看得到训练结果（力量变化 + 日历单日明细 + 两栏重排） | [#82](https://github.com/Craftr-X/fitnessWeb/pull/82) |
 | 任务 7 固定每周训练日（`Profile.trainWeekdays` + 星期选择器） | [#83](https://github.com/Craftr-X/fitnessWeb/pull/83) |
+| 修复 `@visual` 用例周六日期依赖与休息日防抖竞态 | [#84](https://github.com/Craftr-X/fitnessWeb/pull/84) |
 
 2026-11-20 删除已合入的 `docs/demo-supabase-storage-spec`（本地 + `origin`）。PR #60 当时是关闭未合并，其提交已随 #61 进入 `main`。
 
@@ -72,7 +73,7 @@
 - 引导第 2 步拆短 / 收「高级」
 - e2e 器械登录夹具去重：`loginAndOnboardDumbbell` 在 5 个 spec 里各有一份（`train-session` / `visual-train-session` / `visual-today-focus` / `visual-plan-overview` / `visual-plan-edit`），统一到 `e2e/helpers.ts` 并加器械参数（任务 4 审阅 P2-2，2026-12-25 裁定另立，不并入功能 PR）
 - `planDiff` 按动作名对齐：当天加动作后，插入点之后的反馈调整不再进入差异卡片（任务 4 审阅 P3-4，已知局限，`main` 既有行为）
-- 修复既有 `@visual` 用例的周六日期依赖：`e2e/visual-plan-overview.spec.ts:118` 与 `e2e/visual-today-focus.spec.ts:166` 在周六运行因默认 3 天/周休息日排期失败（2026-12-26 任务 6 独立测试实跑发现，范围外问题单独记入待办）
+- ~~修复既有 `@visual` 用例的周六日期依赖：`e2e/visual-plan-overview.spec.ts:118` 与 `e2e/visual-today-focus.spec.ts:166` 在周六运行因默认 3 天/周休息日排期失败（2026-12-26 任务 6 独立测试实跑发现，范围外问题单独记入待办）~~ ✅ 已完成（PR [#84](https://github.com/Craftr-X/fitnessWeb/pull/84)）
 
 ---
 
