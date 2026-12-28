@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Copy, Mail, Send } from 'lucide-react'
+import { Copy, Mail } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -34,7 +34,7 @@ interface Props {
 }
 
 /**
- * 「意见反馈」弹窗：可填写表单 → 打开邮件客户端 / 复制反馈内容；微信群二维码降级为折叠区。
+ * 「意见反馈」弹窗：填写表单后主推「复制反馈内容 + 微信群二维码直达」，`mailto:` 降级为次级入口。
  * 首页页头传 open/onOpenChange（受控），登录页传 trigger（非受控）。
  * 不引入后端，也不发起任何网络请求。
  */
@@ -59,6 +59,7 @@ export default function FeedbackDialog({ trigger, open, onOpenChange }: Props) {
   }
 
   const handleCopy = async () => {
+    if (!canSend) return
     const content = buildFeedbackBody(text, contact, host)
     try {
       // 非 HTTPS / 旧浏览器可能没有 clipboard API，走 catch 里的手动选中降级
@@ -119,46 +120,35 @@ export default function FeedbackDialog({ trigger, open, onOpenChange }: Props) {
             />
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button className="flex-1" disabled={!canSend} onClick={handleSend}>
-              <Send />
-              发送反馈
-            </Button>
-            <Button variant="outline" onClick={() => void handleCopy()}>
-              <Copy />
-              {copied ? '已复制' : '复制反馈内容'}
-            </Button>
-          </div>
+          <Button className="w-full" disabled={!canSend} onClick={() => void handleCopy()}>
+            <Copy />
+            {copied ? '已复制' : '复制反馈内容'}
+          </Button>
+        </div>
 
-          <p className="text-xs text-muted-foreground">
-            发送会打开系统邮件客户端；内容不经任何服务器，也可以复制后粘到微信 / 邮件。
+        <div className="flex flex-col items-center gap-2 rounded-xl border bg-muted/20 p-3">
+          <img
+            src={WECHAT_QR_URL}
+            alt="FitUp 微信群二维码"
+            className="h-36 w-36 rounded-xl border object-cover"
+          />
+          <p className="text-center text-sm font-medium">扫码加入「FitUp 健身搭子群（内测）」</p>
+          <p className="text-center text-xs text-muted-foreground">
+            复制反馈内容后扫码进群直接粘贴发送；内容不经任何服务器。
           </p>
         </div>
 
-        {/* 二维码降级为可选折叠区：手机端点不开自己的二维码，表单才是主路径 */}
-        <details className="rounded-xl border px-3 py-2.5">
-          <summary className="cursor-pointer text-sm font-medium marker:text-muted-foreground">
-            也可以加入内测群（扫码）
-          </summary>
-          <div className="mt-3 flex flex-col items-center gap-2">
-            <img
-              src={WECHAT_QR_URL}
-              alt="FitUp 微信群二维码"
-              className="h-40 w-40 rounded-xl border object-cover"
-            />
-            <p className="text-center text-sm font-medium">扫码加入「FitUp 健身搭子群（内测）」</p>
-            <p className="text-center text-xs text-muted-foreground">
-              反馈 bug、提需求、聊训练打卡都可以
-            </p>
-            <a
-              href={`mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent('FitUp 反馈')}`}
-              className="flex items-center gap-1.5 text-xs text-muted-foreground underline-offset-4 hover:underline"
-            >
-              <Mail className="h-3.5 w-3.5" />
-              二维码过期？发邮件到 {FEEDBACK_EMAIL}
-            </a>
-          </div>
-        </details>
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          disabled={!canSend}
+          onClick={handleSend}
+          className="h-auto w-full whitespace-normal py-1 text-center text-xs text-muted-foreground"
+        >
+          <Mail />
+          <span>没有微信？用系统邮件发送（{FEEDBACK_EMAIL}）</span>
+        </Button>
       </DialogContent>
     </Dialog>
   )
