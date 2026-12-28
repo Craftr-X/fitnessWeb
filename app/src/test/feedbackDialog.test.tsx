@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import FeedbackDialog from '@/components/FeedbackDialog'
@@ -28,6 +28,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -36,31 +37,51 @@ const renderControlled = () =>
 
 const textbox = () => screen.getByLabelText('遇到的问题 / 想要的功能')
 const contactInput = () => screen.getByPlaceholderText('邮箱 / 微信，方便我回复你')
-const sendButton = () => screen.getByRole('button', { name: /发送反馈/ })
+const copyButton = () => screen.getByRole('button', { name: /复制反馈内容/ })
+const emailButton = () =>
+  screen.getByRole('button', { name: (name) => name.includes(FEEDBACK_EMAIL) })
 
-describe('FeedbackDialog · 可填写表单（T3）', () => {
-  it('初始「发送反馈」禁用，字数计数从 0/500 开始', () => {
+describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
+  it('初始「复制反馈内容」为实心主按钮，降级邮件为链接按钮，两者均禁用，字数计数从 0/500 开始', () => {
     renderControlled()
-    expect(sendButton()).toBeDisabled()
+    expect(copyButton()).toHaveAttribute('data-variant', 'default')
+    expect(emailButton()).toHaveAttribute('data-variant', 'link')
+    expect(copyButton()).toBeDisabled()
+    expect(emailButton()).toBeDisabled()
     expect(screen.getByText(`0/${FEEDBACK_MAX_LENGTH}`)).toBeInTheDocument()
   })
 
-  it('输入 4 字仍禁用，第 5 字后启用', async () => {
+  it('输入 4 字仍禁用，第 5 字后「复制反馈内容」与降级邮件入口均启用', async () => {
     const user = userEvent.setup()
     renderControlled()
     await user.type(textbox(), '日历重叠')
-    expect(sendButton()).toBeDisabled()
+    expect(copyButton()).toBeDisabled()
+    expect(emailButton()).toBeDisabled()
     await user.type(textbox(), '了')
-    expect(sendButton()).toBeEnabled()
+    expect(copyButton()).toBeEnabled()
+    expect(emailButton()).toBeEnabled()
     expect(screen.getByText(`5/${FEEDBACK_MAX_LENGTH}`)).toBeInTheDocument()
   })
 
-  it('纯空格不算有效反馈（trim 后不足 5 字）', async () => {
+  it('纯空格不算有效反馈（trim 后不足 5 字），复制与邮件均禁用', async () => {
     const user = userEvent.setup()
     renderControlled()
     await user.type(textbox(), '      ')
-    expect(sendButton()).toBeDisabled()
+    expect(copyButton()).toBeDisabled()
+    expect(emailButton()).toBeDisabled()
+    expect(writeText).not.toHaveBeenCalled()
     expect(window.open).not.toHaveBeenCalled()
+  })
+
+  it('前后带空格但 trim 后不足 5 字（如 "  abcd  "）仍禁用，补齐第 5 个有效字符后启用', async () => {
+    const user = userEvent.setup()
+    renderControlled()
+    await user.type(textbox(), '  abcd  ')
+    expect(copyButton()).toBeDisabled()
+    expect(emailButton()).toBeDisabled()
+    await user.type(textbox(), 'e')
+    expect(copyButton()).toBeEnabled()
+    expect(emailButton()).toBeEnabled()
   })
 
   it('输入框带 maxLength 上限，联系方式上限 60', () => {
@@ -69,24 +90,13 @@ describe('FeedbackDialog · 可填写表单（T3）', () => {
     expect(contactInput()).toHaveAttribute('maxlength', String(CONTACT_MAX_LENGTH))
   })
 
-  it('点击发送：window.open 调用一次，mailto URL 含编码正文与联系方式', async () => {
-    const user = userEvent.setup()
+  it('打开弹窗即默认展示微信群二维码，无需展开折叠区', () => {
     renderControlled()
-    await user.type(textbox(), 'iOS Safari 日历数字重叠')
-    await user.type(contactInput(), 'test@example.com')
-    await user.click(sendButton())
-
-    expect(window.open).toHaveBeenCalledTimes(1)
-    const [url, target] = vi.mocked(window.open).mock.calls[0]
-    expect(url).toMatch(/^mailto:/)
-    expect(url).toContain(FEEDBACK_EMAIL)
-    expect(target).toBe('_blank')
-    expect(url).toContain(encodeURIComponent('iOS Safari 日历数字重叠'))
-    expect(url).toContain(encodeURIComponent('联系方式：test@example.com'))
-    expect(toast.success).toHaveBeenCalledWith('已打开邮件客户端，发送即可收到')
+    expect(screen.getByRole('dialog').querySelector('details')).toBeNull()
+    expect(screen.getByAltText('FitUp 微信群二维码')).toBeVisible()
   })
 
-  it('复制按钮写入剪贴板，内容含正文与联系方式，并给出 toast', async () => {
+  it('点击「复制反馈内容」写入剪贴板，内容含正文与联系方式，并给出 toast', async () => {
     const user = userEvent.setup()
     // userEvent.setup() 会安装自己的 clipboard stub，这里换回可断言的 spy
     Object.defineProperty(navigator, 'clipboard', {
@@ -96,14 +106,55 @@ describe('FeedbackDialog · 可填写表单（T3）', () => {
     renderControlled()
     await user.type(textbox(), '希望支持导出 CSV')
     await user.type(contactInput(), 'wx: fitup_dev')
-    await user.click(screen.getByRole('button', { name: /复制反馈内容/ }))
+    await user.click(copyButton())
 
     expect(await screen.findByRole('button', { name: '已复制' })).toBeInTheDocument()
     expect(writeText).toHaveBeenCalledTimes(1)
     const copied = writeText.mock.calls[0][0] as string
-    expect(copied).toContain('希望支持导出 CSV')
-    expect(copied).toContain('联系方式：wx: fitup_dev')
+    expect(copied).toBe(buildFeedbackBody('希望支持导出 CSV', 'wx: fitup_dev', location.host))
     expect(toast.success).toHaveBeenCalledWith('已复制，可以粘贴到微信/邮件')
+  })
+
+  it('「已复制」状态在 2 秒后自动复位为「复制反馈内容」', async () => {
+    vi.useFakeTimers()
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    renderControlled()
+    fireEvent.change(textbox(), { target: { value: '希望支持导出 CSV' } })
+    await act(async () => {
+      fireEvent.click(copyButton())
+    })
+
+    expect(screen.getByRole('button', { name: '已复制' })).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(1999)
+    })
+    expect(screen.getByRole('button', { name: '已复制' })).toBeInTheDocument()
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+    expect(copyButton()).toBeInTheDocument()
+  })
+
+  it('剪贴板写入被拒绝时也降级为选中正文并警告提示', async () => {
+    const user = userEvent.setup()
+    const rejectedWrite = vi.fn().mockRejectedValueOnce(new Error('permission denied'))
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: rejectedWrite },
+    })
+    renderControlled()
+    await user.type(textbox(), '收不到验证码')
+    await user.click(copyButton())
+
+    expect(rejectedWrite).toHaveBeenCalledTimes(1)
+    expect(toast.warning).toHaveBeenCalledWith('浏览器不支持自动复制，已选中内容，请手动复制')
+    const input = textbox() as HTMLTextAreaElement
+    expect(input.selectionStart).toBe(0)
+    expect(input.selectionEnd).toBe('收不到验证码'.length)
+    expect(screen.queryByRole('button', { name: '已复制' })).not.toBeInTheDocument()
   })
 
   it('剪贴板不可用：降级为选中正文并提示，不抛错也不假装成功', async () => {
@@ -111,23 +162,27 @@ describe('FeedbackDialog · 可填写表单（T3）', () => {
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
     renderControlled()
     await user.type(textbox(), '收不到验证码')
-    await user.click(screen.getByRole('button', { name: /复制反馈内容/ }))
+    await user.click(copyButton())
 
     expect(writeText).not.toHaveBeenCalled()
     expect(toast.warning).toHaveBeenCalledWith('浏览器不支持自动复制，已选中内容，请手动复制')
-    expect((textbox() as HTMLTextAreaElement).selectionEnd).toBe('收不到验证码'.length)
+    const input = textbox() as HTMLTextAreaElement
+    expect(input.selectionStart).toBe(0)
+    expect(input.selectionEnd).toBe('收不到验证码'.length)
   })
 
-  it('二维码默认折叠，点标题才展开（可选路径）', async () => {
+  it('点击降级邮件入口：window.open 调用一次，mailto URL 含编码正文与联系方式', async () => {
     const user = userEvent.setup()
     renderControlled()
-    const summary = screen.getByText('也可以加入内测群（扫码）')
-    const details = summary.closest('details') as HTMLDetailsElement
-    expect(details).not.toHaveAttribute('open')
+    await user.type(textbox(), 'iOS Safari 日历数字重叠')
+    await user.type(contactInput(), 'test@example.com')
+    await user.click(emailButton())
 
-    await user.click(summary)
-    expect(details).toHaveAttribute('open')
-    expect(screen.getByAltText('FitUp 微信群二维码')).toBeInTheDocument()
+    expect(window.open).toHaveBeenCalledTimes(1)
+    const [url, target] = vi.mocked(window.open).mock.calls[0]
+    expect(url).toBe(feedbackMailto('iOS Safari 日历数字重叠', 'test@example.com', location.host))
+    expect(target).toBe('_blank')
+    expect(toast.success).toHaveBeenCalledWith('已打开邮件客户端，发送即可收到')
   })
 
   it('非受控模式（登录页 trigger）：点击入口才打开弹层', async () => {
@@ -140,7 +195,8 @@ describe('FeedbackDialog · 可填写表单（T3）', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /收不到验证码/ }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(sendButton()).toBeDisabled()
+    expect(copyButton()).toBeDisabled()
+    expect(emailButton()).toBeDisabled()
   })
 
   it('受控模式（页头菜单）：open 由父组件决定', () => {
