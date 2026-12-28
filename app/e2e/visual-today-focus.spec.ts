@@ -6,9 +6,8 @@ import { MOCK_URL, resetBackend, waitForCloudSync } from './helpers'
 /**
  * 任务 2（今日页重排）视觉与首屏几何验收用例。
  *
- * 5 个状态构造方法（星期无关，任何星期几运行均可稳定命中）：
- * 1. ready（未开始）：引导选哑铃后停在 `#/today`；若运行当天在 3 天计划里恰好为休息日，
- *    则将本周首个训练日与今天槽位对调（保留周一~周日标签），使今天为训练日且未开始。
+ * 5 个状态构造方法（固定浏览器时间到周一训练日 2026-12-21，星期无关）：
+ * 1. ready（未开始）：引导选哑铃后停在 `#/today`（周一在 3 天计划里为训练日且未开始）。
  * 2. in_progress（训练中）：点击「开始训练」进入 `#/train/<todayIdx>`，完成热身并在第 2 项记 1 组后点「退出」回到 `#/today`。
  * 3. done（已完成）：点击「继续训练」回到 `#/train/<todayIdx>`，通过「完成这一项」/「不记录，直接完成」完成剩余项并点「回到今日」。
  * 4. rest（休息日）：因本周已有打卡，将今天槽位调为休息日（并确保本周仍有未完成训练日）后刷新，展示恢复建议与「提前练」文字按钮。
@@ -159,6 +158,24 @@ async function assertTodayGeometry(page: Page, opts: { expectPrimary: boolean })
   }
 }
 
+async function mockBrowserDate(page: Page, isoDateTime: string) {
+  // 固定浏览器时间（保持原生 setTimeout/rAF 不受影响）
+  await page.addInitScript((target) => {
+    const RealDate = window.Date
+    const offset = new RealDate(target).getTime() - RealDate.now()
+    class MockDate extends RealDate {
+      constructor(...args: unknown[]) {
+        if (args.length === 0) super(RealDate.now() + offset)
+        else super(...(args as [string | number]))
+      }
+      static now() {
+        return RealDate.now() + offset
+      }
+    }
+    window.Date = MockDate as DateConstructor
+  }, isoDateTime)
+}
+
 test.beforeEach(async ({ request }) => {
   await resetBackend(request)
 })
@@ -168,25 +185,11 @@ test('生成今日页 5 态 × 390/1440 × 深浅色截图并验证首屏与无�
   request,
 }) => {
   mkdirSync(OUT_DIR, { recursive: true })
+  await mockBrowserDate(page, '2026-12-21T10:00:00')
   await loginAndOnboardDumbbell(page)
   await waitForCloudSync(page)
 
   const todayIdx = await page.evaluate(() => (new Date().getDay() + 6) % 7)
-
-  // 保证「今天」是一个训练日，与实际运行在星期几无关
-  const startBtn = page.getByRole('button', { name: /开始训练/ })
-  if ((await startBtn.count()) === 0) {
-    await mutateCloudDoc(page, request, (doc) => {
-      const days = doc.weekPlan.days
-      const trainIdx = days.findIndex((d) => d.type !== 'rest' && d.exercises.length > 0)
-      if (trainIdx >= 0 && trainIdx !== todayIdx) {
-        const tmp = { ...days[todayIdx] }
-        days[todayIdx] = { ...days[trainIdx], day: DAY_NAMES[todayIdx] }
-        days[trainIdx] = { ...tmp, day: DAY_NAMES[trainIdx] }
-      }
-      return doc
-    })
-  }
 
   // 1. ready（未开始）
   await expect(page.getByRole('button', { name: /开始训练/ })).toBeVisible()
