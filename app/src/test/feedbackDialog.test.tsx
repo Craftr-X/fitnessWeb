@@ -38,7 +38,8 @@ const renderControlled = () =>
 const textbox = () => screen.getByLabelText('遇到的问题 / 想要的功能')
 const contactInput = () => screen.getByPlaceholderText('邮箱 / 微信，方便我回复你')
 const copyButton = () => screen.getByRole('button', { name: /复制反馈内容/ })
-const emailButton = () => screen.getByRole('button', { name: new RegExp(FEEDBACK_EMAIL) })
+const emailButton = () =>
+  screen.getByRole('button', { name: (name) => name.includes(FEEDBACK_EMAIL) })
 
 describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
   it('初始「复制反馈内容」为实心主按钮，降级邮件为链接按钮，两者均禁用，字数计数从 0/500 开始', () => {
@@ -90,8 +91,8 @@ describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
   })
 
   it('打开弹窗即默认展示微信群二维码，无需展开折叠区', () => {
-    const { container } = renderControlled()
-    expect(container.querySelector('details')).not.toBeInTheDocument()
+    renderControlled()
+    expect(screen.getByRole('dialog').querySelector('details')).toBeNull()
     expect(screen.getByAltText('FitUp 微信群二维码')).toBeVisible()
   })
 
@@ -150,7 +151,9 @@ describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
 
     expect(rejectedWrite).toHaveBeenCalledTimes(1)
     expect(toast.warning).toHaveBeenCalledWith('浏览器不支持自动复制，已选中内容，请手动复制')
-    expect((textbox() as HTMLTextAreaElement).selectionEnd).toBe('收不到验证码'.length)
+    const input = textbox() as HTMLTextAreaElement
+    expect(input.selectionStart).toBe(0)
+    expect(input.selectionEnd).toBe('收不到验证码'.length)
     expect(screen.queryByRole('button', { name: '已复制' })).not.toBeInTheDocument()
   })
 
@@ -163,7 +166,9 @@ describe('FeedbackDialog · 复制主路径与微信群引导（T3）', () => {
 
     expect(writeText).not.toHaveBeenCalled()
     expect(toast.warning).toHaveBeenCalledWith('浏览器不支持自动复制，已选中内容，请手动复制')
-    expect((textbox() as HTMLTextAreaElement).selectionEnd).toBe('收不到验证码'.length)
+    const input = textbox() as HTMLTextAreaElement
+    expect(input.selectionStart).toBe(0)
+    expect(input.selectionEnd).toBe('收不到验证码'.length)
   })
 
   it('点击降级邮件入口：window.open 调用一次，mailto URL 含编码正文与联系方式', async () => {
