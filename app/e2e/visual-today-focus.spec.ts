@@ -1,14 +1,13 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
-import { MOCK_URL, resetBackend, waitForCloudSync } from './helpers'
+import { MOCK_URL, mockBrowserDate, resetBackend, waitForCloudSync } from './helpers'
 
 /**
  * 任务 2（今日页重排）视觉与首屏几何验收用例。
  *
- * 5 个状态构造方法（星期无关，任何星期几运行均可稳定命中）：
- * 1. ready（未开始）：引导选哑铃后停在 `#/today`；若运行当天在 3 天计划里恰好为休息日，
- *    则将本周首个训练日与今天槽位对调（保留周一~周日标签），使今天为训练日且未开始。
+ * 5 个状态构造方法（固定浏览器时间到周一训练日 2026-12-21，星期无关）：
+ * 1. ready（未开始）：引导选哑铃后停在 `#/today`（周一在 3 天计划里为训练日且未开始）。
  * 2. in_progress（训练中）：点击「开始训练」进入 `#/train/<todayIdx>`，完成热身并在第 2 项记 1 组后点「退出」回到 `#/today`。
  * 3. done（已完成）：点击「继续训练」回到 `#/train/<todayIdx>`，通过「完成这一项」/「不记录，直接完成」完成剩余项并点「回到今日」。
  * 4. rest（休息日）：因本周已有打卡，将今天槽位调为休息日（并确保本周仍有未完成训练日）后刷新，展示恢复建议与「提前练」文字按钮。
@@ -168,25 +167,11 @@ test('生成今日页 5 态 × 390/1440 × 深浅色截图并验证首屏与无�
   request,
 }) => {
   mkdirSync(OUT_DIR, { recursive: true })
+  await mockBrowserDate(page, '2026-12-21T10:00:00')
   await loginAndOnboardDumbbell(page)
   await waitForCloudSync(page)
 
   const todayIdx = await page.evaluate(() => (new Date().getDay() + 6) % 7)
-
-  // 保证「今天」是一个训练日，与实际运行在星期几无关
-  const startBtn = page.getByRole('button', { name: /开始训练/ })
-  if ((await startBtn.count()) === 0) {
-    await mutateCloudDoc(page, request, (doc) => {
-      const days = doc.weekPlan.days
-      const trainIdx = days.findIndex((d) => d.type !== 'rest' && d.exercises.length > 0)
-      if (trainIdx >= 0 && trainIdx !== todayIdx) {
-        const tmp = { ...days[todayIdx] }
-        days[todayIdx] = { ...days[trainIdx], day: DAY_NAMES[todayIdx] }
-        days[trainIdx] = { ...tmp, day: DAY_NAMES[trainIdx] }
-      }
-      return doc
-    })
-  }
 
   // 1. ready（未开始）
   await expect(page.getByRole('button', { name: /开始训练/ })).toBeVisible()
@@ -241,9 +226,27 @@ test('生成今日页 5 态 × 390/1440 × 深浅色截图并验证首屏与无�
   await assertTodayGeometry(page, { expectPrimary: false })
   await captureStateScreenshots(page, 'done')
 
-  // 4. rest（休息日）：将已完成打卡的今天与本周一个休息日对调（并迁移对应打卡键），
+  // 4. rest（休息日）：等待第 3 步全部打卡落盘到 mock 云端，再将今天与本周一个休息日对调（并迁移对应打卡键），
   // 保证 weekDone > 0（不触发首周零打卡）且本周仍有其他未完成训练日
-  await waitForCloudSync(page)
+  await expect
+    .poll(
+      async () => {
+        const res = await request.get(`${MOCK_URL}/__state`, { maxRetries: 1 })
+        const { rows } = (await res.json()) as {
+          rows: Record<string, { data?: CloudDoc }>
+        }
+        const data = Object.values(rows)[0]?.data
+        if (!data) return false
+        const prefix = `${data.weekPlan.week}:${todayIdx}:`
+        const dayLen = data.weekPlan.days[todayIdx]?.exercises.length ?? 0
+        const doneCount = Object.entries(data.checks ?? {}).filter(
+          ([k, v]) => k.startsWith(prefix) && v,
+        ).length
+        return dayLen > 0 && doneCount === dayLen
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true)
   await mutateCloudDoc(page, request, (doc) => {
     const days = doc.weekPlan.days
     const restIdx = days.findIndex((d, i) => i !== todayIdx && d.type === 'rest')

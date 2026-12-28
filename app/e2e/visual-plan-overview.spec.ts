@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { resetBackend, waitForCloudSync } from './helpers'
+import { mockBrowserDate, resetBackend, waitForCloudSync } from './helpers'
 
 /**
  * 任务 3（计划页改为看和调）视觉与首屏几何验收用例：
@@ -117,6 +117,8 @@ test.beforeEach(async ({ request }) => {
 
 test('计划页普通日与展开训练日 390/1440 深浅色截图与几何验收 @visual', async ({ page }) => {
   mkdirSync(OUT_DIR, { recursive: true })
+  // 固定到周一训练日（2026-12-21），消除周末默认选中休息日导致 1440 右栏无「进入训练」按钮的星期依赖
+  await mockBrowserDate(page, '2026-12-21T10:00:00')
   await loginAndOnboardDumbbell(page)
   await waitForCloudSync(page)
 
@@ -155,21 +157,7 @@ test('计划页普通日与展开训练日 390/1440 深浅色截图与几何验�
 
 test('计划页周日态 390/1440 深浅色截图与几何验收 @visual', async ({ page }) => {
   mkdirSync(OUT_DIR, { recursive: true })
-  // 固定浏览器时间为周日 2026-12-27（保持原生 setTimeout/rAF 不受影响）
-  await page.addInitScript(() => {
-    const RealDate = window.Date
-    const offset = new RealDate('2026-12-27T10:00:00').getTime() - RealDate.now()
-    class MockDate extends RealDate {
-      constructor(...args: unknown[]) {
-        if (args.length === 0) super(RealDate.now() + offset)
-        else super(...(args as [string | number]))
-      }
-      static now() {
-        return RealDate.now() + offset
-      }
-    }
-    window.Date = MockDate as DateConstructor
-  })
+  await mockBrowserDate(page, '2026-12-27T10:00:00')
 
   await loginAndOnboardDumbbell(page)
   await waitForCloudSync(page)
