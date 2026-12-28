@@ -12,8 +12,8 @@
   1. 登录 Cloudflare Dashboard → **Turnstile** → 新增站点，绑定线上域名（如 `craftr-x.github.io`）及可选本地域名（`localhost`、`127.0.0.1`），获取 **Site Key** 与 **Secret Key**。
   2. 登录 Supabase Dashboard → **Authentication → Bot and Abuse Protection** → 开启 **Cloudflare Turnstile** 并填入 **Secret Key**（⚠️ 一旦开启就会强制校验 `captchaToken`，请紧接着完成第 3 步）。
   3. 登录 GitHub 仓库 → **Settings → Secrets and variables → Actions** → 新增 `VITE_TURNSTILE_SITE_KEY`（填入 **Site Key**）并重新触发 `deploy` 工作流；本地如需连线上调试，同步写入 `app/.env.local`。详情见 [DEPLOY.example.md](DEPLOY.example.md#54-%E7%99%BB%E5%BD%95%E9%98%B2%E5%88%B7cloudflare-turnstile%E6%8E%A8%E8%8D%90%E7%94%9F%E4%BA%A7%E5%BC%80%E5%90%AF)。
-- [ ] **教学视频 Storage 补镜像与 `+faststart` 压缩**（不影响当前播放：前端已配置「Supabase Storage 404 时自动回退 MuscleWiki 原链 .mp4」，且视频加载超时放宽至 8s；有空时在本地跑一次可提升国内加载速度并把 `moov` 元数据前移）：
-  - 在 `app/` 目录运行：`SUPABASE_SERVICE_ROLE_KEY=<你的service_role_key> VITE_SUPABASE_URL=<你的supabase_url> npm run mirror:demos`（将全部 101 个 MuscleWiki `.mp4` 压缩加 `+faststart` 并写入 `exercise-demos` 桶）。
+- [x] **教学视频 Storage 补镜像与 `+faststart` 压缩** ✅ 2026-12-28 完成（本机安装 `ffmpeg 9.1` 后跑通 `npm run mirror:demos`：**101/101** 个 MuscleWiki `.mp4` 均已压缩加 `+faststart` 并写入 `exercise-demos` 桶，原超 5 MB 的 5 个文件压缩至 `0.59–3.96 MB` 且线上 HEAD 均返回 `200`；后续新增视频按同命令补同步即可）：
+  - 命令：`SUPABASE_SERVICE_ROLE_KEY=<你的service_role_key> VITE_SUPABASE_URL=<你的supabase_url> npm run mirror:demos`
 
 ---
 
