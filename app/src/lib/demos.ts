@@ -79,11 +79,11 @@ const DEMOS: Record<string, DemoInfo> = {
   上斜俯卧撑: {
     level: '初级',
     front: [
-      ...mw('male-dumbbell-incline-bench-press-front'),
+      ...mw('male-Bodyweight-incline-push-up-front'),
       ...fed(0, 'Incline_Push-Up', 'Incline_Push-Up_Medium'),
     ],
     side: [
-      ...mw('male-dumbbell-incline-bench-press-side'),
+      ...mw('male-Bodyweight-incline-push-up-side'),
       ...fed(1, 'Incline_Push-Up', 'Incline_Push-Up_Medium'),
     ],
     steps: [
@@ -247,7 +247,8 @@ const DEMOS: Record<string, DemoInfo> = {
   '热身：开合跳': {
     level: '初级',
     front: [...mw('male-Cardio-cardio-jumping-jacks-front'), ...feda('Star_Jump'), ...fed(0, 'Dynamic_Chest_Stretch')],
-    side: [...mw('male-Cardio-cardio-jumping-jacks-side'), ...feda('Star_Jump'), ...fed(1, 'Dynamic_Chest_Stretch')],
+    side: [...mw('male-shoulders-stretch-variation-2-side'), ...feda('Shoulder_Circles'), ...fed(1, 'Dynamic_Chest_Stretch')],
+    mediaLabels: ['开合跳', '肩部环绕'],
     steps: [
       '先做 1-2 分钟开合跳，把心率慢慢提上来',
       '再做肩部绕环：双肩向后画大圈，正反各 10 次',
@@ -329,8 +330,8 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   动态热身: {
     level: '初级',
-    front: [...mw('male-Cardio-cardio-jumping-jacks-front'), ...feda('Ankle_Circles'), ...fed(0, 'Arm_Circles')],
-    side: [...mw('male-yoga-yogi-arm-clock-side'), ...feda('Arm_Circles'), ...fed(1, 'Ankle_Circles')],
+    front: [...mw('male-Cardio-cardio-jumping-jacks-front'), ...feda('Star_Jump'), ...fed(0, 'Arm_Circles')],
+    side: [...mw('male-yoga-yogi-arm-clock-side'), ...feda('Arm_Circles')],
     mediaLabels: ['原地开合跳', '手臂画圆'],
     steps: [
       '先做 1 分钟原地开合跳，把心率慢慢提上来',
@@ -413,8 +414,8 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   臀桥: {
     level: '初级',
-    front: [...mw('male-barbell-glute-bridge-front'), ...feda('Butt_Lift_Bridge')],
-    side: [...mw('male-barbell-glute-bridge-side'), ...fed(1, 'Butt_Lift_Bridge')],
+    front: [...mw('male-Bodyweight-glute-bridge-front'), ...feda('Butt_Lift_Bridge')],
+    side: [...mw('male-Bodyweight-glute-bridge-side'), ...fed(1, 'Butt_Lift_Bridge')],
     steps: [
       '仰卧屈膝，双脚平放地面，与肩同宽',
       '脚跟蹬地，把臀部顶到与身体成一条直线',
@@ -435,8 +436,8 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   哑铃罗马尼亚硬拉: {
     level: '中级',
-    front: [...mw('male-Barbell-barbell-romanian-deadlift-front'), ...feda('Romanian_Deadlift'), ...fed(0, 'Stiff-Legged_Dumbbell_Deadlift')],
-    side: [...mw('male-Barbell-barbell-romanian-deadlift-side'), ...fed(1, 'Romanian_Deadlift'), ...fed(1, 'Stiff-Legged_Dumbbell_Deadlift')],
+    front: [...mw('male-Dumbbells-dumbbell-romanian-deadlift-front'), ...feda('Stiff-Legged_Dumbbell_Deadlift'), ...fed(0, 'Romanian_Deadlift')],
+    side: [...mw('male-Dumbbells-dumbbell-romanian-deadlift-side'), ...fed(1, 'Stiff-Legged_Dumbbell_Deadlift', 'Romanian_Deadlift')],
     steps: [
       '双手各持哑铃置于大腿前，双脚与髋同宽',
       '屈髋俯身，臀部向后推，膝盖微屈保持固定',
@@ -516,10 +517,10 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   绳索飞鸟: {
     level: '中级',
-    // 近似：哑铃飞鸟（绳索片源暂缺）
-    front: [...mw('male-dumbbell-chest-fly-front'), ...fed(0, 'Dumbbell_Flyes')],
-    side: [...mw('male-dumbbell-chest-fly-side'), ...fed(1, 'Dumbbell_Flyes')],
-    mediaLabels: ['哑铃飞鸟（近似）', '侧面'],
+    // 近似：蝴蝶机夹胸（绳索片源暂缺）
+    front: [...mw('male-Machine-machine-pec-fly-front'), ...fed(0, 'Butterfly', 'Dumbbell_Flyes')],
+    side: [...mw('male-Machine-machine-pec-fly-side'), ...fed(1, 'Butterfly', 'Dumbbell_Flyes')],
+    mediaLabels: ['蝴蝶机夹胸（近似）', '侧面'],
     steps: [
       '把绳索滑轮调到高位或中位，双手握把手前倾站立',
       '双臂微屈固定，身体略前倾，核心收紧',
@@ -577,10 +578,8 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   超人式: {
     level: '初级',
-    // 近似：俯身反向飞鸟（暂无超人式独立片源）
-    front: [...mw('male-Dumbbells-dumbbell-rear-delt-fly-front'), ...feda('Superman')],
-    side: [...mw('male-Dumbbells-dumbbell-rear-delt-fly-side'), ...fed(1, 'Superman')],
-    mediaLabels: ['反向飞鸟（近似）', '侧面'],
+    front: [...mw('male-Bodyweight-superman-hold-front'), ...feda('Superman')],
+    side: [...mw('male-Bodyweight-superman-hold-side'), ...fed(1, 'Superman')],
     steps: [
       '俯卧在瑜伽垫上，双手向前伸直，双腿并拢',
       '同时抬起双手和双脚，胸口和大腿抬离地面',
@@ -664,8 +663,9 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   '杠铃/哑铃肩上推举': {
     level: '中级',
-    front: [...mw('male-Dumbbells-dumbbell-overhead-press-front'), ...fed(0, 'Dumbbell_Shoulder_Press')],
+    front: [...mw('male-Barbell-barbell-overhead-press-front'), ...fed(0, 'Barbell_Shoulder_Press')],
     side: [...mw('male-Dumbbells-dumbbell-overhead-press-side'), ...fed(1, 'Dumbbell_Shoulder_Press')],
+    mediaLabels: ['杠铃肩推', '哑铃肩推'],
     steps: [
       '双手持杠铃或哑铃，举到肩部高度，掌心朝前',
       '核心收紧，腰背不要过度后仰',
@@ -675,8 +675,9 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   肩上推举: {
     level: '中级',
-    front: [...mw('male-Dumbbells-dumbbell-overhead-press-front'), ...fed(0, 'Dumbbell_Shoulder_Press')],
+    front: [...mw('male-Barbell-barbell-overhead-press-front'), ...fed(0, 'Barbell_Shoulder_Press')],
     side: [...mw('male-Dumbbells-dumbbell-overhead-press-side'), ...fed(1, 'Dumbbell_Shoulder_Press')],
+    mediaLabels: ['杠铃肩推', '哑铃肩推'],
     steps: [
       '双手持杠铃或哑铃，举到肩部高度，掌心朝前',
       '核心收紧，腰背不要过度后仰',
@@ -802,8 +803,10 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   负重卷腹: {
     level: '初级',
+    // 近似：自重卷腹（无独立负重卷腹片源）
     front: [...mw('male-bodyweight-crunch-front'), ...feda('Crunches')],
     side: [...mw('male-bodyweight-crunch-side'), ...fed(1, 'Crunches')],
+    mediaLabels: ['卷腹（近似）', '侧面'],
     steps: [
       '仰卧屈膝，双脚平放地面，双手持哑铃/杠铃片置于胸前',
       '下背贴地，手轻扶重量不要离开身体',
@@ -826,8 +829,8 @@ const DEMOS: Record<string, DemoInfo> = {
   },
   绳索卷腹: {
     level: '初级',
-    front: [...mw('male-bodyweight-crunch-front'), ...feda('Crunches')],
-    side: [...mw('male-bodyweight-crunch-side'), ...fed(1, 'Crunches')],
+    front: [...mw('male-Cables-cable-kneeling-crunch-front'), ...fed(0, 'Cable_Crunch', 'Crunches')],
+    side: [...mw('male-Cables-cable-kneeling-crunch-side'), ...fed(1, 'Cable_Crunch', 'Crunches')],
     steps: [
       '跪姿面对绳索机，双手握绳索把手置于头侧',
       '臀部保持固定，髋部微屈',
